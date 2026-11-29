@@ -94,7 +94,8 @@ async function personalTasks(input,options={}){
  }
  const title=String(input.title??existing?.title??'').trim().slice(0,500);
  if(!title)throw Error('ticktick-personal-title-required');
- const date=String(op==='move'?existing.date:(input.date??existing?.date??'')).trim();
+ const targetDate=String(input.date??existing?.date??'').trim();
+ const date=op==='move'&&occurrenceDate&&targetDate===occurrenceDate?existing.date:targetDate;
  const time=date?String(input.time??existing?.time??'').trim():'';
  const repeat=recurrence(input,existing||{});
  if(!date)throw Error('ticktick-personal-date-required');
