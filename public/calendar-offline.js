@@ -54,7 +54,13 @@
     const nextActor=String(who||'');
     if(actor!==nextActor){lastAuth=null;pending=0;needsReview=0;}
     actor=nextActor;
-    if (actor) return summary(actor);
+    if(actor){
+      // init is called after authentication; the same-origin session cookie also works without Telegram initData.
+      if(!lastAuth)lastAuth=()=>({initData:String(root.Telegram?.WebApp?.initData||'')});
+      const state=await summary(actor);
+      if(state.pending)scheduleDelivery();
+      return state;
+    }
     return { pending: 0, needsReview: 0 };
   }
   async function capture(who, scope, month, payload) {
@@ -100,6 +106,7 @@
     };
     await change('outbox', table => table.add(row));
     await summary(who);
+    if(who===actor)scheduleDelivery();
     return { ok: true, queued: true, offlineId: row.id };
   }
   function eventFromCreate(row) {
@@ -238,7 +245,7 @@
         const entry = day.events.find(x => String(x?.id || '') === taskId);
         if (entry) old = clone(entry);
         day.events = day.events.filter(x => seriesMutation&&x.completed||String(x?.id || '') !== taskId&&
-          !(seriesMutation&&String(x?.seriesId||'')===sharedSeriesId));
+          !(seriesMutation&&String(x?.seriesId||x?.id||'').split('__')[0]===sharedSeriesId));
       }
       if(row.kind==='complete'||row.kind==='personal-complete'){
         if(old&&old.date.slice(0,7)===month)getDay(old.date).events.push({...old,completed:true,completedAt:new Date(row.createdAt).toISOString(),canComplete:false,canEdit:false,canReopen:true,offlinePending:true});
@@ -339,6 +346,11 @@
   // Do not replay an uncertain POST until a fresh TickTick read confirms
   // whether the requested mutation already took effect.
   let lastAuth=null;
+  function scheduleDelivery(){
+    if(!actor||!lastAuth||!pending||syncing||root.document?.visibilityState==='hidden')return;
+    const who=actor;
+    return root.setTimeout?.(()=>{if(who!==actor||!pending||!lastAuth)return;return flush(who,lastAuth,{tryNetwork:true}).catch(error=>console.warn('RUDI_CALENDAR_RECONCILE_WARN',String(error?.message||error)));},0);
+  }
   const string=value=>String(value??'').trim();
   function snapshotEvents(snapshot){
     return (snapshot?.ticktickDays||[]).flatMap(day=>
@@ -448,7 +460,7 @@
     return 'unknown';
   }
 
-  async function flush(who, auth,{tryNetwork=false}={}){
+  async function flush(who, auth,{tryNetwork=true}={}){
     if(!who||(actor&&actor!==who)||typeof auth!=='function')return {sent:0,pending};
     lastAuth=auth;
     if(syncing||(!tryNetwork&&offlineNow()))return {sent:0,pending};
@@ -581,7 +593,10 @@
       flush(actor,lastAuth,{tryNetwork:true}).catch(error=>console.warn(
         'RUDI_CALENDAR_RECONCILE_WARN',String(error?.message||error)));
     }
-  },20000);
+  },10000);
+  root.addEventListener?.('online',scheduleDelivery);
+  root.addEventListener?.('pageshow',scheduleDelivery);
+  root.document?.addEventListener?.('visibilitychange',scheduleDelivery);
   root.rudiCalendarOffline = {
     init, cached, capture, cachedAgenda, captureAgenda, materialize, materializeAgenda, enqueue, commitEdit, flush, summary,
     hasPendingSync: () => pending > 0,
