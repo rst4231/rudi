@@ -14701,6 +14701,9 @@
       async function requestTickTickTaskUpdate(taskId,value,taskSnapshot=null){
         const id=String(taskId||'').trim();
         if(!id)throw new Error('ticktick-task-update-invalid');
+        const store=window.rudiCalendarOffline;
+        // Persist first; send the actual update without a fragile version.json preflight.
+        if(store?.commitEdit)return store.commitEdit(currentActor,'update',{taskId:id,value,task:taskSnapshot},()=>({initData:telegramInitData(),backupToken:currentStateBackupToken}));
         const queued=await queueCalendarWhenOffline('update',{taskId:id,value,task:taskSnapshot});
         if(queued)return queued;
         return managedJsonRequest('ticktick-task-update:'+id,'/api/ticktick/task-update',{
@@ -14778,17 +14781,11 @@
       }
 
       async function flushCalendarOffline(){
-        if(!currentActor||!window.rudiCalendarOffline||
-          window.rudiCalendarOffline.isOffline?.()||
-          !window.rudiCalendarOffline.hasPendingSync?.())return;
+        if(!currentActor||!window.rudiCalendarOffline||!window.rudiCalendarOffline.hasPendingSync?.())return;
         try{
-          // An iOS "online" event does not prove the server is reachable.
-          // Probe before sending queued mutations so a transient outage
-          // does not turn them into ambiguous in-flight writes.
-          if(await calendarNetworkUnavailable())return;
           return await window.rudiCalendarOffline.flush(currentActor,()=>({
             initData:telegramInitData(),backupToken:currentStateBackupToken
-          }));
+          }),{tryNetwork:true});
         }catch(error){console.warn('RUDI_CALENDAR_OFFLINE_FLUSH_WARN',String(error?.message||error));return null}
       }
       let lastCalendarQueueReport='';
@@ -14850,12 +14847,11 @@
         if(document.visibilityState==='visible'&&!window.rudiCalendarOffline?.isOffline?.()&&
           window.rudiCalendarOffline?.hasPendingSync?.())flushCalendarOffline();
       });
-      // Only probe during a visible, offline calendar session (not in the background).
+      // Retry pending mutations on both Home and Calendar, even with a stale offline flag.
       setInterval(()=>{
-        if(appAccessReady&&currentActor&&currentAppTab==='schedule'&&
-          document.visibilityState==='visible'&&window.rudiCalendarOffline?.isOffline?.()){
-          reconnectCalendar();
-        }
+        if(!appAccessReady||!currentActor||document.visibilityState!=='visible'||!['schedule','home'].includes(currentAppTab))return;
+        if(window.rudiCalendarOffline?.hasPendingSync?.())flushCalendarOffline();
+        else if(currentAppTab==='schedule'&&window.rudiCalendarOffline?.isOffline?.())reconnectCalendar();
       },15000);
       window.addEventListener('rudi-calendar-synced',()=>{
         refreshAfterTickTickTaskChange({preserveExpanded:false}).catch(()=>{});
@@ -15498,7 +15494,7 @@
             if(!payload?.ok) throw new Error(payload?.error||(editedId?'ticktick-task-update':'ticktick-task-create'));
             close();
             await refreshAfterTickTickTaskChange({preserveExpanded:false});
-            try{tg?.HapticFeedback?.notificationOccurred?.('success')}catch(_){}
+            try{tg?.HapticFeedback?.notificationOccurred?.(payload.queued?'warning':'success')}catch(_){}
           }catch(error){
             if(status){
               const code=String(error?.message||'');
@@ -15715,14 +15711,14 @@
           const response=await fetch('/api/partner-message?rudiAction=holidays',{
             method:'POST',
             headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({initData:telegramInitData(),backupToken:currentStateBackupToken}),
+            body:JSON.stringify({initData:telegramInitData()}),
             cache:'no-store'
           });
           const payload=await response.json().catch(()=>({}));
           if(response.ok&&Array.isArray(payload.items)&&payload.items.length) return cacheHolidayItems(payload.items);
         }catch(_){}
 
-        const response=await fetch('/api/preview?date=today&t='+Date.now(),{cache:'no-store'});
+        const response=await fetch('/api/preview?date='+todayState().key+'&compact=holidays');
         if(!response.ok) throw new Error('holiday-preview');
         const payload=await response.json();
         const rows=Array.isArray(payload?.holidayHighlights)?payload.holidayHighlights.slice(0,5):[];
