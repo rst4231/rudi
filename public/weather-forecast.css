@@ -147,3 +147,19 @@ html[data-theme="dark"] #weatherForecastPage option{background:#21384d;color:#f4
 
 
 .weather-location-refresh svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Forecast extremes: solid, readable badges independent of weather/theme palette. */
+.weather-temperature-legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px;color:var(--weather-ink,var(--text,#202432));font:600 11px/1.4 system-ui}
+.weather-temperature-legend>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.weather-temperature-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.weather-temperature-chip.is-cold,.weather-temperature-dot.is-cold{background:#9bd3ff}
+.weather-temperature-chip.is-warm,.weather-temperature-dot.is-warm{background:#ffe06b}
+.weather-forecast-page .weather-temperature-chip{display:inline-block;box-sizing:border-box;border-radius:5px;padding:2px 5px;color:#17243a;-webkit-text-fill-color:#17243a;font:inherit;font-weight:750;white-space:nowrap}
+.weather-week-temperature-wrap{display:flex;align-items:center;justify-content:flex-end;gap:5px;white-space:nowrap}
+.weather-forecast-day .weather-week-temperature{font-size:13px;line-height:1.4;color:inherit}
+.weather-forecast-day .weather-week-temperature span{font-size:inherit;color:inherit}
+.weather-forecast-day .weather-week-temperature .weather-temperature-chip{color:#17243a;-webkit-text-fill-color:#17243a}
+.weather-forecast-day .weather-week-icon{font-size:15px;line-height:1}
+.weather-forecast-cell .weather-forecast-cell-temperature{display:block;max-width:100%;white-space:nowrap}
+.weather-forecast-cell .weather-temperature-chip{padding:2px 1px;border-radius:4px;max-width:100%;letter-spacing:-.35px}
+@media(max-width:360px){.weather-temperature-legend{font-size:10px;gap:5px 10px}.weather-forecast-cell .weather-temperature-chip{padding-inline:0}}
