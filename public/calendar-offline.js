@@ -51,7 +51,9 @@
     return { pending, needsReview };
   }
   async function init(who) {
-    actor = String(who || '');
+    const nextActor=String(who||'');
+    if(actor!==nextActor){lastAuth=null;pending=0;needsReview=0;}
+    actor=nextActor;
     if (actor) return summary(actor);
     return { pending: 0, needsReview: 0 };
   }
@@ -446,18 +448,20 @@
     return 'unknown';
   }
 
-  async function flush(who, auth){
-    if(syncing||!who||offlineNow()||typeof auth!=='function')return {sent:0,pending};
+  async function flush(who, auth,{tryNetwork=false}={}){
+    if(!who||(actor&&actor!==who)||typeof auth!=='function')return {sent:0,pending};
     lastAuth=auth;
+    if(syncing||(!tryNetwork&&offlineNow()))return {sent:0,pending};
     syncing=true;
     let sent=0;
+    const outcomes=Object.create(null);
     const reads=new Map();
     try{
       const rows=(await all('outbox')).filter(row=>row.actor===who)
         .sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));
       const waitingTasks=new Set();
       for(const row of rows){
-        if(offlineNow())break;
+        if((actor&&actor!==who)||(!tryNetwork&&offlineNow()))break;
         const details=row.details||{};
         if(['complete','personal-complete','diana-complete'].includes(row.kind)&&
           root.RUDITaskCompletionPolicy?.isFutureTask(details.task||{id:details.taskId,date:details.date})){
@@ -483,6 +487,7 @@
           const decision=await reconcile(row,who,auth,reads);
           if(decision==='done'){
             await acknowledge(row);
+            outcomes[row.id]={ok:true,confirmed:true};
             sent++;
             continue;
           }
@@ -504,11 +509,21 @@
         delete row.checkAt;
         await change('outbox',table=>table.put(row));
         try{
-          const response=await fetch(endpoint(row),{
-            method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify(body),cache:'no-store'
-          });
-          const payload=await response.json().catch(()=>({}));
+          const controller=new AbortController();
+          const timer=setTimeout(()=>controller.abort(),12000);
+          let response,payload;
+          try{
+            response=await fetch(endpoint(row),{
+              method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
+              body:JSON.stringify(body),cache:'no-store',signal:controller.signal
+            });
+            payload=await response.json().catch(()=>({}));
+          }finally{clearTimeout(timer)}
+          // A response from the real mutation API is stronger evidence than navigator.onLine.
+          const wasOffline=offlineNow();
+          root.__rudiNetworkReachable=true;
+          if(root.document?.body)root.document.body.dataset.offlineMode='0';
+          if(wasOffline)root.dispatchEvent(new CustomEvent('rudi-calendar-network-recovered'));
           if(!response.ok||payload.ok!==true){
             row.errorCode=string(payload.error||'http-'+response.status).slice(0,100);
             if(response.status>=500||response.status===408||response.status===504){
@@ -523,9 +538,13 @@
               :response.status===429?'Сервис ограничил частоту запросов'
               :'Ответ сервера: '+response.status;
             await change('outbox',table=>table.put(row));
-            break;
+            waitingTasks.add(taskKey);
+            if(row.state==='blocked')outcomes[row.id]={ok:false,error:row.errorCode,status:response.status};
+            if(row.state==='review'||response.status===401||response.status===429)break;
+            continue;
           }
           await acknowledge(row);
+          outcomes[row.id]={ok:true,confirmed:true};
           sent++;
           reads.clear();
         }catch(_){
@@ -538,24 +557,33 @@
       }
       const state=await summary(who);
       if(sent)root.dispatchEvent(new CustomEvent('rudi-calendar-synced',{detail:{sent,...state}}));
-      return {sent,...state};
+      return {sent,...state,outcomes};
     }finally{
       syncing=false;
       root.dispatchEvent(new CustomEvent('rudi-calendar-flush-idle'));
     }
+  }
+  async function commitEdit(who,kind,details,auth){
+    const queued=await enqueue(who,kind,details);
+    let result;
+    try{result=await flush(who,auth,{tryNetwork:true})}catch(_){return queued;}
+    const outcome=result?.outcomes?.[queued.offlineId];
+    if(outcome?.ok===false)return {...queued,...outcome};
+    if(outcome?.ok===true)return {...queued,...outcome,queued:false};
+    return queued;
   }
   // iOS PWA does not always emit "online". Retry only while calendar is in
   // the foreground and there are local operations, never on an empty queue.
   root.setInterval?.(()=>{
     if(actor&&pending>0&&lastAuth&&!syncing&&
       root.document?.visibilityState==='visible'&&
-      ['schedule','home'].includes(root.document?.body?.dataset?.appTab)&&!offlineNow()){
-      flush(actor,lastAuth).catch(error=>console.warn(
+      ['schedule','home'].includes(root.document?.body?.dataset?.appTab)){
+      flush(actor,lastAuth,{tryNetwork:true}).catch(error=>console.warn(
         'RUDI_CALENDAR_RECONCILE_WARN',String(error?.message||error)));
     }
   },20000);
   root.rudiCalendarOffline = {
-    init, cached, capture, cachedAgenda, captureAgenda, materialize, materializeAgenda, enqueue, flush, summary,
+    init, cached, capture, cachedAgenda, captureAgenda, materialize, materializeAgenda, enqueue, commitEdit, flush, summary,
     hasPendingSync: () => pending > 0,
     isSyncing: () => syncing,
     isOffline: offlineNow,
