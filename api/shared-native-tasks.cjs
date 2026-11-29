@@ -342,7 +342,7 @@ async function modify(action,body,actor,options={}){
   return {ok:true,taskId:body.taskId,deleted:true,taskSnapshot:task};
  }
  if(action==='move'){
-  const date=String(body.date||'').trim(),time=String(body.time??taskTime(task.startDate)).trim();
+  const date=String(body.date??task.date??'').trim(),time=String(body.time??(task.isAllDay?'':taskTime(task.startDate))).trim();
   const endTime=String(body.endTime??task.endTime??'').trim();
   const moved=normalizeTask({date,time,endTime,repeat:task.repeat,repeatCount:task.repeatCount,preserveRepeat:true},task,actor);
   if(moved.date!==task.date)await require('./task-overdue-stars.cjs').rememberLateMove(task,options);
