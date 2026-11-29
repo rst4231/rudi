@@ -195,6 +195,15 @@ function completionSnapshot(task,date){
  const {canEdit,canDelete,canComplete,...event}=view(task,date);
  return event;
 }
+// A reopened completion is an explicit exception only until a subsequent
+// schedule edit supersedes it. Historical completed records remain intact.
+function supersededReopen(task,row,date){
+ if(!task||!dateIsValid(date)||dateMatches(task,date))return false;
+ const legacyChanged=date<taskDate(task)||String(row?.event?.repeatFlag||'')!==String(task.repeatFlag||'');
+ const changedAt=Date.parse(task.scheduleChangedAt||(legacyChanged?task.modifiedTime:'')||'');
+ const reopenedAt=Date.parse(row?.reopenedAt||row?.at||'');
+ return Number.isFinite(changedAt)&&(!Number.isFinite(reopenedAt)||reopenedAt<=changedAt);
+}
 function savedCompletionEvent(row,task,id,actor,completed=true){
  let parsed;try{parsed=parseTaskId(id)}catch(_){return null}
  let event=row?.event;
@@ -237,6 +246,7 @@ async function occurrences(month,actor,options={}){
   const task=byId.get(parsed.id);
   if(row?.reopened===true){
    if(!task||explicitlyDeleted(task)||Number(task.status||0)!==0||events.has(id))continue;
+   if(supersededReopen(task,row,parsed.date||row?.event?.date||task.date))continue;
    const item=savedCompletionEvent(row,task,id,actor,false);
    if(item?.date>=first&&item.date<=last)events.set(id,item);
   }else if(options.includeCompleted===true){
@@ -345,12 +355,14 @@ async function modify(action,body,actor,options={}){
   const date=String(body.date??task.date??'').trim(),time=String(body.time??(task.isAllDay?'':taskTime(task.startDate))).trim();
   const endTime=String(body.endTime??task.endTime??'').trim();
   const moved=normalizeTask({date,time,endTime,repeat:task.repeat,repeatCount:task.repeatCount,preserveRepeat:true},task,actor);
+  if(moved.date!==task.date||moved.repeatFlag!==task.repeatFlag)moved.scheduleChangedAt=moved.modifiedTime;
   if(moved.date!==task.date)await require('./task-overdue-stars.cjs').rememberLateMove(task,options);
   await client.set(TASK_NS,task.id,moved);
   return {ok:true,taskId:body.taskId,date,confirmed:true};
  }
  if(action==='update'){
   const updated=normalizeTask(body,task,actor);
+  if(updated.date!==task.date||updated.repeatFlag!==task.repeatFlag)updated.scheduleChangedAt=updated.modifiedTime;
   if(updated.date!==task.date)await require('./task-overdue-stars.cjs').rememberLateMove(task,options);
   await client.set(TASK_NS,task.id,updated);
   return {ok:true,taskId:body.taskId,date:updated.date,confirmed:true,task:view(updated,updated.date,actor)};
