@@ -29,6 +29,36 @@ function model(data){
  hours:(hourly.time||[]).map((time,i)=>({time,date:time.slice(0,10),temperature:hourly.temperature_2m?.[i],feels:hourly.apparent_temperature?.[i],code:hourly.weather_code?.[i],rain:hourly.precipitation?.[i],probability:hourly.precipitation_probability?.[i],wind:hourly.wind_speed_10m?.[i]}))};
 }
 function node(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el}
+// Compare only valid forecast values in the visible period, never missing days.
+function temperatureExtremes(days){
+ const valid=(days||[]).filter(day=>day&&Number.isFinite(day.min)&&Number.isFinite(day.max)&&day.min<=day.max);
+ if(valid.length<2)return {cold:null,warm:null};
+ const cold=Math.min(...valid.map(day=>day.min)),warm=Math.max(...valid.map(day=>day.max));
+ return {cold,warm};
+}
+function temperatureRange(day,extremes,compact=false){
+ const range=node(compact?'span':'b',undefined,compact?'weather-forecast-cell-temperature':'weather-week-temperature');
+ if(!day){range.textContent='нет данных';return range;}
+ const valid=Number.isFinite(day.min)&&Number.isFinite(day.max)&&day.min<=day.max;
+ const cold=valid&&day.min===extremes.cold,warm=valid&&day.max===extremes.warm;
+ const prefix=day.preliminary?'≈ ':'';
+ if(cold&&warm){
+  range.append(node('span',prefix+number(day.min,'°'),'weather-temperature-chip is-cold'),document.createTextNode('…'),node('span',number(day.max,'°'),'weather-temperature-chip is-warm'));
+ }else{
+  const value=node('span',prefix+number(day.min,'°')+'…'+number(day.max,'°'),cold?'weather-temperature-chip is-cold':warm?'weather-temperature-chip is-warm':'');
+  range.append(value);
+ }
+ if(cold||warm)range.setAttribute('aria-label',(cold?'Самая низкая температура периода. ':'')+(warm?'Самая высокая температура периода. ':'')+prefix+number(day.min,'°')+'…'+number(day.max,'°'));
+ return range;
+}
+function temperatureLegend(extremes){
+ if(extremes.cold===null||extremes.warm===null)return null;
+ const legend=node('div',undefined,'weather-temperature-legend');
+ for(const [kind,label] of [['cold','Самый холодный'],['warm','Самый тёплый']]){
+  const item=node('span');const dot=node('i',undefined,'weather-temperature-dot is-'+kind);dot.setAttribute('aria-hidden','true');item.append(dot,document.createTextNode(label));legend.append(item);
+ }
+ return legend;
+}
 const label=date=>new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',weekday:'short',timeZone:'Europe/Moscow'});
 function close(){
  if(!active)return;
@@ -97,7 +127,14 @@ function render(){
  }
  if(view==='week'){
   const list=node('div',undefined,'weather-forecast-week');
-  for(const day of days.slice(0,7)){const row=node('div',undefined,'weather-forecast-day');row.append(node('strong',label(day.date)),node('b',(Number.isFinite(day.code)?emoji(day.code)+' ':'')+number(day.min,'°')+'…'+number(day.max,'°')),node('span','Осадки '+number(day.rain,' мм')+' · '+number(day.probability,'%')),node('span','Ветер до '+number(day.wind,' км/ч')));list.append(row)}
+  const visible=days.slice(0,7),extremes=temperatureExtremes(visible),legend=temperatureLegend(extremes);
+  if(legend)content.append(legend);
+  for(const day of visible){
+   const row=node('div',undefined,'weather-forecast-day'),temp=node('div',undefined,'weather-week-temperature-wrap');
+   if(Number.isFinite(day.code))temp.append(node('span',emoji(day.code),'weather-week-icon'));
+   temp.append(temperatureRange(day,extremes));
+   row.append(node('strong',label(day.date)),temp,node('span','Осадки '+number(day.rain,' мм')+' · '+number(day.probability,'%')),node('span','Ветер до '+number(day.wind,' км/ч')));list.append(row)
+  }
   content.append(list);return;
  }
  ensureMonthly();
@@ -116,6 +153,8 @@ function render(){
  const grid=node('div',undefined,'weather-forecast-month');grid.setAttribute('aria-label','Прогноз на месяц');
  for(const weekday of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'])grid.append(node('strong',weekday));
  const firstDate=month===current?today():month+'-01',start=new Date(firstDate+'T12:00:00Z'),offset=(start.getUTCDay()+6)%7,total=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
+ const extremes=temperatureExtremes([...monthlyDays.values()].filter(day=>day.date>=firstDate&&day.date.slice(0,7)===month)),legend=temperatureLegend(extremes);
+ if(legend)content.append(legend);
  for(let i=0;i<offset;i++)grid.append(node('div'));
  for(let day=start.getUTCDate();day<=total;day++){
   const date=month+'-'+String(day).padStart(2,'0'),forecast=monthlyDays.get(date),cell=node('div',undefined,'weather-forecast-cell'+(forecast?'':' is-unavailable'));
@@ -123,7 +162,7 @@ function render(){
   if(forecast?.preliminary){cell.classList.add('is-preliminary');cell.title='Предварительный долгосрочный прогноз ECMWF';}
   cell.append(node('b',String(day)));
   if(forecast&&Number.isFinite(forecast.code)){const icon=node('span',emoji(forecast.code),'weather-forecast-cell-icon');icon.setAttribute('aria-hidden','true');cell.append(icon)}
-  cell.append(node('span',forecast?(forecast.preliminary?'≈ ':'')+number(forecast.min,'°')+'…'+number(forecast.max,'°'):'нет данных','weather-forecast-cell-temperature'));grid.append(cell);
+  cell.append(temperatureRange(forecast,extremes,true));grid.append(cell);
  }
  content.append(grid);
 }
