@@ -189,6 +189,11 @@ async function request(action,payload={}){
   if(action==='personal-task-edit'&&payload.operation==='save'&&store?.enqueue&&
     (selected.ctx.actor==='Диана'||payload.targetProjectId===selected.task.projectId)){
     const who=selected.ctx.actor,kind=who==='Диана'?'diana-update':'personal-update';
+    if(store.commitEdit){
+      const result=await store.commitEdit(who,kind,{...payload,task:selected.task},()=>({initData:selected.ctx.initData||''}));
+      if(!result?.ok)throw Error(String(result?.error||'calendar-save-unavailable'));
+      return result;
+    }
     const queued=await store.enqueue(who,kind,{...payload,task:selected.task});
     setTimeout(()=>{
       if(store.isOffline?.())return;
