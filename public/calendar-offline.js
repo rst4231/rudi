@@ -215,7 +215,7 @@
           if(previous.date.slice(0,7)===month)getDay(previous.date).events.push({...previous,completed:true,completedAt:new Date(row.createdAt).toISOString(),canComplete:false,canEdit:false,offlinePending:true});
           continue;
         }
-        const anchor=d.operation==='move'?(previous.seriesDate||previous.date):(d.date??previous.seriesDate??previous.date);
+        const anchor=d.operation==='move'&&taskId.includes('__')&&d.date===taskId.split('__')[1]?(previous.seriesDate||previous.date):(d.date??previous.seriesDate??previous.date);
         const next={...previous,...d,id:seriesId,seriesId,seriesDate:anchor,date:anchor,
           startTime:d.time===undefined?previous.startTime:d.time,offlinePending:true};
         delete next.task;delete next.operation;delete next.taskId;
@@ -244,7 +244,7 @@
       }
       if(row.kind==='personal-delete'||row.kind==='delete')continue;
       if(!old)continue;
-      const value = row.kind==='diana-update'||row.kind==='personal-update'?d:(d.value || {});
+      const value = row.kind==='diana-update'||row.kind==='personal-update'?d:({...d,...(d.value || {})});
       const next = {
         ...old, title: value.title === undefined ? old.title : value.title,
         description: value.description === undefined ? old.description : value.description,
@@ -264,7 +264,7 @@
       }else{
         const task={...next,id:sharedSeriesId};
         for(const occurrence of sharedOccurrences(task,month)){
-          if(!getDay(occurrence.date).events.some(event=>String(event.id)===String(occurrence.id)))
+          if(occurrence.date.slice(0,7)===month&&!getDay(occurrence.date).events.some(event=>String(event.id)===String(occurrence.id)))
             getDay(occurrence.date).events.push(occurrence);
         }
       }
@@ -303,7 +303,7 @@
   async function acknowledge(row) {
     // Keep the confirmed edit in disk snapshots before removing its overlay.
     // Reapplying an edit after a crash is safe; losing the edit is not.
-    if(row.kind.startsWith('personal-')||['diana-update','diana-complete','diana-reopen','complete','reopen'].includes(row.kind)){
+    if(row.kind.startsWith('personal-')||['diana-update','diana-complete','diana-reopen','complete','reopen','move','update'].includes(row.kind)){
       const snapshots=(await all('snapshots')).filter(item=>item.key.startsWith(row.actor+'|'));
       for(const snapshot of snapshots){
         const [,scope,month]=snapshot.key.split('|');
