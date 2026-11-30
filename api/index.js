@@ -207,6 +207,7 @@ async function handler(req, res) {
         return res.status(503).json({ok:false,error:'crypto-algorithms-unavailable'});
       }
     }
+    if (req.query?.route === 'poster-proxy') return require('./poster-proxy.cjs')(req, res);
     if (req.query?.route === 'wallet-logo') return handleWalletLogo(req, res);
     if (req.query?.route === 'calendar-entertainment') {
       if(req.method!=='GET')return res.status(405).json({ok:false,error:'method-not-allowed'});

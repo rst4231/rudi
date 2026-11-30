@@ -170,6 +170,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/poster-proxy",
+      "destination": "/api/index?route=poster-proxy"
+    },
+    {
       "source": "/api/cbt",
       "destination": "/api/index?route=cbt"
     },

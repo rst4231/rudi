@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const topic = require('../api/topic-maintenance.cjs');
-const proxy = require('../api/poster-proxy.js');
+const proxy = require('../api/poster-proxy.cjs');
 
 test('rewrites Mirage poster URLs through the production poster proxy', () => {
   const init = {
@@ -34,4 +34,13 @@ test('poster proxy allows only official cinema poster hosts', () => {
   assert.equal(proxy.validatePosterUrl('https://cdn.mirage.ru/images/film/7000/small/p7451.jpg'), 'https://cdn.mirage.ru/images/film/7000/small/p7451.jpg');
   assert.equal(proxy.validatePosterUrl('https://s1ru1.kinoplan24.ru/path/24436.jpg'), 'https://s1ru1.kinoplan24.ru/path/24436.jpg');
   assert.throws(() => proxy.validatePosterUrl('https://example.com/a.jpg'), /poster-host-not-allowed/u);
+});
+
+
+test('poster proxy retains the public URL and uses the existing API entrypoint', () => {
+  const fs = require('node:fs');
+  const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert.deepEqual(config.rewrites.find(row => row.source === '/api/poster-proxy'), {source: '/api/poster-proxy', destination: '/api/index?route=poster-proxy'});
+  assert.equal(fs.existsSync('api/poster-proxy.js'), false);
+  assert.ok(fs.readFileSync('api/index.js','utf8').includes("if (req.query?.route === 'poster-proxy') return require('./poster-proxy.cjs')(req, res);"));
 });

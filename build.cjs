@@ -317,6 +317,9 @@ function buildWebAssets(env = process.env) {
    version-checked build-time patch instead of duplicating the drag handler. */
 function buildRuntime() {
   assertProductionGitDeployment();
+  // Fail before packaging if new API entrypoints exceed the Hobby quota.
+  const functions = fs.readdirSync(path.join(__dirname, 'api')).filter(name => /\.(?:js|ts|mjs)$/.test(name));
+  if (functions.length > 12) throw new Error('Vercel Hobby function limit exceeded: ' + functions.length + '/12');
   syncWebVersion();
   const parts = [];
 
