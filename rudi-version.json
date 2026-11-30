@@ -1,17 +1,15 @@
 {
-  "current": "v4.92",
-  "versionBranch": "perf/smart-refresh-hobby-20261130",
+  "current": "v4.93",
+  "versionBranch": "perf/presence-edge-20261130",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-11-30",
-  "basedOnProduction": "v4.91",
+  "basedOnProduction": "v4.92",
   "notes": [
-    "Умное обновление: меньше повторных чтений при возврате, онлайн-статус раз в минуту, автоматическое обновление баланса на видимых вкладках раз в пять минут. Сохранение задач и офлайн-очереди без изменений.",
-    "Прокси киноафиш объединён с основным API; прежний URL и обработчик сохранены. Контроль лимита 12 функций до сборки."
+    "Онлайн-статус через Cloudflare Workers и существующую D1. Авторизованные короткоживущие токены, резервный запрос Vercel при недоступности Cloudflare."
   ],
   "changes": [
-    "Reduce redundant foreground reads, coalesce presence checks, preserve manual refresh and wallet balance views.",
-    "Consolidate poster proxy into existing index handler and guard Hobby function count."
+    "Move presence polling to scoped Cloudflare edge endpoint with existing D1 records and authenticated fallback."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

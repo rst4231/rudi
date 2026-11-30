@@ -3722,14 +3722,16 @@ async function handleRudiAction(req, res, action, options = {}) {
     if (req.method !== 'POST') return res.status(405).json({ok:false,error:'method-not-allowed'});
     try {
       const body=req.body&&typeof req.body==='object'&&!Array.isArray(req.body)?req.body:{};
-      const {actor}=authorizeRequest(req,body.initData,options);
+      const session=authorizeRequest(req,body.initData,options);
+      const {actor}=session;
       const result=await require('./presence-store.cjs').heartbeat(actor,{
         cache:options.presenceCache,
         cacheOptions:options.cacheOptions,
         now:options.now
       });
+      const edge=body.edgePresence===true?require('./presence-edge-token.cjs').issuePresenceToken(actor,{env:options.env||process.env,now:options.now||Date.now(),sessionExpiresAt:session.session?.expiresAt}):null;
       res.setHeader('Cache-Control','private, no-store');
-      return res.status(200).json({ok:true,...result});
+      return res.status(200).json({ok:true,...result,...(edge?{edge}: {})});
     }catch(error){
       return res.status(statusForError(error)).json({ok:false,error:String(error?.message||error)});
     }

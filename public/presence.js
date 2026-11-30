@@ -6,6 +6,14 @@
  const MIN_REQUEST_GAP_MS=10000;
  const ACTIVE_WINDOW_MS=110000;
  let timer=0,busy=false,lastResponse=0,lastAttempt=null;
+ const EDGE_URL='https://rudi-presence.cpateammail.workers.dev/presence';
+ let edge=null,edgeActor='',edgeRetryAt=0;
+ function resetEdge(){edge=null;edgeActor='';edgeRetryAt=0;}
+ async function presenceRequest(url,init,ms){
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),ms);
+   try{const response=await fetch(url,{...init,signal:ctrl.signal,cache:'no-store'});const body=await response.json().catch(()=>({}));if(!response.ok||body.ok!==true)throw Error('presence-unavailable');return body;}
+   finally{clearTimeout(timeout)}
+ }
  let status={'Рустам':false,'Диана':false};
  let lastSeen={'Рустам':null,'Диана':null};
  const profileLines=new Map();
@@ -82,16 +90,20 @@
    if(lastAttempt!==null&&now>=lastAttempt&&now-lastAttempt<MIN_REQUEST_GAP_MS){paint();return;}
    lastAttempt=now;
    busy=true;
-   const ctrl=new AbortController();
-   const timeout=setTimeout(()=>ctrl.abort(),7000);
+   const actor=String(document.body.dataset.rudiActor||'');
+   if(edgeActor!==actor)resetEdge();
    try{
      const initData=window.Telegram?.WebApp?.initData||'';
-     const reply=await fetch('/api/partner-message?rudiAction=presence',{
-       method:'POST',headers:{'content-type':'application/json'},
-       body:JSON.stringify({initData}),signal:ctrl.signal,cache:'no-store'
-     });
-     const body=await reply.json().catch(()=>({}));
-     if(!reply.ok||body.ok!==true)throw Error('presence-unavailable');
+     let body=null;
+     if(edge&&actor&&Date.now()<edge.expiresAt-30000&&Date.now()>=edgeRetryAt){
+       try{body=await presenceRequest(EDGE_URL,{method:'POST',credentials:'omit',headers:{Authorization:'Bearer '+edge.token}},4000);}
+       catch(_){edge=null;edgeRetryAt=Date.now()+5*60000;}
+     }
+     if(!body){
+       body=await presenceRequest('/api/partner-message?rudiAction=presence',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData,edgePresence:Date.now()>=edgeRetryAt})},7000);
+       if(body.edge&&actor&&typeof body.edge.token==='string'&&Number(body.edge.expiresAt)>Date.now()+30000){edge=body.edge;edgeActor=actor;}
+     }
+     if(String(document.body.dataset.rudiActor||'')!==actor||!document.body.classList.contains('auth-ok')){resetEdge();return;}
      status={'Рустам':body.online?.['Рустам']===true,'Диана':body.online?.['Диана']===true};
      for(const actor of ACTORS){
        if(body.lastSeen&&Object.prototype.hasOwnProperty.call(body.lastSeen,actor)){
@@ -101,7 +113,7 @@
      lastResponse=Date.now();
    }catch(_){
      status={'Рустам':false,'Диана':false};lastResponse=0;
-   }finally{clearTimeout(timeout);busy=false;paint()}
+   }finally{busy=false;paint()}
  }
  function start(){
    if(timer){paint();void ping();return;}
@@ -109,7 +121,7 @@
    paint();void ping();setTimeout(paint,1200);
  }
  window.RudiPresence={mountProfile};
- window.addEventListener('rudi:auth-ready',start);
+ window.addEventListener('rudi:auth-ready',()=>{if(edgeActor!==String(document.body.dataset.rudiActor||''))resetEdge();start()});
  window.addEventListener('rudi:app-tab-change',paint);
  window.addEventListener('rudi:profile-ready',paint);
  document.addEventListener('rudi:home-tiles-ready',paint);
