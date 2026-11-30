@@ -55,3 +55,8 @@ test('fine-tagged expenses contribute once to vehicle totals even outside transp
  const data={categories:[{id:'transport',name:'Транспорт'},{id:'other',name:'Другое'}],personalExpenses:[{id:'1',categoryId:'transport',label:'Штраф',rubAmount:500,month:'2026-11'},{id:'2',categoryId:'other',label:' штраф ',rubAmount:250,month:'2026-11'}]};
  const groups=JSON.parse(JSON.stringify(carExpenseGroups(data)));assert.equal(groups[0].total,750);assert.deepEqual(groups[0].categoryTotals,[{label:'Штраф',total:750}]);assert.equal(groups[0].operations.length,2);
 });
+
+test('tax label contributes exactly once even outside transport, including archived months',()=>{
+ const data={categories:[{id:'transport',name:'Транспорт'},{id:'taxes',name:'Налоги'}],personalExpenses:[{id:'1',categoryId:'transport',label:'Налог',rubAmount:1500,month:'2026-11'},{id:'2',categoryId:'taxes',label:' налог ',rubAmount:2500,month:'2026-11'},{id:'3',categoryId:'taxes',label:'НАЛОГ',rubAmount:300,month:'2026-10'},{id:'4',categoryId:'taxes',label:'Другое',rubAmount:100,month:'2026-11'}]};
+ const groups=JSON.parse(JSON.stringify(carExpenseGroups(data)));assert.equal(groups[0].total,4000);assert.deepEqual(groups[0].categoryTotals,[{label:'Налог',total:4000}]);assert.equal(groups[0].operations.length,2);assert.equal(groups[1].total,300);
+});

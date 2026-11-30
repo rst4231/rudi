@@ -23178,7 +23178,7 @@
           requestAnimationFrame(()=>requestAnimationFrame(resolve));
         }).then(async()=>{
           resetMoodForNewDay();
-          const tabTasks=[loadCalendarOverdueCount({force:true})];
+          const tabTasks=[loadCalendarOverdueCount({force})];
           if(currentAppTab==='home'){
             const wasHomeOffline=window.rudiHomeOffline?.isOffline?.()===true;
             const restored=wasHomeOffline?await reconnectHome({force:true}):false;
@@ -23209,7 +23209,6 @@
               if(awayMs>=AUTO_RESUME_DEEP_REFRESH_MS){
                 tabTasks.push(
                   loadSupplementIntakeOverview({silent:true,force:false}),
-                  window.RudiSupplementApp?.loadHomeTools?.({force:false}),
                   loadFastingOverview()
                 );
               }
@@ -23253,9 +23252,9 @@
 
       let lastForegroundUiSyncAt=0;
       function syncUiPreferencesAfterForeground(){
-        if(!appAccessReady||!currentActor) return;
+        if(!appAccessReady||!currentActor||!appVisibleForRefresh()) return;
         const now=Date.now();
-        if(now-lastForegroundUiSyncAt<5000) return;
+        if(now-lastForegroundUiSyncAt<60*1000) return;
         lastForegroundUiSyncAt=now;
         syncUiPreferencesFromServer({force:true});
       }

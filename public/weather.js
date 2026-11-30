@@ -3,7 +3,7 @@
   function createCityClient(city){
   const suffix=city==='spb'?'':':'+city;
   const KEY = 'rudi-weather-v2'+suffix;
-  const FRESH = 15 * 60 * 1000;
+  const FRESH = 30 * 60 * 1000;
   const MAX_AGE = 2 * 60 * 60 * 1000;
   let cached = null, flight = null;
   function valid(value) {

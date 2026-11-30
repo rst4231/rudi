@@ -402,12 +402,16 @@
     }catch(err){setStatus('financeCryptoStatus',errorLabel(err));}
     finally{pending=false;sourceSyncId='';render();}
   }
+  function balancesVisible(){
+    const page=$('financePage');
+    return Boolean(page&&!page.hidden&&document.body.dataset.appTab==='finances'&&document.visibilityState==='visible'&&(!$('financeCryptoPanel')?.hidden||!$('financePersonalPanel')?.hidden));
+  }
   async function refresh(force=false){
     if(actor!=='Рустам'||pending||!connections.length)return;
     renderSyncSetting();
-    if(!force&&!automaticSyncAllowed())return;
+    if(!force&&(!automaticSyncAllowed()||!balancesVisible()))return;
     const now=Date.now();
-    if(!force&&now-lastAttempt<3*60*1000)return;
+    if(!force&&now-lastAttempt<5*60*1000)return;
     pending=true;lastAttempt=now;const button=$('financeCryptoRefresh');
     const quick=$('financeApiBalancesRefresh');
     if(button)button.disabled=true;
@@ -823,7 +827,9 @@
       try{if(!loaded)await load();render();if(connections.length&&document.visibilityState==='visible'&&!$('financePage')?.hidden)await refresh(false);}
       catch(err){setStatus('financeCryptoStatus',errorLabel(err));}
     });
-    const auto=()=>{if(actor==='Рустам'&&!$('financePage')?.hidden&&document.visibilityState==='visible'){renderSyncSetting();if(!$('financeCryptoPanel')?.hidden)void loadSentiment();if(connections.length)void refresh(false);}};
+    const auto=()=>{if(actor==='Рустам'&&balancesVisible()){renderSyncSetting();if(!$('financeCryptoPanel')?.hidden)void loadSentiment();if(connections.length)void refresh(false);}};
+    document.addEventListener('rudi-finance-tab-changed',()=>setTimeout(auto,0));
+    window.addEventListener('rudi:app-tab-change',()=>setTimeout(auto,0));
     document.addEventListener('visibilitychange',auto);
     window.addEventListener('online',auto);
     setInterval(auto,60*1000);
