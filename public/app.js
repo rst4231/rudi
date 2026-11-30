@@ -6829,7 +6829,6 @@
           if(button.dataset.routeBound==='1') return;
           button.dataset.routeBound='1';
           button.addEventListener('pointerdown',()=>preloadAppTab(button.dataset.appTab||'home'),{passive:true});
-          button.addEventListener('pointerenter',()=>preloadAppTab(button.dataset.appTab||'home'),{passive:true});
           button.addEventListener('click',()=>{
             const next=button.dataset.appTab||'home';
             if(next===currentAppTab){
@@ -23077,7 +23076,7 @@
         {
           key:'calendar-overdue',everyMs:5*60*1000,offsetMs:20*1000,
           shouldRun:()=>Boolean(currentActor&&appAccessReady&&appVisibleForRefresh()),
-          run:()=>loadCalendarOverdueCount({force:true})
+          run:()=>loadCalendarOverdueCount()
         },
         {
           key:'ticktick',everyMs:10*60*1000,offsetMs:15*1000,
@@ -23178,7 +23177,7 @@
           requestAnimationFrame(()=>requestAnimationFrame(resolve));
         }).then(async()=>{
           resetMoodForNewDay();
-          const tabTasks=[loadCalendarOverdueCount({force:true})];
+          const tabTasks=[loadCalendarOverdueCount({force})];
           if(currentAppTab==='home'){
             const wasHomeOffline=window.rudiHomeOffline?.isOffline?.()===true;
             const restored=wasHomeOffline?await reconnectHome({force:true}):false;
@@ -23209,7 +23208,6 @@
               if(awayMs>=AUTO_RESUME_DEEP_REFRESH_MS){
                 tabTasks.push(
                   loadSupplementIntakeOverview({silent:true,force:false}),
-                  window.RudiSupplementApp?.loadHomeTools?.({force:false}),
                   loadFastingOverview()
                 );
               }
@@ -23253,9 +23251,9 @@
 
       let lastForegroundUiSyncAt=0;
       function syncUiPreferencesAfterForeground(){
-        if(!appAccessReady||!currentActor) return;
+        if(!appAccessReady||!currentActor||!appVisibleForRefresh()) return;
         const now=Date.now();
-        if(now-lastForegroundUiSyncAt<5000) return;
+        if(now-lastForegroundUiSyncAt<30000) return;
         lastForegroundUiSyncAt=now;
         syncUiPreferencesFromServer({force:true});
       }

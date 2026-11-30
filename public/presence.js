@@ -2,9 +2,10 @@
 (function(){
  'use strict';
  const ACTORS=['Рустам','Диана'];
- const INTERVAL_MS=45000;
+ const INTERVAL_MS=60000;
+ const MIN_REQUEST_GAP_MS=10000;
  const ACTIVE_WINDOW_MS=110000;
- let timer=0,busy=false,lastResponse=0;
+ let timer=0,busy=false,lastResponse=0,lastAttempt=null;
  let status={'Рустам':false,'Диана':false};
  let lastSeen={'Рустам':null,'Диана':null};
  const profileLines=new Map();
@@ -77,6 +78,9 @@
        !document.body.classList.contains('auth-ok')||document.body.dataset.offlineMode==='1'){
      paint();return;
    }
+   const now=Date.now();
+   if(lastAttempt!==null&&now>=lastAttempt&&now-lastAttempt<MIN_REQUEST_GAP_MS){paint();return;}
+   lastAttempt=now;
    busy=true;
    const ctrl=new AbortController();
    const timeout=setTimeout(()=>ctrl.abort(),7000);
@@ -109,13 +113,13 @@
  window.addEventListener('rudi:app-tab-change',paint);
  window.addEventListener('rudi:profile-ready',paint);
  document.addEventListener('rudi:home-tiles-ready',paint);
- window.addEventListener('online',()=>{paint();void ping()});
+ window.addEventListener('online',()=>{lastAttempt=null;paint();void ping()});
  window.addEventListener('offline',()=>{status={'Рустам':false,'Диана':false};paint()});
  document.addEventListener('visibilitychange',()=>{
    if(document.visibilityState!=='visible'){paint();return}
    paint();void ping();
  });
- window.addEventListener('pageshow',()=>{if(document.body.classList.contains('auth-ok')){start();void ping()}});
+ window.addEventListener('pageshow',()=>{if(document.body.classList.contains('auth-ok'))start()});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{
    if(document.body.classList.contains('auth-ok'))start();
  },{once:true});

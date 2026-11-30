@@ -3,6 +3,8 @@
   let pnl24h=null,pnlFlight=null,sourceSyncId='';
   let syncSettings=null,syncSaving=false,sentimentFlight=null,sentimentAt=0;
   const $=id=>document.getElementById(id);
+  const visible=id=>{const el=$(id);return Boolean(el&&!el.hidden);};
+  const balancesVisible=()=>document.visibilityState==='visible'&&visible('financePage')&&(visible('financePersonalPanel')||visible('financeCryptoPanel'));
   const request=async(operation,payload={})=>{
     try{await Promise.resolve(window.__rudiTelegramSdkReady)}catch(_){}
     const initData=window.Telegram?.WebApp?.initData||'';
@@ -405,9 +407,9 @@
   async function refresh(force=false){
     if(actor!=='Рустам'||pending||!connections.length)return;
     renderSyncSetting();
-    if(!force&&!automaticSyncAllowed())return;
+    if(!force&&(!balancesVisible()||!automaticSyncAllowed()))return;
     const now=Date.now();
-    if(!force&&now-lastAttempt<3*60*1000)return;
+    if(!force&&now-lastAttempt<5*60*1000)return;
     pending=true;lastAttempt=now;const button=$('financeCryptoRefresh');
     const quick=$('financeApiBalancesRefresh');
     if(button)button.disabled=true;
@@ -824,6 +826,8 @@
       catch(err){setStatus('financeCryptoStatus',errorLabel(err));}
     });
     const auto=()=>{if(actor==='Рустам'&&!$('financePage')?.hidden&&document.visibilityState==='visible'){renderSyncSetting();if(!$('financeCryptoPanel')?.hidden)void loadSentiment();if(connections.length)void refresh(false);}};
+    document.addEventListener('rudi-finance-tab-changed',()=>{if(balancesVisible()&&$('financeCryptoPanel')?.hidden)auto();});
+    window.addEventListener('rudi:app-tab-change',auto);
     document.addEventListener('visibilitychange',auto);
     window.addEventListener('online',auto);
     setInterval(auto,60*1000);
