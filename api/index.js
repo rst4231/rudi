@@ -26,9 +26,6 @@ const { buildHealthPayload } = require('./control-plane-health.cjs');
 const { createRudiStateClient } = require('./rudi-state-client.cjs');
 const handlePersonalCenter = require('./personal-center-handler.cjs');
 const handlePersonalCenterCron = require('./personal-center-cron-handler.cjs');
-const {refreshSignals}=require('./crypto-signals.cjs');
-const {settings:virtualSignalSettings}=require('./crypto-virtual.cjs');
-const {scan:scanCryptoAlgorithms}=require('./crypto-algorithms.cjs');
 const { migrateD1ToVercel, storageMigrationStatus, rollbackStorageToD1, isMigrationAuthorized } = require('./d1-to-vercel-migration.cjs');
 const { scheduleCarNoteTelegram } = require('./car-notes-telegram.cjs');
 const { scheduleSmartSaveTelegram } = require('./smart-saves-telegram.cjs');
@@ -133,80 +130,7 @@ async function handler(req, res) {
     if (req.query?.route === 'game-status') return require('./game-status.cjs')(req,res);
     if (req.query?.route === 'personal-center') return handlePersonalCenter(req, res);
     if (req.query?.route === 'personal-center-cron') return handlePersonalCenterCron(req, res);
-    if (req.query?.route === 'crypto-monitor-cron') {
-      // Reuse the already active quarter-hourly GitHub Actions schedule.
-      // Authentication is scoped to its exact workflow (not arbitrary callers).
-      const authorized=isCronRequestAuthorized(req,process.env.RUDI_CRYPTO_CRON_SECRET)||
-        await isGitHubActionsRequestAuthorized(req,{
-          audience:'rudi-crypto-signals',
-          workflowRef:'rst4231/rudi/.github/workflows/lulu-toilet-alert.yml@refs/heads/main'
-        });
-      if(!authorized)return res.status(401).json({ok:false,error:'not-authorized'});
-      if(req.method!=='GET')return res.status(405).json({ok:false,error:'method-not-allowed'});
-      // Run independently: an inaccessible Telegram/Bybit source cannot block
-      // the other monitor. Both portfolios remain paper only.
-      const [author,algorithms]=await Promise.allSettled([
-        refreshSignals({maxBackfillPages:1,maxChecks:2}),
-        scanCryptoAlgorithms(),
-      ]);
-      const authorSuccess=author.status==='fulfilled';
-      const algorithmsSuccess=algorithms.status==='fulfilled';
-      const outcome={
-        ok:authorSuccess&&algorithmsSuccess&&
-          !author.value.sourceError&&!author.value.priceError&&!algorithms.value.error,
-        author:authorSuccess?{
-          updatedAt:author.value.updatedAt,
-          total:author.value.stats.total,
-          sourceError:author.value.sourceError||null,
-          priceError:author.value.priceError||null
-        }:{error:'author-monitor-failed'},
-        algorithms:algorithmsSuccess?{
-          updatedAt:algorithms.value.updatedAt,
-          lastScanAt:algorithms.value.lastScanAt,
-          marketCount:algorithms.value.marketCount,
-          error:algorithms.value.error||null
-        }:{error:'algorithm-monitor-failed'}
-      };
-      if(!outcome.ok)
-        console.warn('RUDI_CRYPTO_MONITOR_WARN',JSON.stringify(outcome));
-      return res.status(outcome.ok?200:503).json(outcome);
-    }
-    if (req.query?.route === 'crypto-signals-cron') {
-      const authorized=await isGitHubActionsRequestAuthorized(req,{
-        audience:'rudi-crypto-signals',
-        workflowRef:'rst4231/rudi/.github/workflows/crypto-signals.yml@refs/heads/main'
-      });
-      if(!authorized)return res.status(401).json({ok:false,error:'not-authorized'});
-      if(req.method!=='GET')return res.status(405).json({ok:false,error:'method-not-allowed'});
-      try{
-        await virtualSignalSettings();
-        const result=await refreshSignals();
-        return res.status(200).json({ok:true,updatedAt:result.updatedAt,
-          total:result.stats.total,verified:result.stats.verified,
-          backfillComplete:result.backfillComplete,
-          sourceError:result.sourceError,priceError:result.priceError});
-      }catch(error){
-        console.warn('RUDI_CRYPTO_SIGNALS_CRON_FAILED',String(error?.message||error));
-        return res.status(503).json({ok:false,error:'source-unavailable'});
-      }
-    }
-
-    if (req.query?.route === 'crypto-algorithms-cron') {
-      const authorized=await isGitHubActionsRequestAuthorized(req,{
-        audience:'rudi-crypto-signals',
-        workflowRef:'rst4231/rudi/.github/workflows/crypto-signals.yml@refs/heads/main'
-      });
-      if(!authorized)return res.status(401).json({ok:false,error:'not-authorized'});
-      if(req.method!=='GET')return res.status(405).json({ok:false,error:'method-not-allowed'});
-      try{
-        const result=await scanCryptoAlgorithms();
-        return res.status(200).json({ok:true,updatedAt:result.updatedAt,
-          marketCount:result.marketCount,error:result.error});
-      }catch(e){
-        console.warn('RUDI_CRYPTO_ALGO_CRON_FAILED',String(e?.message||e));
-        return res.status(503).json({ok:false,error:'crypto-algorithms-unavailable'});
-      }
-    }
+    if (['crypto-monitor-cron','crypto-signals-cron','crypto-algorithms-cron'].includes(req.query?.route)) return res.status(410).json({ok:false,error:'feature-retired'});
     if (req.query?.route === 'poster-proxy') return require('./poster-proxy.cjs')(req, res);
     if (req.query?.route === 'wallet-logo') return handleWalletLogo(req, res);
     if (req.query?.route === 'calendar-entertainment') {

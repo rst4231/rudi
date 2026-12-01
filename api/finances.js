@@ -14,10 +14,6 @@ const { createRudiStateClient } = require('./rudi-state-client.cjs');
 const { readMarketTicker } = require('./market-ticker.cjs');
 const cryptoWallets = require('./crypto-wallets.cjs');
 const {calculatePnl24h}=require('./crypto-pnl.cjs');
-const {readSignals,refreshSignals}=require('./crypto-signals.cjs');
-const virtualSignals=require('./crypto-virtual.cjs');
-const cryptoAlgorithms=require('./crypto-algorithms.cjs');
-const cryptoLive=require('./crypto-live.cjs');
 const { createHash } = require('node:crypto');
 function cryptoAssignmentKey(walletId,row){
   if(row?.paired&&row?.peerWalletId&&row?.peerOperationId){
@@ -157,7 +153,7 @@ async function monthlyPlanContext(actor,view){
 }
 async function handler(req, res) {
   res.setHeader?.('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-  if(req.query?.liveCron==='1')return require('./crypto-live-cron.cjs')(req,res);
+  if(req.query?.liveCron==='1')return res.status(410).json({ok:false,error:'feature-retired'});
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'method-not-allowed' });
   try {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -166,23 +162,7 @@ async function handler(req, res) {
 
     if (operation.startsWith('crypto-')) {
       if (actor !== 'Рустам') throw new Error('crypto-owner-only');
-      if (operation === 'crypto-live-report') {
-        return res.status(200).json({ok:true,...await cryptoLive.report(actor,{refreshBalances:true})});
-      }
-      if (operation === 'crypto-live-connect') {
-        const account=await cryptoLive.connect(actor,body);
-        return res.status(200).json({ok:true,account});
-      }
-      if (operation === 'crypto-live-configure') {
-        const account=await cryptoLive.configure(actor,body);
-        return res.status(200).json({ok:true,account});
-      }
-      if (operation === 'crypto-live-pause' || operation === 'crypto-live-disconnect' || operation === 'crypto-live-close') {
-        if(operation==='crypto-live-pause')await cryptoLive.pause(actor,body.provider);
-        else if(operation==='crypto-live-disconnect')await cryptoLive.disconnect(actor,body.provider);
-        else await cryptoLive.requestClose(actor,body.provider);
-        return res.status(200).json({ok:true});
-      }
+      if (/^crypto-(?:live|algo|signal)-/.test(operation)) return res.status(410).json({ok:false,error:'feature-retired'});
       if (operation === 'crypto-list') {
         const [connections,sync]=await Promise.all([cryptoWallets.list(actor),require('./crypto-preferences.cjs').read()]);
         return res.status(200).json({ ok: true, actor, connections, sync });
@@ -209,34 +189,6 @@ async function handler(req, res) {
       if (operation === 'crypto-pnl-24h') {
         const links=await cryptoWallets.list(actor);
         return res.status(200).json({ok:true,actor,...await calculatePnl24h(links)});
-      }
-      if (operation === 'crypto-algo-report' || operation === 'crypto-algo-sync' ||
-          operation === 'crypto-algo-history') {
-        // Explicit owner sync shares the same 15m budget as scheduled checks.
-        const result=operation==='crypto-algo-sync'
-          ? await cryptoAlgorithms.scan() : await cryptoAlgorithms.readReport({
-              provider:operation==='crypto-algo-history'?'bybit':'okx'});
-        return res.status(200).json({ok:true,actor,...result});
-      }
-      if (operation === 'crypto-signal-report') {
-        const [signals,config,live]=await Promise.all([readSignals(),virtualSignals.settings(),cryptoLive.report(actor,{refreshBalances:true})]);
-        const paper=await cryptoLive.archivePaper(signals,config);
-        return res.status(200).json({ok:true,actor,signals,paper,live});
-      }
-      if (operation === 'crypto-signal-sync') {
-        // An owner-initiated bounded first sync can bootstrap the page even if
-        // GitHub's best-effort scheduled workflow has not fired yet.
-        const config=await virtualSignals.settings();
-        const signals=await refreshSignals({maxBackfillPages:1,maxChecks:2});
-        const live=await cryptoLive.report(actor,{refreshBalances:true});
-        return res.status(200).json({ok:true,actor,signals,live,
-          paper:await cryptoLive.archivePaper(signals,config)});
-      }
-      if (operation === 'crypto-signal-settings') {
-        const config=await virtualSignals.updateSettings(body);
-        const signals=await readSignals();
-        return res.status(200).json({ok:true,actor,config,
-          paper:await cryptoLive.archivePaper(signals,config)});
       }
       if (operation === 'crypto-history') {
         const result=await cryptoWallets.history(actor,
