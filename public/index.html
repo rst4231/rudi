@@ -63,8 +63,6 @@
   <link rel="stylesheet" href="/supplement-advanced.css?v=4.59">
   <link rel="stylesheet" href="/rudi-design-system.css?v=4.59">
   <link rel="stylesheet" href="/finance-cards.css?v=4.59">
-  <link rel="stylesheet" href="/crypto-signals.css?v=4.59">
-  <link rel="stylesheet" href="/crypto-algorithms.css?v=4.59">
   <link rel="stylesheet" href="/recommendations.css?v=4.59">
   <script>
     (() => {
@@ -190,9 +188,6 @@
   <script defer src="/personal-center.js?v=4.59"></script>
   <link rel="stylesheet" href="/crypto-wallets.css?v=4.59">
   <script defer src="/crypto-wallets.js?v=4.59"></script>
-  <script defer src="/crypto-live.js?v=4.59"></script>
-  <script defer src="/crypto-signals.js?v=4.59"></script>
-  <script defer src="/crypto-algorithms.js?v=4.59"></script>
   <script defer src="/home-reference-layout.js?v=4.59"></script>
   <script defer src="/rudi-games.js?v=4.59"></script>
   <script defer src="/rudi-games-extra.js?v=4.59"></script>
@@ -566,15 +561,17 @@
               <strong id="financeBalanceProgressPercent">0%</strong>
             </div>
             <div id="financeWeeklyLimit" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.18)">
+              <button id="financeWeeklyLimitTap" type="button" aria-label="Настроить недельный лимит" style="display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:0;cursor:pointer;font:inherit">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                 <span id="financeWeeklyLimitTitle" class="finance-balance-progress-label" style="margin-top:0">Лимит недели</span>
-                <button id="financeWeeklyLimitEdit" type="button" class="finance-wallet-add" aria-label="Изменить недельный лимит" title="Изменить недельный лимит" style="color:inherit;background:rgba(255,255,255,.15);border:0;display:grid;place-items:center;min-width:28px;padding:3px 8px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg></button>
+                
               </div>
               <div id="financeWeeklyLimitAmount" class="finance-balance-period" style="margin-top:4px"></div>
               <div id="financeWeeklyLimitProgress" class="finance-balance-progress" aria-label="Прогресс недельного лимита">
                 <div class="finance-balance-progress-track"><i id="financeWeeklyLimitBar"></i></div>
                 <strong id="financeWeeklyLimitPercent">—</strong>
               </div>
+              </button>
               <form id="financeWeeklyLimitForm" hidden style="margin-top:10px">
                 <label for="financeWeeklyLimitInput" class="finance-balance-period">Лимит в рублях на каждую неделю</label>
                 <div style="display:flex;gap:6px;align-items:center;margin-top:5px">
@@ -1238,186 +1235,9 @@
           <div id="financeCryptoHistoryStatus" class="finance-crypto-status"></div>
         </section>
         <section id="financeCryptoMain">
-        <button type="button" class="crypto-signals-launch" id="financeCryptoSignalsOpen">
-          <span><b>Анализ сигналов Олега Артемьева</b><small>@ne_investor · OKX и Pionex по API</small></span>
-          <span aria-hidden="true">↗</span>
-        </button>
-        <button type="button" class="crypto-signals-launch crypto-algo-launch" id="financeCryptoAlgoOpen">
-          <span><b>Наши шорт-алгоритмы</b><small>3 стратегии · по 10 000 $ виртуально · Bybit</small></span>
-          <span aria-hidden="true">↗</span>
-        </button>
         <div id="financeCryptoCards" class="finance-crypto-cards" aria-live="polite"></div>
         <div class="finance-crypto-guide">Чтобы подключить кошелёк, открой «Личные» и выбери «Подключить API». Trust Wallet подключается только через публичный адрес отдельной сети. Источники с неполным учётом обозначены индикатором.</div>
         <div id="financeCryptoStatus" class="finance-crypto-status" role="status" aria-live="polite"></div>
-        </section>
-        <section id="financeCryptoSignalsPanel" class="crypto-signals-panel" hidden aria-label="Сканер Артемьева и торговля на бирже">
-          <header class="crypto-signals-header">
-            <button type="button" id="financeCryptoSignalsBack" class="crypto-signals-back">← К криптопортфелю</button>
-            <a href="https://t.me/ne_investor" target="_blank" rel="noopener noreferrer">@ne_investor ↗</a>
-          </header>
-          <div class="crypto-signals-intro"><h3>Сканер Артемьева</h3><p>Pionex · реальный счёт по API</p></div>
-          <div class="crypto-signals-section crypto-live-controls">
-            <div class="crypto-signals-row"><h4>Биржа</h4><button type="button" id="cryptoLiveRefresh" class="crypto-signals-inline">Обновить</button></div>
-            <div class="crypto-live-provider-label"><span>Подключение</span><strong>Pionex</strong></div><input id="cryptoLiveProvider" type="hidden" value="pionex">
-            <p id="cryptoLiveConnection" class="crypto-signals-help">Биржа не подключена</p>
-            <p class="crypto-signals-help">Подключение Pionex подтверждает чтение счёта, но не проверяет право размещать ордера. Торговое разрешение станет известно при первом реальном ордере. Пробные сделки автоматически не создаются.</p>
-            <details id="cryptoLiveKeys"><summary>Подключить или изменить API</summary>
-              <div class="crypto-live-grid">
-                <label class="crypto-live-field">API Key<input id="cryptoLiveApiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="150"></label>
-                <label class="crypto-live-field">API Secret<input id="cryptoLiveApiSecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></label>
-                <label class="crypto-live-field" id="cryptoLivePassphraseField" hidden>Passphrase<input id="cryptoLivePassphrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></label>
-              </div>
-              <p class="crypto-signals-help">Нужен ключ с чтением и торговлей фьючерсами, без вывода средств. Режим позиций: односторонний (Pionex BUYSELL). Подключение сохраняет ключи зашифрованными и оставляет торговлю выключенной.</p>
-              <button type="button" id="cryptoLiveConnect" class="crypto-signals-inline">Подключить API</button>
-              <p id="cryptoLiveConnectStatus" class="crypto-signals-status" role="status" aria-live="polite"></p>
-            </details>
-          </div>
-          <div class="crypto-signals-stats" aria-label="Данные торгового счёта с биржи">
-            <article><small>Торговый баланс, USDT</small><strong id="cryptoLiveEquity">—</strong><small id="cryptoLiveUpdated">Подключи биржу</small></article>
-            <article><small>Доступно, USDT</small><strong id="cryptoLiveAvailable">—</strong><small>По данным API биржи</small></article>
-            <article><small>Открытый PNL, USDT</small><strong id="cryptoLiveUnrealized">—</strong><small>Все позиции торгового счёта</small></article>
-            <article><small>Позиций на бирже</small><strong id="cryptoLivePositionCount">—</strong><small>Реальные позиции</small></article>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Автоматическая торговля</h4><div class="crypto-live-mode-group"><small id="cryptoLiveMode" role="status" aria-live="polite">Выключена</small><small id="cryptoLiveActivatedAt" hidden></small></div></div>
-            <div class="crypto-live-grid">
-              <label class="crypto-live-field">Маржа на сделку, USDT<input id="cryptoLiveMargin" type="number" min="1" max="100000" step="0.01" inputmode="decimal" placeholder="Укажи сумму"></label>
-              <label class="crypto-live-field">Общий лимит маржи, USDT<input id="cryptoLiveMarginCap" type="number" min="1" max="100000" step="0.01" inputmode="decimal" placeholder="Укажи лимит"></label>
-              <label class="crypto-live-field">Лимит потерь за день, USDT<input id="cryptoLiveDailyLoss" type="number" min="1" max="100000" step="0.01" inputmode="decimal" placeholder="Укажи лимит"></label>
-              <label class="crypto-live-field">Плечо<select id="cryptoLiveLeverage"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="5">5×</option></select></label>
-              <label class="crypto-live-field">Максимум позиций<input id="cryptoLiveMaxOpen" type="number" min="1" max="5" step="1" value="1" inputmode="numeric"></label>
-              <label class="crypto-live-field">Отклонение от входа, %<input id="cryptoLiveSlippage" type="number" min="0.05" max="2" step="0.05" value="0.5" inputmode="decimal"></label>
-            </div>
-            <label class="crypto-live-consent" id="cryptoLiveProgrammaticField" hidden><input id="cryptoLiveProgrammatic" type="checkbox"><span>На Pionex используется кросс-маржа. Если Артемьев указал стоп или тейк, их контролирует сервер RUDI. Если не указал — автоматического защитного стопа нет, позиция ждёт его команды на выход. Проверка примерно раз в минуту; при сбое связи выход может задержаться, вплоть до ликвидации.</span></label>
-            <label class="crypto-live-consent"><input id="cryptoLiveConsent" type="checkbox"><span>Включить реальные сделки за деньги на выбранной бирже с указанными лимитами.</span></label>
-            <p id="cryptoLivePreflight" class="crypto-signals-help" role="status" aria-live="polite"></p>
-            <div class="crypto-live-actions">
-              <button type="button" id="cryptoLiveSave" class="crypto-signals-inline">Сохранить настройки</button>
-              <button type="button" id="cryptoLiveStart" class="crypto-signals-inline">Включить торговлю</button>
-              <button type="button" id="cryptoLivePause" class="crypto-signals-inline">Пауза новых входов</button>
-            </div>
-            <p id="cryptoLiveStatus" class="crypto-signals-status" role="status" aria-live="assertive"></p>
-            <details class="crypto-live-extra"><summary>Управление подключением</summary><div class="crypto-live-actions">
-              <button type="button" id="cryptoLiveClose" class="crypto-signals-inline">Закрыть позиции сканера</button>
-              <button type="button" id="cryptoLiveDisconnect" class="crypto-signals-inline">Отключить API</button>
-            </div></details>
-            <p class="crypto-signals-help">Сканер отслеживает только сигналы Артемьева, а не 40 монет общего алгоритма. Вход на Pionex исполняется сразу в пределах заданного отклонения цены (IOC); неисполненный остаток отменяется. Если автор не задал цену входа, используется текущая котировка. Без стопа и тейка позиция ждёт команды автора. Выход без цены, сработавший стоп или тейк и ручное закрытие исполняются по рынку. Указанная автором цена выхода используется, пока не сработала защита. Старые и неоднозначные сигналы пропускаются, повторные входы блокируются. Пауза не прекращает сопровождение открытых позиций. Лимит потерь не гарантирует цену выхода.</p>
-
-          </div>
-          <div class="crypto-signals-section crypto-live-diagnostics">
-            <div class="crypto-signals-row"><h4>Работа сканера</h4></div>
-            <div class="crypto-live-checks"><p id="cryptoLiveChannelCheck">Канал · нет данных о проверке</p><p id="cryptoLiveExchangeCheck">Pionex · нет данных о проверке</p></div>
-            <p class="crypto-signals-help">Время последней успешной проверки указано по Москве. При выключенной торговле без открытых позиций канал не проверяется.</p>
-            <details id="cryptoLiveSignalHistory" open><summary>История сигналов</summary>
-              <p class="crypto-signals-help">Последние 60 сигналов после включения торговли. Получен означает, что сканер увидел сигнал в канале. Для старых сделок этапы не записывались.</p>
-              <div id="cryptoLiveSignalJournal" class="crypto-live-signal-journal"></div>
-            </details>
-          </div>
-          <div class="crypto-signals-section"><div class="crypto-signals-row"><h4>Позиции на бирже</h4></div><div id="cryptoLivePositions" class="crypto-signals-list"></div></div>
-          <div class="crypto-signals-section"><div class="crypto-signals-row"><h4>Сделки сканера</h4></div><div id="cryptoLiveTrades" class="crypto-signals-list"></div></div>
-          <details id="cryptoSignalsArchive" class="crypto-live-archive"><summary>Архив виртуальных сделок</summary>
-          <div class="crypto-signals-stats">
-            <article><small id="cryptoVirtualEquityLabel">Виртуальный баланс</small><strong id="cryptoVirtualEquity">—</strong><small id="cryptoVirtualStart">Начальный капитал 10 000 $</small></article>
-            <article><small id="cryptoVirtualPnlLabel">Итоговый PNL</small><strong id="cryptoVirtualPnl">—</strong><small id="cryptoVirtualPnlPct">С учётом открытых позиций</small></article>
-            <article><small>Свободные средства</small><strong id="cryptoVirtualCash">—</strong><small id="cryptoVirtualInvested">В сделках —</small></article>
-            <article><small>Закрытые сделки</small><strong id="cryptoVirtualClosed">—</strong><small id="cryptoVirtualWinrate">Winrate —</small></article>
-          </div>
-          <div class="crypto-signals-riskgrid" aria-label="Показатели риска виртуального портфеля">
-            <article><small>Просадка</small><strong id="cryptoRiskDrawdown">—</strong></article>
-            <article><small>Profit Factor</small><strong id="cryptoRiskFactor">—</strong></article>
-            <article><small>Средняя прибыль / убыток</small><strong id="cryptoRiskAverages">—</strong></article>
-            <article><small>Макс. позиций одновременно</small><strong id="cryptoRiskConcurrent">—</strong></article>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Результаты сделок</h4><small id="cryptoSignalsUpdated">Ожидаем данные</small></div>
-            <div class="crypto-signals-ratio">
-              <div id="cryptoSignalsRatioBar" aria-hidden="true"></div>
-              <p id="cryptoSignalsRatioText">Нет подтверждённых закрытых сделок</p>
-            </div>
-            <svg id="cryptoVirtualChart" class="crypto-virtual-chart" viewBox="0 0 320 118" role="img" aria-label="График виртуального капитала"></svg>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Симуляция</h4><button type="button" id="cryptoSignalsRefresh" class="crypto-signals-inline">Обновить</button></div>
-            <div class="crypto-signals-settings">
-              <label>Доля от свободного баланса <select id="cryptoSignalsAllocation" disabled><option value="5">5%</option><option value="10">10%</option><option value="20">20%</option><option value="25">25%</option><option value="50">50%</option></select></label>
-              <label>Плечо <select id="cryptoSignalsLeverage" disabled><option value="2">2×</option><option value="3">3×</option></select></label>
-              <button type="button" id="cryptoSignalsSettingsSave" hidden class="crypto-signals-inline">Сохранить</button>
-            </div>
-            <p class="crypto-signals-help">Только виртуальные сделки после запуска отслеживания. Расчёт — по Bybit Spot или USDT Perpetual. Оценочные комиссии и проскальзывание учитываются; funding — только при доступной истории биржи. Неуказанные объёмы и неоднозначные события не превращаются в прибыль.</p>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Сообщения автора и виртуальный результат RUDI</h4></div>
-            <div id="cryptoAuthorComparison" class="crypto-signals-compare">Данные ещё не проверены</div>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Календарь результатов</h4></div>
-            <div id="cryptoSignalsCalendar" class="crypto-signals-calendar">Ожидаем закрытые сделки</div>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Виртуальные позиции</h4><small id="cryptoVirtualPositionsCount">0 сделок</small></div>
-            <div id="cryptoVirtualPositions" class="crypto-signals-list"></div>
-          </div>
-          <p class="crypto-signals-status" id="cryptoSignalsStatus" role="status" aria-live="polite"></p>
-          </details>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Сигналы за 30 дней</h4><small id="cryptoSignalSummary">—</small></div>
-            <div id="cryptoSignalsList" class="crypto-signals-list"></div>
-          </div>
-          <p class="crypto-signals-status" id="cryptoSignalsFeedStatus" role="status" aria-live="polite"></p>
-        </section>
-        <section id="financeCryptoAlgoPanel" class="crypto-signals-panel crypto-algo-panel" hidden aria-label="Тестирование собственных шорт-алгоритмов">
-          <header class="crypto-signals-header">
-            <button type="button" id="financeCryptoAlgoBack" class="crypto-signals-back">← К криптопортфелю</button>
-            <button type="button" id="cryptoAlgoRefresh" class="crypto-signals-inline">Обновить отчёт</button>
-          </header>
-          <div class="crypto-signals-intro">
-            <h3 id="cryptoAlgoExchangeHeading">Шорт-алгоритмы · OKX</h3>
-            <p>Три независимые стратегии торгуют только виртуально. У каждой стартовый капитал 10 000 $.</p>
-          </div>
-          <div class="crypto-algo-exchanges" role="group" aria-label="Биржа виртуальных алгоритмов">
-            <button type="button" class="active" aria-pressed="true" data-crypto-algo-exchange="okx">OKX · новые сделки</button>
-            <button type="button" aria-pressed="false" data-crypto-algo-exchange="bybit">Bybit · архив</button>
-          </div>
-          <div class="crypto-algo-tabs" id="cryptoAlgoTabs" role="tablist" aria-label="Алгоритмы поиска шорта">
-            <button type="button" class="active" role="tab" aria-selected="true" data-crypto-algo="pump">Затухание пампа</button>
-            <button type="button" role="tab" aria-selected="false" data-crypto-algo="rejection">Ложный пробой</button>
-            <button type="button" role="tab" aria-selected="false" data-crypto-algo="rsi">RSI разворот</button>
-          </div>
-          <div class="crypto-signals-intro">
-            <h3 id="cryptoAlgoHeading">Затухание пампа</h3>
-            <p id="cryptoAlgoDescription">Ищу окончание резкого роста.</p>
-            <span class="crypto-algo-start-badge">Начало теста: <span id="cryptoAlgoSince">—</span></span>
-          </div>
-          <div class="crypto-signals-stats">
-            <article><small>Баланс</small><strong id="cryptoAlgoBalance">10 000 $</strong><small>Старт 10 000 $</small></article>
-            <article><small>PNL</small><strong id="cryptoAlgoPnl">—</strong><small id="cryptoAlgoPnlPct">—</small></article>
-            <article><small>Свободный баланс</small><strong id="cryptoAlgoCash">—</strong><small>Без открытой маржи</small></article>
-            <article><small>Открытые / закрытые</small><strong><span id="cryptoAlgoOpen">0</span> / <span id="cryptoAlgoClosed">0</span></strong><small>Виртуальные сделки</small></article>
-          </div>
-          <div class="crypto-algo-kpis">
-            <article><small>Winrate</small><strong id="cryptoAlgoWins">—</strong></article>
-            <article><small>Просадка</small><strong id="cryptoAlgoDD">—</strong></article>
-            <article><small>Profit Factor</small><strong id="cryptoAlgoPF">—</strong></article>
-            <article><small>Правила</small><strong>2× · риск ≤ 1%</strong></article>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Динамика капитала</h4><small id="cryptoAlgoUpdated">Ожидаем запуск</small></div>
-            <svg class="crypto-virtual-chart" id="cryptoAlgoCurve" viewBox="0 0 320 130" role="img" aria-label="График виртуального баланса"></svg>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Сравнение алгоритмов</h4></div>
-            <div class="crypto-signals-list" id="cryptoAlgoCompare"></div>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>Открытые позиции</h4></div>
-            <div class="crypto-signals-list" id="cryptoAlgoPositions">Пока нет сделок</div>
-          </div>
-          <div class="crypto-signals-section">
-            <div class="crypto-signals-row"><h4>История сделок и PNL</h4></div>
-            <div class="crypto-signals-list" id="cryptoAlgoTrades">Пока нет закрытых сделок</div>
-          </div>
-          <p class="crypto-signals-status" id="cryptoAlgoStatus" role="status" aria-live="polite">Готовим первый отчёт…</p>
-          <p class="crypto-algo-footnote">Только тестирование. Вход после подтверждённой свечи; моделируются комиссии, проскальзывание и стопы. Funding и реальные биржевые ликвидации не учитываются. Доходность не гарантирована.</p>
         </section>
       </div>
       <nav id="financeTabs" class="finance-tabs finance-tabs-icons" role="tablist" aria-label="Разделы финансов">

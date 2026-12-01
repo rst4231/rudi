@@ -1,15 +1,15 @@
 {
-  "current": "v4.93",
+  "current": "v4.94",
   "versionBranch": "perf/presence-edge-20261130",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-11-30",
-  "basedOnProduction": "v4.92",
+  "basedOnProduction": "v4.93",
   "notes": [
-    "Онлайн-статус через Cloudflare Workers и существующую D1. Авторизованные короткоживущие токены, резервный запрос Vercel при недоступности Cloudflare."
+    "Исправление недельного лимита, обновление кэша, отключение сканеров."
   ],
   "changes": [
-    "Move presence polling to scoped Cloudflare edge endpoint with existing D1 records and authenticated fallback."
+    "Fix weekly date normalization and tap-to-edit; retire scanners."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

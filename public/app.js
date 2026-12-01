@@ -3607,7 +3607,7 @@
       }
       function financeWeeklyTotals(rows,now=new Date()){
         const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
-        const dateKey=value=>formatter.format(value);
+        const dateKey=value=>{const parts=Object.fromEntries(formatter.formatToParts(value).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;};
         const today=dateKey(now), monday=new Date(today+'T12:00:00Z');
         monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));
         const start=monday.toISOString().slice(0,10), sunday=new Date(monday);
@@ -3659,7 +3659,7 @@
         document.getElementById('financeWeeklyLimitAmount').textContent=limit>0?money(spent)+' из '+money(limit)+' · '+(spent>=limit?(spent>limit?'Превышен на '+money(spent-limit):'Лимит исчерпан'):'Осталось '+money(limit-spent)):'Потрачено '+money(spent)+' · лимит не задан';
         document.getElementById('financeWeeklyLimitBar').style.width=Math.min(100,pct)+'%';
         document.getElementById('financeWeeklyLimitPercent').textContent=limit>0?financePercent(pct):'—';
-        document.getElementById('financeWeeklyLimitEdit').disabled=financeBalanceHidden;
+        document.getElementById('financeWeeklyLimitTap').disabled=financeBalanceHidden;
         const line=document.getElementById('financeWeeklyLimitProgress');
         for(const state of ['low','mid','full'])line.classList.toggle('is-budget-'+state,state===(pct>=100?'full':pct>=50?'mid':'low'));
         line.classList.toggle('has-budget',limit>0);
@@ -3670,8 +3670,9 @@
         }
       }
       function bindFinanceWeeklyLimit(){
-        const form=document.getElementById('financeWeeklyLimitForm'),input=document.getElementById('financeWeeklyLimitInput'),edit=document.getElementById('financeWeeklyLimitEdit'),status=document.getElementById('financeWeeklyLimitStatus'),save=document.getElementById('financeWeeklyLimitSave');
-        if(!form||!input||!edit||!status||!save)return;
+        const form=document.getElementById('financeWeeklyLimitForm'),input=document.getElementById('financeWeeklyLimitInput'),edit=document.getElementById('financeWeeklyLimitTap'),status=document.getElementById('financeWeeklyLimitStatus'),save=document.getElementById('financeWeeklyLimitSave');
+        if(!form||!input||!edit||!status||!save||edit.dataset.bound==='1')return;
+        edit.dataset.bound='1';
         edit.addEventListener('click',()=>{
           if(financeBalanceHidden)return;
           if(!form.hidden){form.hidden=true;return}
@@ -6041,13 +6042,13 @@
           window.__rudiFinancePeriodWatcher=window.RudiFinancePeriod.start({controls});
         }
 
+        bindFinanceWeeklyLimit();
         applyFinancePermissions();setFinanceTab('personal');
         document.getElementById('financeOrderEditToggle')?.addEventListener('click',()=>{
           setFinanceOrderEditMode(!(financeWalletEditMode&&financeCategoryEditMode));
           try{tg?.HapticFeedback?.selectionChanged?.()}catch(_){}
         });
         bindFinanceTemporalControls();
-        bindFinanceWeeklyLimit();
         bindFinanceMonthPicker(document.querySelector('.finance-month-picker'),month);
         bindFinanceMonthPicker(document.querySelector('.finance-balance-month'),personalMonth);
         bindFinanceCardCollapse('financeGoalCard','financeGoalToggle');
