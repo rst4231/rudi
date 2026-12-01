@@ -18491,3 +18491,7 @@ html[data-theme="light"] #financeCategoryList .finance-add-category-coin{backgro
  .finance-page[data-finance-tone="personal"] .finance-balance-metrics>div{min-height:27px!important}
  .finance-page[data-finance-tone="personal"] .finance-balance-spark{height:20px!important}
 }
+
+/* Currency ticker replaces the personal finance divider. */
+.finance-coin-board .finance-market-ticker{box-sizing:border-box;width:calc(100% - 28px);margin:5px 14px 0;border-radius:10px;box-shadow:none}
+.finance-coin-board .finance-market-ticker .market-ticker-viewport{padding:6px 0}

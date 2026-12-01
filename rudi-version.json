@@ -1,15 +1,15 @@
 {
-  "current": "v4.94",
+  "current": "v4.95",
   "versionBranch": "perf/presence-edge-20261130",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-11-30",
-  "basedOnProduction": "v4.93",
+  "basedOnProduction": "v4.94",
   "notes": [
-    "Исправление недельного лимита, обновление кэша, отключение сканеров."
+    "Курсы валют между кошельками и расходами вместо разделителя."
   ],
   "changes": [
-    "Fix weekly date normalization and tap-to-edit; retire scanners."
+    "Move existing finance market ticker to personal finance divider."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

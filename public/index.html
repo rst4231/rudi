@@ -432,16 +432,6 @@
         </div>
       </div>
 
-      <section id="marketTickerTile" class="market-ticker-tile finance-market-ticker" data-app-tab-section="finances" data-tab-available="1" aria-label="Курсы валют и криптовалют">
-        <div class="market-ticker-viewport">
-          <div id="marketTickerTrack" class="market-ticker-track" aria-hidden="true">
-            <div class="market-ticker-group">
-              <span class="market-ticker-loading">Курсы загружаются…</span>
-            </div>
-          </div>
-        </div>
-        <span id="marketTickerA11y" class="market-ticker-a11y" aria-live="polite">Курсы загружаются</span>
-      </section>
 
 
 
@@ -599,7 +589,16 @@
             <div id="financeWalletList" class="finance-wallet-list finance-coin-grid" aria-labelledby="financeWalletsTitle"></div>
           </div>
 
-          <div class="finance-coin-divider"></div>
+          <section id="marketTickerTile" class="market-ticker-tile finance-market-ticker" aria-label="Курсы валют и криптовалют">
+            <div class="market-ticker-viewport">
+              <div id="marketTickerTrack" class="market-ticker-track" aria-hidden="true">
+                <div class="market-ticker-group">
+                  <span class="market-ticker-loading">Курсы загружаются…</span>
+                </div>
+              </div>
+            </div>
+            <span id="marketTickerA11y" class="market-ticker-a11y" aria-live="polite">Курсы загружаются</span>
+          </section>
           <div class="finance-coin-section-head">
             <div class="finance-category-heading">
               <h2 id="financeCategoriesTitle">Расходы</h2>
