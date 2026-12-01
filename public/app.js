@@ -3605,6 +3605,86 @@
           loadCoinKeeperMonth(key).catch(()=>{});
         }
       }
+      function financeWeeklyTotals(rows,now=new Date()){
+        const dateKey=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+        const today=dateKey(now), monday=new Date(today+'T12:00:00Z');
+        monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));
+        const start=monday.toISOString().slice(0,10), sunday=new Date(monday);
+        sunday.setUTCDate(sunday.getUTCDate()+6);
+        const end=sunday.toISOString().slice(0,10);
+        let spent=0;
+        for(const row of rows||[]){
+          if(!row||row.manualAdjustment)continue;
+          const raw=row.occurredAt||row.createdAt;
+          if(!raw)continue;
+          const date=new Date(raw);
+          if(!Number.isFinite(date.getTime()))continue;
+          const key=dateKey(date);
+          if(key<start||key>end||date.getTime()>now.getTime())continue;
+          const amount=Number(row.rubAmount??row.amount??0);
+          if(Number.isFinite(amount))spent+=amount;
+        }
+        return {start,end,spent:Math.max(0,Math.round(spent*100)/100)};
+      }
+      function renderFinanceWeeklyLimit(){
+        const host=document.getElementById('financeWeeklyLimit');
+        if(!host)return;
+        const limit=Math.max(0,Number(financeState.plan?.weeklyLimit||0));
+        const {start,end,spent}=financeWeeklyTotals(financeState.personalExpenses);
+        const pct=limit>0?spent/limit*100:0;
+        const money=value=>financeBalanceHidden?'••••':financeMoney(value);
+        const short=key=>key.slice(8,10)+'.'+key.slice(5,7);
+        document.getElementById('financeWeeklyLimitTitle').textContent='Лимит недели · '+short(start)+'–'+short(end);
+        document.getElementById('financeWeeklyLimitEdit').textContent=limit>0?'Изменить':'Задать';
+        document.getElementById('financeWeeklyLimitAmount').textContent=limit>0?money(spent)+' из '+money(limit)+' · '+(spent>=limit?(spent>limit?'Превышен на '+money(spent-limit):'Лимит исчерпан'):'Осталось '+money(limit-spent)):'Потрачено '+money(spent)+' · лимит не задан';
+        document.getElementById('financeWeeklyLimitBar').style.width=Math.min(100,pct)+'%';
+        document.getElementById('financeWeeklyLimitPercent').textContent=limit>0?financePercent(pct):'—';
+        const line=document.getElementById('financeWeeklyLimitProgress');
+        for(const state of ['low','mid','full'])line.classList.toggle('is-budget-'+state,state===(pct>=100?'full':pct>=50?'mid':'low'));
+        line.classList.toggle('has-budget',limit>0);
+        line.classList.toggle('is-over',pct>=100&&limit>0);
+        if(financeBalanceHidden){
+          document.getElementById('financeWeeklyLimitForm').hidden=true;
+          document.getElementById('financeWeeklyLimitInput').value='';
+        }
+      }
+      function bindFinanceWeeklyLimit(){
+        const form=document.getElementById('financeWeeklyLimitForm'),input=document.getElementById('financeWeeklyLimitInput'),edit=document.getElementById('financeWeeklyLimitEdit'),status=document.getElementById('financeWeeklyLimitStatus'),save=document.getElementById('financeWeeklyLimitSave');
+        if(!form||!input||!edit||!status||!save)return;
+        edit.addEventListener('click',()=>{
+          if(financeBalanceHidden){document.getElementById('financeBalanceEyeButton')?.click()}
+          if(!form.hidden){form.hidden=true;return}
+          const value=Number(financeState.plan?.weeklyLimit||0);
+          input.value=value>0?String(value):'';
+          status.textContent='';form.hidden=false;input.focus();
+        });
+        document.getElementById('financeWeeklyLimitCancel')?.addEventListener('click',()=>{form.hidden=true;status.textContent=''});
+        form.addEventListener('submit',async event=>{
+          event.preventDefault();
+          if(save.disabled||!currentActor)return;
+          const value=Number(input.value||0);
+          if(!Number.isFinite(value)||value<0||value>100000000){status.textContent='Проверь сумму';return}
+          const actor=currentActor;save.disabled=true;edit.disabled=true;status.textContent='Сохраняю…';
+          try{
+            const data=await financeRequest('save-plan',{weeklyLimit:value});
+            if(currentActor===actor){
+              renderFinanceState(data,{preserveIncome:true,preservePlan:true});
+              form.hidden=true;status.textContent='';
+            }
+          }catch(_){status.textContent='Не удалось сохранить. Повтори попытку.'}
+          finally{save.disabled=false;edit.disabled=false}
+        });
+        window.addEventListener('pageshow',renderFinanceWeeklyLimit);
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderFinanceWeeklyLimit()});
+        let timer;
+        const schedule=()=>{
+          clearTimeout(timer);
+          const parts=financeMoscowParts(),day=parts.year+'-'+parts.month+'-'+parts.day;
+          const next=new Date(day+'T00:00:00+03:00').getTime()+86400000;
+          timer=setTimeout(()=>{renderFinanceWeeklyLimit();schedule()},Math.max(1000,next-Date.now()+100));
+        };
+        schedule();
+      }
       // One renderer for the Finance budget line and the home finance halo.
       function applyFinanceBudgetIndicator(spentPercent,plannedLimit){
         if(!Number.isFinite(spentPercent))return;
@@ -3648,6 +3728,7 @@
         if(progressPercent)progressPercent.textContent=plannedLimit>0?financePercent(spentPercent):'—';
         if(progressLabel)progressLabel.textContent=plannedLimit>0?'Потрачено от бюджета':'Бюджет по категориям не задан';
         applyFinanceBudgetIndicator(spentPercent,plannedLimit);
+        renderFinanceWeeklyLimit();
         if(yesterdayTotal||todayTotal){
           const now=financeMoscowParts();
           const todayKey=now.year+'-'+now.month+'-'+now.day;
@@ -5867,7 +5948,7 @@
         const activePanel=document.querySelector('[data-finance-panel="'+activeFinanceTab+'"]');
         restartRudiMotion(activePanel,'finance-panel-enter',420);
         if(activeFinanceTab==='literacy')loadFinanceLiteracy().catch(()=>{});
-        if(activeFinanceTab==='personal')refreshFinanceInsight().catch(()=>{});
+        if(activeFinanceTab==='personal'){renderFinanceWeeklyLimit();refreshFinanceInsight().catch(()=>{})}
       }
       function applyFinancePermissions(){
         const canEdit=currentActor==='Рустам',rent=document.getElementById('financeRentInput'),utilities=document.getElementById('financeUtilitiesInput'),add=document.getElementById('financeSharedAddButton'),note=document.getElementById('financeReadOnlyNote');
@@ -5942,6 +6023,7 @@
           try{tg?.HapticFeedback?.selectionChanged?.()}catch(_){}
         });
         bindFinanceTemporalControls();
+        bindFinanceWeeklyLimit();
         bindFinanceMonthPicker(document.querySelector('.finance-month-picker'),month);
         bindFinanceMonthPicker(document.querySelector('.finance-balance-month'),personalMonth);
         bindFinanceCardCollapse('financeGoalCard','financeGoalToggle');

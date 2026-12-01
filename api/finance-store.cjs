@@ -192,6 +192,7 @@ function cleanPlan(value = {}) {
 
   return {
     reserve: cleanMoney(source.reserve || 0),
+    weeklyLimit: cleanMoney(source.weeklyLimit ?? 0),
     goalTitle: cleanText(source.goalTitle, 80),
     goalCurrent: cleanMoney(source.goalCurrent || 0),
     goalTarget: cleanMoney(source.goalTarget || 0),
