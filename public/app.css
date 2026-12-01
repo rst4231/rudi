@@ -18469,3 +18469,25 @@ html[data-theme="light"] #financeCategoryList .finance-add-category-coin{backgro
 .lulu-walk-date-hint{display:block;margin:0 0 12px;color:var(--muted);font-size:11px;line-height:1.4}
 .lulu-walk-date-error{color:var(--danger,#d34c5c);font-size:12px;line-height:1.4;margin-bottom:10px}
 .lulu-walk-date-error:empty{display:none}
+
+/* Compact balance: preserve both budget bars, reduce vertical spacing only. */
+.finance-page[data-finance-tone="personal"] .finance-balance-card{
+  padding:12px 14px 10px!important;
+}
+.finance-page[data-finance-tone="personal"] .finance-balance-main{min-height:40px!important}
+.finance-page[data-finance-tone="personal"] .finance-balance-card .finance-balance-period{margin:3px 0 2px}
+.finance-page[data-finance-tone="personal"] .finance-balance-metrics{margin-top:5px!important;padding:4px 0!important}
+.finance-page[data-finance-tone="personal"] .finance-balance-metrics>div{min-height:36px!important}
+.finance-page[data-finance-tone="personal"] .finance-balance-progress-label{margin-top:5px}
+.finance-page[data-finance-tone="personal"] .finance-balance-progress{margin-top:3px}
+.finance-page[data-finance-tone="personal"] #financeWeeklyLimit{margin-top:7px!important;padding-top:5px!important}
+.finance-page[data-finance-tone="personal"] #financeWeeklyLimitTitle{margin-top:0}
+.finance-page[data-finance-tone="personal"] #financeWeeklyLimitAmount{margin:1px 0 2px!important}
+.finance-page[data-finance-tone="personal"] #financeWeeklyLimitEdit{min-height:28px!important;padding:3px 8px!important;line-height:1!important}
+@media(max-width:700px){
+ .finance-page[data-finance-tone="personal"] .finance-balance-card{padding:7px 11px 8px!important}
+ .finance-page[data-finance-tone="personal"] .finance-balance-main{min-height:25px!important}
+ .finance-page[data-finance-tone="personal"] .finance-balance-metrics{margin-top:4px!important;padding:3px 0!important}
+ .finance-page[data-finance-tone="personal"] .finance-balance-metrics>div{min-height:27px!important}
+ .finance-page[data-finance-tone="personal"] .finance-balance-spark{height:20px!important}
+}
