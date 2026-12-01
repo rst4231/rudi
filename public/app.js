@@ -3606,7 +3606,8 @@
         }
       }
       function financeWeeklyTotals(rows,now=new Date()){
-        const dateKey=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+        const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
+        const dateKey=value=>formatter.format(value);
         const today=dateKey(now), monday=new Date(today+'T12:00:00Z');
         monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));
         const start=monday.toISOString().slice(0,10), sunday=new Date(monday);
@@ -3626,19 +3627,40 @@
         }
         return {start,end,spent:Math.max(0,Math.round(spent*100)/100)};
       }
+      function financeAutomaticWeeklyLimit(start,monthlyBudget){
+        const date=new Date(start+'T12:00:00Z');
+        let total=0;
+        const budgets=new Map();
+        for(let i=0;i<7;i++){
+          const month=date.toISOString().slice(0,7);
+          if(!budgets.has(month)){
+            const days=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+            budgets.set(month,Math.max(0,Number(monthlyBudget(month))||0)/days);
+          }
+          total+=budgets.get(month);
+          date.setUTCDate(date.getUTCDate()+1);
+        }
+        return Math.round(total*100)/100;
+      }
+      function financeWeeklyLimitValues(start){
+        const manual=Math.max(0,Number(financeState.plan?.weeklyLimit||0));
+        const automatic=financeAutomaticWeeklyLimit(start,month=>(financeState.categories||[]).reduce((sum,category)=>sum+financeCategoryLimitForMonth(category,month),0));
+        return {manual,automatic,limit:manual>0?manual:automatic};
+      }
       function renderFinanceWeeklyLimit(){
         const host=document.getElementById('financeWeeklyLimit');
         if(!host)return;
-        const limit=Math.max(0,Number(financeState.plan?.weeklyLimit||0));
         const {start,end,spent}=financeWeeklyTotals(financeState.personalExpenses);
+        const {manual,limit}=financeWeeklyLimitValues(start);
         const pct=limit>0?spent/limit*100:0;
         const money=value=>financeBalanceHidden?'••••':financeMoney(value);
         const short=key=>key.slice(8,10)+'.'+key.slice(5,7);
-        document.getElementById('financeWeeklyLimitTitle').textContent='Лимит недели · '+short(start)+'–'+short(end);
-        document.getElementById('financeWeeklyLimitEdit').textContent=limit>0?'Изменить':'Задать';
+        document.getElementById('financeWeeklyLimitTitle').textContent='Лимит недели · '+short(start)+'–'+short(end)+' · '+(manual>0?'Вручную':'Авто');
+        document.getElementById('financeWeeklyLimitEdit').textContent='Изменить';
         document.getElementById('financeWeeklyLimitAmount').textContent=limit>0?money(spent)+' из '+money(limit)+' · '+(spent>=limit?(spent>limit?'Превышен на '+money(spent-limit):'Лимит исчерпан'):'Осталось '+money(limit-spent)):'Потрачено '+money(spent)+' · лимит не задан';
         document.getElementById('financeWeeklyLimitBar').style.width=Math.min(100,pct)+'%';
         document.getElementById('financeWeeklyLimitPercent').textContent=limit>0?financePercent(pct):'—';
+        document.getElementById('financeWeeklyLimitEdit').disabled=financeBalanceHidden;
         const line=document.getElementById('financeWeeklyLimitProgress');
         for(const state of ['low','mid','full'])line.classList.toggle('is-budget-'+state,state===(pct>=100?'full':pct>=50?'mid':'low'));
         line.classList.toggle('has-budget',limit>0);
@@ -3652,19 +3674,22 @@
         const form=document.getElementById('financeWeeklyLimitForm'),input=document.getElementById('financeWeeklyLimitInput'),edit=document.getElementById('financeWeeklyLimitEdit'),status=document.getElementById('financeWeeklyLimitStatus'),save=document.getElementById('financeWeeklyLimitSave');
         if(!form||!input||!edit||!status||!save)return;
         edit.addEventListener('click',()=>{
-          if(financeBalanceHidden){document.getElementById('financeBalanceEyeButton')?.click()}
+          if(financeBalanceHidden)return;
           if(!form.hidden){form.hidden=true;return}
-          const value=Number(financeState.plan?.weeklyLimit||0);
-          input.value=value>0?String(value):'';
+          const {start}=financeWeeklyTotals([]);
+          const {manual,automatic}=financeWeeklyLimitValues(start);
+          input.value=manual>0?String(manual):(automatic>0?String(automatic):'');
+          document.getElementById('financeWeeklyLimitAutoHint').textContent='Автоматически: '+financeMoney(automatic)+' в неделю';
           status.textContent='';form.hidden=false;input.focus();
         });
         document.getElementById('financeWeeklyLimitCancel')?.addEventListener('click',()=>{form.hidden=true;status.textContent=''});
         form.addEventListener('submit',async event=>{
           event.preventDefault();
           if(save.disabled||!currentActor)return;
-          const value=Number(input.value||0);
-          if(!Number.isFinite(value)||value<0||value>100000000){status.textContent='Проверь сумму';return}
-          const actor=currentActor;save.disabled=true;edit.disabled=true;status.textContent='Сохраняю…';
+          const isAuto=event.submitter?.id==='financeWeeklyLimitAuto';
+          const value=isAuto?0:Number(input.value||0);
+          if(!isAuto&&(!Number.isFinite(value)||value<=0||value>100000000)){status.textContent='Введи сумму больше нуля или выбери Авто';return}
+          const actor=currentActor,auto=document.getElementById('financeWeeklyLimitAuto');save.disabled=true;edit.disabled=true;auto.disabled=true;status.textContent='Сохраняю…';
           try{
             const data=await financeRequest('save-plan',{weeklyLimit:value});
             if(currentActor===actor){
@@ -3672,7 +3697,7 @@
               form.hidden=true;status.textContent='';
             }
           }catch(_){status.textContent='Не удалось сохранить. Повтори попытку.'}
-          finally{save.disabled=false;edit.disabled=false}
+          finally{save.disabled=false;edit.disabled=financeBalanceHidden;auto.disabled=false}
         });
         window.addEventListener('pageshow',renderFinanceWeeklyLimit);
         document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderFinanceWeeklyLimit()});

@@ -5,6 +5,13 @@ const {saveFinancePlan,readFinanceState,viewState,resetMutationQueueForTests}=re
 const app=fs.readFileSync('public/app.js','utf8');
 const source=app.slice(app.indexOf('      function financeWeeklyTotals('),app.indexOf('      function renderFinanceWeeklyLimit('));
 const totals=new Function(source+';return financeWeeklyTotals')();
+const autoLimit=new Function(source+';return financeAutomaticWeeklyLimit')();
+test('automatic limit prorates each calendar month and responds to budget changes',()=>{
+ assert.equal(autoLimit('2026-11-30',month=>month==='2026-11'?30000:62000),13000);
+ assert.equal(autoLimit('2026-12-07',()=>31000),7000);
+ assert.equal(autoLimit('2028-02-28',month=>month==='2028-02'?29000:31000),7000);
+ assert.equal(autoLimit('2026-12-07',()=>0),0);
+});
 test('weekly spend crosses months and resets Monday Moscow time, ignores adjustments and future',()=>{
  const rows=[
   {occurredAt:'2026-11-29T20:59:59Z',rubAmount:999},

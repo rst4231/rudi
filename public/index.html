@@ -578,9 +578,13 @@
               <form id="financeWeeklyLimitForm" hidden style="margin-top:10px">
                 <label for="financeWeeklyLimitInput" class="finance-balance-period">Лимит в рублях на каждую неделю</label>
                 <div style="display:flex;gap:6px;align-items:center;margin-top:5px">
-                  <input id="financeWeeklyLimitInput" class="finance-select" style="min-width:0;flex:1" type="number" min="0" max="100000000" step="0.01" inputmode="decimal" placeholder="0 — без лимита">
+                  <input id="financeWeeklyLimitInput" class="finance-select" style="min-width:0;flex:1" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" placeholder="Лимит, ₽">
                   <button id="financeWeeklyLimitSave" type="submit" class="finance-wallet-add">ОК</button>
                   <button id="financeWeeklyLimitCancel" type="button" class="finance-wallet-add">Отмена</button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px">
+                  <span id="financeWeeklyLimitAutoHint" class="finance-balance-period"></span>
+                  <button id="financeWeeklyLimitAuto" type="submit" formnovalidate class="finance-wallet-add">Авто</button>
                 </div>
                 <div id="financeWeeklyLimitStatus" class="finance-balance-period" role="status" aria-live="polite"></div>
               </form>
