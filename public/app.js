@@ -3656,7 +3656,6 @@
         const money=value=>financeBalanceHidden?'••••':financeMoney(value);
         const short=key=>key.slice(8,10)+'.'+key.slice(5,7);
         document.getElementById('financeWeeklyLimitTitle').textContent='Лимит недели · '+short(start)+'–'+short(end)+' · '+(manual>0?'Вручную':'Авто');
-        document.getElementById('financeWeeklyLimitEdit').textContent='Изменить';
         document.getElementById('financeWeeklyLimitAmount').textContent=limit>0?money(spent)+' из '+money(limit)+' · '+(spent>=limit?(spent>limit?'Превышен на '+money(spent-limit):'Лимит исчерпан'):'Осталось '+money(limit-spent)):'Потрачено '+money(spent)+' · лимит не задан';
         document.getElementById('financeWeeklyLimitBar').style.width=Math.min(100,pct)+'%';
         document.getElementById('financeWeeklyLimitPercent').textContent=limit>0?financePercent(pct):'—';
