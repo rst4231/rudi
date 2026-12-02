@@ -31,7 +31,7 @@ function timedRange(event,date){
 function countDay(date,partner,results,now=Date.now()){
 
  if(results.some(result=>result.status==='rejected'))return {date,available:false,counts:null,total:null};
- const counts={morning:0,day:0,evening:0},expirations=[];let total=0;
+ const counts={morning:0,day:0,evening:0},expirations=[],sharedTasks=[];let total=0;
  for(const [index,result] of results.entries()){
   const seen=new Set();
   for(const event of result.value||[]){
@@ -51,10 +51,14 @@ function countDay(date,partner,results,now=Date.now()){
    }else if(minutes!==null)contribution[minutes<720?'morning':minutes<1080?'day':'evening']=1;
    for(const key of Object.keys(counts))counts[key]+=contribution[key];
    total++;
+   // Only the shared-calendar source may expose task details to the viewer.
+   if(index===1&&event.personal===false&&event.projectId==='native-shared'&&!event.privateLocal){
+    sharedTasks.push({title:String(event.title||'Совместное дело'),time:minutes===null?'':String(event.startTime),periods:Object.keys(contribution).filter(key=>contribution[key]),endAt:range?.endAt||null});
+   }
    if(range)expirations.push({endAt:range.endAt,counts:contribution,total:1});
   }
  }
- return {date,available:true,counts,total,...(expirations.length?{expirations}:{})};
+ return {date,available:true,counts,total,sharedTasks,...(expirations.length?{expirations}:{})};
 }
 async function partnerTaskCounts(actor,options={}){
  if(!['Рустам','Диана'].includes(actor))throw Error('rudi-access-denied');

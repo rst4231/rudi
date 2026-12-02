@@ -1,11 +1,12 @@
 // Compact, read-only financial summaries; never send another user's full ledger.
 const {limitForMonth}=require('../public/finance-category-limits.js');
 function financeSummaryForActor(state,owner,now=new Date()){
- const month=typeof now==='string'?now:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(now).slice(0,7);
+ const parts=typeof now==='string'?null:Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
+ const month=typeof now==='string'?now:parts.year+'-'+parts.month;
  const categories=Array.isArray(state.categories?.[owner])?state.categories[owner]:[];
  const expenses=(Array.isArray(state.personalExpenses)?state.personalExpenses:[]).filter(row=>row?.actor===owner);
- const rub=row=>Number(row.rubAmount||row.amount||0);
- const monthly=expenses.filter(row=>row.month===month);
+ const rub=row=>Number(row.rubAmount??row.amount??0);
+ const monthly=expenses.filter(row=>{if(/^\d{4}-\d{2}$/.test(String(row.month||'')))return row.month===month;const date=new Date(row.occurredAt||row.createdAt);if(!Number.isFinite(date.getTime()))return false;const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).formatToParts(date).map(p=>[p.type,p.value]));return p.year+'-'+p.month===month;});
  const purchases=expenses.filter(row=>!row.manualAdjustment&&rub(row)>0);
  const date=row=>String(row.occurredAt||row.createdAt||'');
  const compact=row=>row?{
