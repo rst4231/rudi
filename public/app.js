@@ -8396,8 +8396,9 @@
         requestAnimationFrame(()=>syncScoreModalLayout(modal));
       }
 
-      async function openScoreModal(actor){
+      async function openScoreModal(actor,{history=false}={}){
         const modal=ensureScoreModal();
+        if(history)modal.querySelector('[data-score-tab="history"]')?.click();
         scoreReturnTab=currentAppTab==='score'?'home':currentAppTab;
         scoreModalActor=actor;
         if(currentScoreState) renderScoreModal(actor,currentScoreState);
@@ -8415,8 +8416,7 @@
         balance:()=>currentScoreState?Number(currentScoreState.balances?.[currentActor]||0):null,
         openHistory:()=>{
           if(!currentActor)return;
-          void openScoreModal(currentActor);
-          document.querySelector('#scoreModal [data-score-tab="history"]')?.click();
+          void openScoreModal(currentActor,{history:true});
         }
       };
 
@@ -11089,8 +11089,8 @@
             if(currentActor!==viewer||data.partner!==actor)throw Error('actor-changed');
             return data;
           },
-          loadFinances:async()=>{await loadHomePartnerLastExpense();return homeDashboardState.partnerFinance},
-          openStars:openScoreModal,
+          loadFinances:()=>loadHomePartnerFinance(),
+          openStars:actor=>openScoreModal(actor,{history:true}),
           loadPlans:()=>loadPartnerProfilePlans(actor),
           loadWishes:()=>wishlistRequest('list').then(data=>data.items||[]),
           openWish:openWishlistUrl,
@@ -13115,9 +13115,16 @@
         node.hidden=false;
       }
 
+      function homePartnerFinanceIsFresh(){
+        return Boolean(currentActor&&homePartnerExpenseLoadedAt&&
+          Date.now()-homePartnerExpenseLoadedAt<HOME_PARTNER_EXPENSE_CACHE_MS&&
+          homeDashboardState.partnerFinance?.actor===currentActor&&
+          homeDashboardState.partnerFinance.month===financeCurrentMonthKey());
+      }
+
       async function loadHomePartnerLastExpense({force=false}={}){
         if(!currentActor)return null;
-        if(!force&&homePartnerExpenseLoadedAt&&Date.now()-homePartnerExpenseLoadedAt<HOME_PARTNER_EXPENSE_CACHE_MS){
+        if(!force&&homePartnerFinanceIsFresh()){
           renderHomePartnerLastExpense(homeDashboardState.partnerLastExpense);
           return homeDashboardState.partnerLastExpense;
         }
@@ -13126,7 +13133,7 @@
           try{
             const expectedActor=currentActor;
             const data=await financeRequest('partner-last-expense');
-            if(currentActor!==expectedActor||data.actor!==expectedActor)return null;
+            if(currentActor!==expectedActor||data.actor!==expectedActor||data.month!==financeCurrentMonthKey())return null;
             homeDashboardState.partnerFinance=data;
             homeDashboardState.partnerLastExpense=data?.expense||null;
             homePartnerExpenseLoadedAt=Date.now();
@@ -13141,6 +13148,12 @@
           }
         })();
         return homePartnerExpensePromise;
+      }
+
+      async function loadHomePartnerFinance(){
+        const viewer=currentActor;
+        await loadHomePartnerLastExpense();
+        return viewer===currentActor&&homePartnerFinanceIsFresh()?homeDashboardState.partnerFinance:null;
       }
 
       function applyHomeBootstrap(home,{fromCache=false}={}){

@@ -30,9 +30,12 @@ function timedRange(event,date){
 }
 function countDay(date,partner,results,now=Date.now()){
 
- if(results.some(result=>result.status==='rejected'))return {date,available:false,counts:null,total:null};
+ const complete=results.every(result=>result.status==='fulfilled');
+ const sharedAvailable=results[1]?.status==='fulfilled';
+ if(!sharedAvailable)return {date,available:false,counts:null,total:null};
  const counts={morning:0,day:0,evening:0},expirations=[],sharedTasks=[];let total=0;
  for(const [index,result] of results.entries()){
+  if(result.status!=='fulfilled')continue;
   const seen=new Set();
   for(const event of result.value||[]){
    if(event.date!==date||event.completed||event.deleted||Number(event.status||0)!==0)continue;
@@ -58,6 +61,7 @@ function countDay(date,partner,results,now=Date.now()){
    if(range)expirations.push({endAt:range.endAt,counts:contribution,total:1});
   }
  }
+ if(!complete)return {date,available:false,counts:null,total:null,sharedTasks};
  return {date,available:true,counts,total,sharedTasks,...(expirations.length?{expirations}:{})};
 }
 async function partnerTaskCounts(actor,options={}){

@@ -35,7 +35,7 @@ test('only partner open tasks for Moscow today are counted, without private fiel
  ]});
  assert.equal(typeof f.partnerTaskCounts,'function');
  const result=await f.partnerTaskCounts('Рустам',{now:'2026-11-03T21:01:00Z'});
- assert.deepEqual(result,{ok:true,partner:'Диана',date:'2026-11-04',available:true,counts:{morning:2,day:1,evening:1},total:6,tomorrow:{date:'2026-11-05',available:true,counts:{morning:0,day:0,evening:0},total:0}});
+ assert.deepEqual(result,{ok:true,partner:'Диана',date:'2026-11-04',available:true,counts:{morning:2,day:1,evening:1},total:6,sharedTasks:[],tomorrow:{date:'2026-11-05',available:true,counts:{morning:0,day:0,evening:0},total:0,sharedTasks:[]}});
  assert.doesNotMatch(JSON.stringify(result),/Секрет|responsible|title|mine/);
 });
 test('Diana sees Rustam saved workplace for each day, including a changed selection',async()=>{
@@ -87,7 +87,7 @@ test('tomorrow counts are separate across Moscow month and year boundary',async(
  ]});
  const result=await f.partnerTaskCounts('Рустам',{now:'2026-12-30T21:05:00Z'});
  assert.equal(result.date,'2026-12-31');assert.equal(result.total,1);
- assert.deepEqual(result.tomorrow,{date:'2027-01-01',available:true,counts:{morning:0,day:1,evening:1},total:4});
+ assert.deepEqual(result.tomorrow,{date:'2027-01-01',available:true,counts:{morning:0,day:1,evening:1},total:4,sharedTasks:[]});
  assert.deepEqual(f.calls.personal,['2026-12','2027-01']);
 });
 test('Rustam daily recurrence is included in tomorrow at the next month boundary',async()=>{

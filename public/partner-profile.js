@@ -41,19 +41,19 @@
  function addTaskCounts(page,actor,loadTaskCounts,loadPlans){
   const card=document.createElement('section');card.className='partner-task-counts';
   const dayRow=(key,label)=>'<tr data-task-day="'+key+'"><th scope="row">'+label+'<small class="partner-task-workplace" hidden></small><small class="partner-task-day-error" hidden>Недоступно</small></th><td data-period="morning">…</td><td data-period="day">…</td><td data-period="evening">…</td><td class="partner-task-total" data-period="total">…</td></tr>';
-  card.innerHTML='<h2>Дела</h2><p class="partner-task-caption" aria-live="polite">Обновляю календарь…</p><table class="partner-task-table" aria-label="Количество дел партнёра на сегодня и завтра"><colgroup><col class="partner-task-date-col"><col><col><col><col></colgroup><thead><tr><th scope="col" aria-label="Дата"></th><th scope="col">Утром</th><th scope="col">Днём</th><th scope="col">Вечером</th><th scope="col">Всего</th></tr></thead><tbody>'+dayRow('today','Сегодня')+dayRow('tomorrow','Завтра')+'</tbody></table>';
+  card.innerHTML='<h2>Дела</h2><p class="partner-task-caption" aria-live="polite">Обновляю календарь…</p><table class="partner-task-table" aria-label="Количество всех дел партнёра, включая личные"><colgroup><col class="partner-task-date-col"><col><col><col><col></colgroup><thead><tr><th scope="col" aria-label="Дата"></th><th scope="col">Утром</th><th scope="col">Днём</th><th scope="col">Вечером</th><th scope="col">Всего</th></tr></thead><tbody>'+dayRow('today','Сегодня')+dayRow('tomorrow','Завтра')+'</tbody></table>';
   page.querySelector('.partner-today').before(card);
   const dayData=new Map();
-  const popup=document.createElement('dialog');popup.className='partner-shared-task-dialog';popup.innerHTML='<div class="partner-shared-task-head"><h3></h3><button type="button" aria-label="Закрыть">×</button></div><div class="partner-shared-task-list"></div>';card.append(popup);
+  const popup=document.createElement('dialog');popup.className='partner-shared-task-dialog';popup.innerHTML='<div class="partner-shared-task-head"><h3></h3><button type="button" aria-label="Закрыть">×</button></div><p class="partner-shared-task-scope">В счётчике учтены и личные дела. Здесь только совместные.</p><div class="partner-shared-task-list"></div>';card.append(popup);
   popup.querySelector('button').addEventListener('click',()=>popup.close());
   popup.addEventListener('click',e=>{if(e.target===popup)popup.close()});
   popup.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
   const openTasks=(key,period)=>{
    const data=dayData.get(key),list=popup.querySelector('.partner-shared-task-list');
-   popup.querySelector('h3').textContent=(key==='today'?'Сегодня':'Завтра')+' · '+({morning:'Утром',day:'Днём',evening:'Вечером',total:'Все дела'}[period]||'Дела');
+   popup.querySelector('h3').textContent=(key==='today'?'Сегодня':'Завтра')+' · Совместные дела'+({morning:' утром',day:' днём',evening:' вечером'}[period]||'');
    list.replaceChildren();
    const rows=(Array.isArray(data?.sharedTasks)?data.sharedTasks:[]).filter(task=>(!task.endAt||Date.now()<task.endAt)&&(period==='total'||task.periods?.includes(period)));
-   if(!rows.length){const empty=document.createElement('p');empty.textContent=!data?.available?'Данные временно недоступны':'Совместных дел нет';list.append(empty)}
+   if(!rows.length){const empty=document.createElement('p');empty.textContent=!Array.isArray(data?.sharedTasks)&&!data?.available?'Данные временно недоступны':'Совместных дел нет';list.append(empty)}
    for(const task of rows){const row=document.createElement('div');row.className='partner-shared-task-row';const title=document.createElement('strong');title.textContent=task.title;row.append(title);if(task.time){const time=document.createElement('small');time.textContent=task.time;row.append(time)}list.append(row)}
    if(!popup.open)popup.showModal();
   };
@@ -80,33 +80,57 @@
    return valid;
   };
   const unavailable=()=>{if(!card.isConnected)return;card.querySelector('.partner-task-caption').textContent='Не удалось обновить дела';renderDay('today',null);renderDay('tomorrow',null)};
-  Promise.resolve().then(()=>loadTaskCounts?.()).then(data=>{
+  const caption=card.querySelector('.partner-task-caption');
+  const dateFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
+  const moscowDay=()=>dateFormatter.format(Date.now());
+  let requestedDay=moscowDay(),currentData=null;
+  const refreshDay=()=>{
    if(!card.isConnected)return;
-   if(!data?.ok||data.partner!==actor){unavailable();return}
-   const todayOk=renderDay('today',data),tomorrowOk=renderDay('tomorrow',data.tomorrow);
-   if(typeof active!=='undefined'&&active?.page===page){
-    clearInterval(active.taskCountsTimer);
-    active.taskCountsTimer=setInterval(()=>{
-     if(!page.isConnected)return;
-     renderCounts(card.querySelector('[data-task-day="today"]'),data);
-     renderCounts(card.querySelector('[data-task-day="tomorrow"]'),data.tomorrow);
-    },30000);
+   const today=moscowDay();
+   if(today!==requestedDay){
+    const previousDay=requestedDay;
+    requestedDay=today;currentData=null;
+    if(popup.open)popup.close();
+    renderDay('today',null);renderDay('tomorrow',null);
+    caption.textContent='Обновляю календарь…';
+    void load(today);
+    if(today.slice(0,7)!==previousDay.slice(0,7)&&typeof active!=='undefined'&&active?.page===page){
+     renderFinances(page,null,actor);
+     void active.updateFinance?.();
+    }
+    return;
    }
+   if(!currentData)return;
+   renderCounts(card.querySelector('[data-task-day="today"]'),currentData);
+   renderCounts(card.querySelector('[data-task-day="tomorrow"]'),currentData.tomorrow);
+  };
+  const stillCurrent=day=>card.isConnected&&day===requestedDay;
+  const load=day=>Promise.resolve().then(()=>loadTaskCounts?.()).then(data=>{
+   if(!stillCurrent(day))return;
+   if(day!==moscowDay()){refreshDay();return}
+   if(!data?.ok||data.partner!==actor){unavailable();return}
+   currentData=data;
+   const todayOk=renderDay('today',data),tomorrowOk=renderDay('tomorrow',data.tomorrow);
+   const anyShared=[data,data.tomorrow].some(value=>Array.isArray(value?.sharedTasks));
+   caption.textContent=todayOk&&tomorrowOk?'Осталось выполнить':todayOk||tomorrowOk||anyShared?'Часть календаря недоступна':'Не удалось обновить дела';
 
    if(actor==='Диана')Promise.resolve().then(()=>loadPlans?.()).then(plans=>{
-    if(!card.isConnected)return;
+    if(!stillCurrent(day))return;
     for(const [key,value] of [['today',data],['tomorrow',data.tomorrow]]){
-     if(!value?.date)return;
+     if(!value?.date)continue;
      const place=card.querySelector('[data-task-day="'+key+'"] .partner-task-workplace');
-     const work=plans?.work,day=work?.configured?(work.days||[]).find(day=>day.date===value.date):null;
-     const ranges=(day?.events||[]).filter(event=>!event.allDay&&/^\d{2}:\d{2}$/.test(event.startTime||'')&&/^\d{2}:\d{2}$/.test(event.endTime||'')).map(event=>event.startTime+'–'+event.endTime);
-     place.textContent=day?.working===false?'Выходной':day?.working===true?(ranges.join(', ')||'Рабочий день'):'График недоступен';
+     const work=plans?.work,workDay=work?.configured?(work.days||[]).find(row=>row.date===value.date):null;
+     const ranges=(workDay?.events||[]).filter(event=>!event.allDay&&/^\d{2}:\d{2}$/.test(event.startTime||'')&&/^\d{2}:\d{2}$/.test(event.endTime||'')).map(event=>event.startTime+'–'+event.endTime);
+     place.textContent=workDay?.working===false?'Выходной':workDay?.working===true?(ranges.join(', ')||'Рабочий день'):'График недоступен';
      place.hidden=false;
     }
    }).catch(()=>{});
-
-   card.querySelector('.partner-task-caption').textContent=todayOk&&tomorrowOk?'Осталось выполнить':todayOk||tomorrowOk?'Часть календаря недоступна':'Не удалось обновить дела';
-  }).catch(unavailable);
+  }).catch(()=>{if(stillCurrent(day))unavailable()});
+  if(typeof active!=='undefined'&&active?.page===page){
+   active.refreshTaskCounts=refreshDay;
+   active.taskCountsTimer=setInterval(refreshDay,30000);
+  }
+  void load(requestedDay);
   return card;
  }
  function composePage(page,energy,advice,details){
@@ -330,13 +354,18 @@
    active.birthdayTimer=setInterval(active.updateBirthday,60000);
    addCbtStatus(page,actor,loadCbtStatus);
    Object.assign(active,composePage(page,energy,advice,details));
-   const plansPromise=Promise.resolve().then(()=>loadPlans?.());
-   const sharedPlans=()=>plansPromise;
+   let plansPromise,plansDay;
+   const sharedPlans=()=>{
+    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow'}).format(Date.now());
+    if(day!==plansDay){plansDay=day;plansPromise=Promise.resolve().then(()=>loadPlans?.())}
+    return plansPromise;
+   };
    active.groups.push(addTaskCounts(page,actor,loadTaskCounts,sharedPlans));
    active.unmountPresence=window.RudiPresence?.mountProfile(page.querySelector('.partner-hero .person'),actor);
    const today=page.querySelector('.partner-today'),note=window.RudiHomeNote?.mountPartner?.();
    if(today&&note)(page.querySelector('.partner-finances')||today).after(note);
-   Promise.resolve().then(()=>loadFinances?.()).then(data=>{if(page.isConnected)renderFinances(page,data,actor)}).catch(()=>{if(page.isConnected)renderFinances(page,null,actor)});
+   active.updateFinance=()=>Promise.resolve().then(()=>loadFinances?.()).then(data=>{if(page.isConnected)renderFinances(page,data,actor)}).catch(()=>{if(page.isConnected)renderFinances(page,null,actor)});
+   void active.updateFinance();
    void addPartnerDetails(page,actor);
    active.groups.push(addPlans(page,actor,sharedPlans));
    document.body.classList.add('partner-profile-open');
@@ -378,8 +407,9 @@
   const visible=document.body.dataset.appTab==='home';
   active.page.hidden=!visible;
   document.body.classList.toggle('partner-profile-open',visible);
+  if(visible)active.refreshTaskCounts?.();
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)active?.updateBirthday?.()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){active?.updateBirthday?.();active?.refreshTaskCounts?.()}});
  document.addEventListener('keydown',event=>{if(active&&!active.page.hidden&&event.key==='Escape')close()});
  new MutationObserver(()=>{if(active)close(true)}).observe(document.body,{attributes:true,attributeFilter:['data-rudi-actor']});
  async function openWish(actor,{id='',text=''}={}){

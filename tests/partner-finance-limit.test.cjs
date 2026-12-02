@@ -17,10 +17,10 @@ for(const actor of ['Рустам','Диана'])test('partner finance shows onl
  f.render({partner:actor,budget:{plannedLimit:1000,actualSpent:1200,spentPercent:120}},actor);
  assert.equal(status.hidden,false);
  f.render({partner:actor,budget:{plannedLimit:1000,actualSpent:999,spentPercent:99.9}},actor);
- assert.equal(status.hidden,false);assert.match(status.textContent,/Лимит не исчерпан/);assert.match(status.textContent,/99%/);assert.ok(status.querySelector('.partner-finance-track'));
+ assert.equal(status.hidden,false);assert.doesNotMatch(status.textContent,/Лимит не исчерпан/);assert.match(status.textContent,/99%/);assert.ok(status.querySelector('.partner-finance-track'));
  f.render({partner:actor,budget:{plannedLimit:0,actualSpent:1200,spentPercent:100}},actor);
- assert.equal(status.hidden,true);
- f.render(null,actor);assert.equal(status.hidden,true);
+ assert.equal(status.hidden,false);assert.equal(status.textContent,'Лимит не задан');
+ f.render(null,actor);assert.equal(status.hidden,false);assert.equal(status.textContent,'Данные временно недоступны');
 });
 test('planned limits apply at the Moscow month boundary before partner exhaustion is rendered',()=>{
  const f=fixture(),state={categories:{'Диана':[{id:'food',monthlyLimit:1000,monthlyLimits:{'2026-11':2000}}]},personalExpenses:[{actor:'Диана',categoryId:'food',month:'2026-10',rubAmount:1000,occurredAt:'2026-10-30T12:00:00Z'},{actor:'Диана',categoryId:'food',month:'2026-11',rubAmount:1500,occurredAt:'2026-11-01T00:00:00Z'}]};

@@ -1,15 +1,16 @@
 {
-  "current": "v4.96",
-  "versionBranch": "perf/presence-edge-20261130",
+  "current": "v4.97",
+  "versionBranch": "release/rudi-4.97-partner-fixes",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-02",
-  "basedOnProduction": "v4.95",
+  "basedOnProduction": "v4.96",
   "notes": [
-    "Восстановлены всплывающие окна совместных задач партнёра; исправлено определение месяца финансов, скрыта лишняя надпись."
+    "Исправлены обновление календаря и показ совместных дел, актуальность лимита партнёра и открытие истории звёзд."
   ],
   "changes": [
-    "Restore shared-only partner task popup and correct partner finance month display."
+    "Keep shared tasks available during personal calendar outages; clarify popup scope and reload on Moscow midnight.",
+    "Reject stale partner finance summaries and always open Stars History from the partner profile."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

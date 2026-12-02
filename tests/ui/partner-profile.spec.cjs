@@ -20,7 +20,7 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
  await expect(profile.locator('.partner-today + .partner-finances>h2')).toHaveText('Финансы');
  await expect(profile.locator('.partner-finance-percent')).toHaveText('65%');
  await expect(profile.locator('.partner-finance-track')).toHaveAttribute('aria-valuenow','65');
- await expect(profile.locator('.partner-finance-track')).toHaveAttribute('data-level','mid');
+ await expect(profile.locator('.partner-finance-track')).toHaveAttribute('data-level','low');
  await expect(profile.locator('.partner-finance-largest,.partner-finance-last')).toHaveCount(0);
  await page.evaluate(()=>RudiPartnerProfile.refreshFinance({budget:{plannedLimit:10000,actualSpent:12000,spentPercent:120}}));
  await expect(profile.locator('.partner-finance-percent')).toHaveText('120%');
@@ -32,7 +32,7 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
  await expect(profile.locator('.partner-finance-largest,.partner-finance-last')).toHaveCount(0);
  await page.evaluate(()=>RudiPartnerProfile.refreshFinance({budget:{plannedLimit:0,actualSpent:0,spentPercent:0}}));
  await expect(profile.locator('.partner-finance-track')).toBeHidden();
- await expect(profile.locator('.partner-finance-limit')).toBeHidden();
+ await expect(profile.locator('.partner-finance-limit')).toHaveText('Лимит не задан');
  await page.evaluate(()=>RudiPartnerProfile.refreshFinance({budget:{plannedLimit:10000,actualSpent:6500,spentPercent:65},largestPurchase:{amount:3000,currency:'RUB',note:'Куртка',occurredAt:'2026-10-24T12:00:00Z'}}));
 
  await expect(profile.locator('.partner-positive-emotions>h2')).toHaveText('Динамика позитивных эмоций');

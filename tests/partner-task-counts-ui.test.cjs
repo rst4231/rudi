@@ -13,7 +13,7 @@ for(const actor of ['Рустам','Диана'])test('partner task counts above
   open();await tick();await tick();
   const card=w.document.querySelector('.partner-task-counts');assert.ok(card);
   assert.ok(card.nextElementSibling.classList.contains('partner-today'));
-  assert.deepEqual([...card.querySelectorAll('[data-period]')].map(n=>n.textContent),['2','1','3','1','0','2']);
+  assert.deepEqual([...card.querySelectorAll('[data-period]')].map(n=>n.textContent),['2','1','3','8','1','0','2','4']);
   assert.deepEqual([...card.querySelectorAll('thead th')].map(n=>n.textContent),['','Утром','Днём','Вечером','Всего']);
   assert.deepEqual([...card.querySelectorAll('tbody th[scope="row"]')].map(n=>n.firstChild.textContent),['Сегодня','Завтра']);
   assert.deepEqual([...card.querySelectorAll('.partner-task-total')].map(n=>n.textContent),['8','4']);
@@ -25,7 +25,7 @@ for(const actor of ['Рустам','Диана'])test('partner task counts above
   w.document.querySelector('.partner-profile-back').click();assert.equal(w.document.querySelectorAll('.partner-task-counts').length,0);
   await tick();data={ok:true,partner:actor,available:false,counts:null,total:null};open();await tick();await tick();
   assert.equal(w.document.querySelectorAll('.partner-task-counts').length,1);
-  assert.deepEqual([...w.document.querySelectorAll('[data-period]')].map(n=>n.textContent),['—','—','—','—','—','—']);
+  assert.deepEqual([...w.document.querySelectorAll('[data-period]')].map(n=>n.textContent),['—','—','—','—','—','—','—','—']);
   assert.match(w.document.querySelector('.partner-task-counts').textContent,/Не удалось/);
   assert.ok([...w.document.querySelectorAll('.partner-task-workplace')].every(node=>node.hidden));
  }finally{w.close()}
