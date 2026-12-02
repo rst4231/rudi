@@ -40,9 +40,25 @@
  }
  function addTaskCounts(page,actor,loadTaskCounts,loadPlans){
   const card=document.createElement('section');card.className='partner-task-counts';
-  const dayRow=(key,label)=>'<tr data-task-day="'+key+'"><th scope="row">'+label+'<small class="partner-task-workplace" hidden></small><small class="partner-task-day-error" hidden>Недоступно</small></th><td data-period="morning">…</td><td data-period="day">…</td><td data-period="evening">…</td><td class="partner-task-total">…</td></tr>';
+  const dayRow=(key,label)=>'<tr data-task-day="'+key+'"><th scope="row">'+label+'<small class="partner-task-workplace" hidden></small><small class="partner-task-day-error" hidden>Недоступно</small></th><td data-period="morning">…</td><td data-period="day">…</td><td data-period="evening">…</td><td class="partner-task-total" data-period="total">…</td></tr>';
   card.innerHTML='<h2>Дела</h2><p class="partner-task-caption" aria-live="polite">Обновляю календарь…</p><table class="partner-task-table" aria-label="Количество дел партнёра на сегодня и завтра"><colgroup><col class="partner-task-date-col"><col><col><col><col></colgroup><thead><tr><th scope="col" aria-label="Дата"></th><th scope="col">Утром</th><th scope="col">Днём</th><th scope="col">Вечером</th><th scope="col">Всего</th></tr></thead><tbody>'+dayRow('today','Сегодня')+dayRow('tomorrow','Завтра')+'</tbody></table>';
   page.querySelector('.partner-today').before(card);
+  const dayData=new Map();
+  const popup=document.createElement('dialog');popup.className='partner-shared-task-dialog';popup.innerHTML='<div class="partner-shared-task-head"><h3></h3><button type="button" aria-label="Закрыть">×</button></div><div class="partner-shared-task-list"></div>';card.append(popup);
+  popup.querySelector('button').addEventListener('click',()=>popup.close());
+  popup.addEventListener('click',e=>{if(e.target===popup)popup.close()});
+  popup.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
+  const openTasks=(key,period)=>{
+   const data=dayData.get(key),list=popup.querySelector('.partner-shared-task-list');
+   popup.querySelector('h3').textContent=(key==='today'?'Сегодня':'Завтра')+' · '+({morning:'Утром',day:'Днём',evening:'Вечером',total:'Все дела'}[period]||'Дела');
+   list.replaceChildren();
+   const rows=(Array.isArray(data?.sharedTasks)?data.sharedTasks:[]).filter(task=>(!task.endAt||Date.now()<task.endAt)&&(period==='total'||task.periods?.includes(period)));
+   if(!rows.length){const empty=document.createElement('p');empty.textContent=!data?.available?'Данные временно недоступны':'Совместных дел нет';list.append(empty)}
+   for(const task of rows){const row=document.createElement('div');row.className='partner-shared-task-row';const title=document.createElement('strong');title.textContent=task.title;row.append(title);if(task.time){const time=document.createElement('small');time.textContent=task.time;row.append(time)}list.append(row)}
+   if(!popup.open)popup.showModal();
+  };
+  card.addEventListener('click',event=>{const cell=event.target.closest('td[data-period]');if(cell&&card.contains(cell))openTasks(cell.closest('tr').dataset.taskDay,cell.dataset.period)});
+  card.addEventListener('keydown',event=>{const cell=event.target.closest('td[data-period]');if(cell&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openTasks(cell.closest('tr').dataset.taskDay,cell.dataset.period)}});
   const renderDay=(key,data)=>{
    const row=card.querySelector('[data-task-day="'+key+'"]');
    const place=row.querySelector('.partner-task-workplace');
@@ -58,9 +74,9 @@
    }
    data=value;
    const valid=data?.available&&Number.isInteger(data.total)&&data.total>=0&&['morning','day','evening'].every(period=>Number.isInteger(data.counts?.[period])&&data.counts[period]>=0);
-   row.querySelector('.partner-task-total').textContent=valid?String(data.total):'—';
+   dayData.set(row.dataset.taskDay,data);
    row.querySelector('.partner-task-day-error').hidden=valid;
-   for(const count of row.querySelectorAll('[data-period]'))count.textContent=valid?String(data.counts[count.dataset.period]):'—';
+   for(const count of row.querySelectorAll('[data-period]')){count.textContent=valid?String(count.dataset.period==='total'?data.total:data.counts[count.dataset.period]):'—';count.tabIndex=0;count.setAttribute('role','button');count.setAttribute('aria-label','Показать совместные дела: '+count.textContent);}
    return valid;
   };
   const unavailable=()=>{if(!card.isConnected)return;card.querySelector('.partner-task-caption').textContent='Не удалось обновить дела';renderDay('today',null);renderDay('tomorrow',null)};
@@ -148,10 +164,11 @@
   if(!limitStatus){limitStatus=document.createElement('div');limitStatus.className='partner-finance-limit';limitStatus.setAttribute('role','status');card.querySelector('h2').after(limitStatus)}
   const planned=Number(data?.budget?.plannedLimit),spent=Number(data?.budget?.actualSpent);
   const available=Boolean(data?.budget)&&Number.isFinite(planned)&&planned>0&&Number.isFinite(spent);
-  limitStatus.hidden=!available;
+  limitStatus.hidden=false;
+  if(!available){limitStatus.replaceChildren();const info=document.createElement('span');info.className='partner-finance-percent';info.textContent=data?.budget&&Number.isFinite(planned)&&planned===0?'Лимит не задан':'Данные временно недоступны';limitStatus.append(info);return}
   if(available){const ratio=Math.max(0,spent/planned*100),exhausted=ratio>=100,percent=exhausted?Math.round(ratio):Math.min(99,Math.round(ratio));
    limitStatus.replaceChildren();const head=document.createElement('div');head.className='partner-finance-budget-head';
-   const title=document.createElement('strong');title.textContent=exhausted?'Лимит исчерпан':'Лимит не исчерпан';
+   const title=document.createElement('strong');title.textContent=exhausted?'Лимит исчерпан':'';
    const number=document.createElement('span');number.className='partner-finance-percent';number.textContent=percent+'%';head.append(title,number);
    const track=document.createElement('div');track.className='partner-finance-track';track.dataset.level=exhausted?'full':ratio>=75?'mid':'low';track.setAttribute('role','progressbar');track.setAttribute('aria-label','Использовано от лимита');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(Math.min(100,percent)));
    const fill=document.createElement('i');fill.style.width=Math.min(100,ratio)+'%';track.append(fill);limitStatus.append(head,track);

@@ -1,15 +1,15 @@
 {
-  "current": "v4.95",
+  "current": "v4.96",
   "versionBranch": "perf/presence-edge-20261130",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-11-30",
-  "basedOnProduction": "v4.94",
+  "createdAt": "2026-12-02",
+  "basedOnProduction": "v4.95",
   "notes": [
-    "Курсы валют между кошельками и расходами вместо разделителя."
+    "Восстановлены всплывающие окна совместных задач партнёра; исправлено определение месяца финансов, скрыта лишняя надпись."
   ],
   "changes": [
-    "Move existing finance market ticker to personal finance divider."
+    "Restore shared-only partner task popup and correct partner finance month display."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
