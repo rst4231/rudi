@@ -32,7 +32,7 @@ function feedSectionsFromRun(payload = {}, nativeResults = {}, now = new Date())
     } else if (titles.length) {
       const message = ['🎬 <b>Кинопремьеры</b>', '', ...titles.map((title) => '• ' + title)].join('\n');
       sections.cinema = { parts: [message], items: feedItems, source: 'weekly-cinema' };
-    } else if (Number(cinema.published || 0) === 0 && !cinema.skipped) {
+    } else if (Number(cinema.published || 0) === 0 && !cinema.skipped && cinema.complete !== false) {
       sections.cinema = {
         parts: ['🎬 <b>Кинопремьеры</b>\n\nНа этой неделе новых кинопремьер нет.'],
         source: 'weekly-cinema',

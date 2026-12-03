@@ -51,6 +51,10 @@ function statusFor(code, error) {
   if (code === 'finance-monthly-plan-stale') return 409;
   if (code === 'finance-monthly-plan-empty') return 400;
   if (code === 'finance-literacy-explanation-unavailable') return 503;
+  if (code === 'finance-busy') return 409;
+  if (code === 'finance-lock-unavailable' || code === 'rudi-d1-timeout' ||
+      code === 'rudi-d1-write-unconfirmed' || error?.financeWriteUncertain === true ||
+      (/^rudi-d1-/.test(code) && Number(error?.status || 0) >= 500)) return 503;
   if (code === 'finance-owner-only') return 403;
   if (code === 'crypto-owner-only') return 403;
   if (/^live-(scheduler-stale|exchange-unavailable|rate-limited|access-blocked|service-unavailable|source-stale)$/.test(code)) return 503;
@@ -276,7 +280,7 @@ async function handler(req, res) {
       const actualSpent=(view.personalExpenses||[])
         .filter(row=>String(row.month||'')===month)
         .reduce((sum,row)=>sum+Number(row.rubAmount||row.amount||0),0);
-      const spentPercent=plannedLimit>0?Math.max(0,actualSpent/plannedLimit*100):(actualSpent>0?100:0);
+      const spentPercent=plannedLimit>0?Math.max(0,actualSpent/plannedLimit*100):null;
       return res.status(200).json({ok:true,actor,month,plannedLimit,spentPercent});
     }
     if (operation === 'list') {
@@ -391,7 +395,7 @@ async function handler(req, res) {
         ok: true,
         actor,
         canEdit: actor === 'Рустам',
-        income: { walletId: wallet.id, amount, currency, rubAmount, exchangeRate: rubRate },
+        income: { walletId: existing?.walletId || wallet.id, amount, currency, rubAmount, exchangeRate: rubRate },
         ...viewState(state, actor),
       });
     }
@@ -632,7 +636,8 @@ async function handler(req, res) {
   } catch (error) {
     const code = String(error?.message || error);
     const status = statusFor(code, error);
-    if (status === 500) console.error('RUDI_FINANCES_ERROR', code, error?.stack || '');
+    if (status >= 500) console.error('RUDI_FINANCES_ERROR', code, error?.stack || '');
+    if (code === 'finance-busy') res.setHeader?.('Retry-After', '2');
     return res.status(status).json({ ok: false, error: code });
   }
 }

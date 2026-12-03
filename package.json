@@ -18,7 +18,8 @@
     "test:retired-features": "node --test tests/for-di-retired.test.cjs",
     "test:fasting-history": "node --test tests/fasting-history-calendar.test.cjs",
     "test:periods": "node --test tests/fasting-history-calendar.test.cjs tests/finance-month-rollover.test.cjs",
-    "test:purchases": "node --test tests/product-purchase*.test.cjs"
+    "test:purchases": "node --test tests/product-purchase*.test.cjs",
+    "test:audit-fixes": "node --test tests/rudi-audit-fixes.test.cjs tests/crypto-live-routes.test.cjs tests/crypto-live-scheduler.test.cjs tests/d1-state-client.test.cjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "14.0.2",

@@ -561,8 +561,51 @@ function viewState(state, actor = '', month = '') {
   const capitalHistory = safeActor ? [...(normalized.capitalHistory[safeActor] || [])] : [];
   return { initialized: normalized.initialized, version: normalized.version, months, personalMonths, wallets, categories, archivedCategories, personalExpenses, walletIncomes, walletTransfers, debts, capitalHistory, plan };
 }
-function enqueueMutation(task) {
-  const run = mutationTail.then(task, task);
+// Both actors share a ledger. Atomic set-if-absent arbitrates its complete
+// read/modify/write across serverless instances. The lease exceeds the
+// platform's 300s maximum invocation duration.
+const FINANCE_MUTATION_LOCK = 'mutation-lock-v1';
+const FINANCE_MUTATION_LEASE_SECONDS = 600;
+async function withFinanceMutationLease(options, task) {
+  const cache = cacheOf(options);
+  if (typeof cache.setIfAbsent !== 'function' || typeof cache.delete !== 'function') {
+    // Older explicitly injected in-memory test doubles only.
+    if (options.financeCache || options.cache || options.cacheOptions?.runtimeCache) return task();
+    throw new Error('finance-lock-unavailable');
+  }
+  const token = randomUUID();
+  let deadline = 0, acquired = false;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    deadline = Date.now() + FINANCE_MUTATION_LEASE_SECONDS * 1000;
+    acquired = await cache.setIfAbsent(FINANCE_MUTATION_LOCK, { token }, {
+      ttl: FINANCE_MUTATION_LEASE_SECONDS, tags: ['rudi-finance-mutation-lock'],
+    });
+    if (acquired) break;
+    if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
+  }
+  if (!acquired) throw new Error('finance-busy');
+  let uncertain = false;
+  try { return await task(); }
+  catch (error) {
+    uncertain = error?.financeWriteUncertain === true;
+    throw error;
+  } finally {
+    // After an ambiguous write, retain the lease rather than let another
+    // writer race a request that may still commit remotely.
+    if (!uncertain && Date.now() < deadline - 30000) {
+      try {
+        const owner = await cache.get(FINANCE_MUTATION_LOCK);
+        if (owner?.token === token && Date.now() < deadline - 30000)
+          await cache.delete(FINANCE_MUTATION_LOCK);
+      } catch (error) {
+        console.warn('RUDI_FINANCE_LOCK_RELEASE_WARN', String(error?.message || error));
+      }
+    }
+  }
+}
+function enqueueMutation(options, task) {
+  const guarded = () => withFinanceMutationLease(options, task);
+  const run = mutationTail.then(guarded, guarded);
   mutationTail = run.catch(() => {});
   return run;
 }
@@ -571,9 +614,16 @@ async function readFinanceState(options = {}) {
   return normalizeState(value);
 }
 async function writeState(next, options = {}) {
-  await cacheOf(options).set(STATE_KEY, normalizeState(next), {
-    ttl: TTL_SECONDS, tags: ['rudi-household-finances'], name: STATE_KEY,
-  });
+  const value = normalizeState(next);
+  try {
+    await cacheOf(options).set(STATE_KEY, value, {
+      ttl: TTL_SECONDS, tags: ['rudi-household-finances'], name: STATE_KEY,
+    });
+  } catch (error) {
+    const failure = error instanceof Error ? error : new Error(String(error));
+    failure.financeWriteUncertain = true;
+    throw failure;
+  }
 }
 async function saveFinanceMonth(actor, month, rent, utilities, itemsOrOptions, maybeOptions = {}) {
   if (String(actor || '').trim() !== 'Рустам') throw new Error('finance-owner-only');
@@ -582,7 +632,7 @@ async function saveFinanceMonth(actor, month, rent, utilities, itemsOrOptions, m
     ? maybeOptions
     : (itemsOrOptions && typeof itemsOrOptions === 'object' && !Array.isArray(itemsOrOptions) ? itemsOrOptions : maybeOptions);
   const clean = { month: cleanMonth(month), rent: cleanMoney(rent), utilities: cleanMoney(utilities) };
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const items = itemsProvided ? cleanSharedItems(itemsOrOptions) : cleanSharedItems(current.months[clean.month]?.items);
     const updatedAt = new Date(options.now || Date.now()).toISOString();
@@ -598,7 +648,7 @@ async function savePersonalIncome(actor, month, income, options = {}) {
   const safeActor = cleanActor(actor);
   const safeMonth = cleanMonth(month);
   const safeIncome = cleanMoney(income);
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const updatedAt = new Date(options.now || Date.now()).toISOString();
     const amounts = personalAmounts(safeIncome, expenseTotal(current, safeActor, safeMonth));
@@ -619,7 +669,7 @@ async function savePersonalIncome(actor, month, income, options = {}) {
 async function savePersonalMonth(actor, month, income, expenses, options = {}) {
   const safeActor = cleanActor(actor);
   const clean = { month: cleanMonth(month), ...personalAmounts(income, expenses) };
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const updatedAt = new Date(options.now || Date.now()).toISOString();
     const next = normalizeState({
@@ -636,7 +686,7 @@ async function savePersonalMonth(actor, month, income, expenses, options = {}) {
 async function saveFinancePlan(actor, payload = {}, options = {}) {
   const safeActor = cleanActor(actor);
   const source = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const previous = current.plans[safeActor] || cleanPlan();
     const housing=Array.isArray(source.obligations)?source.obligations.find(row=>row?.id===HOUSING_ID):null;
@@ -659,7 +709,7 @@ async function saveFinancePlan(actor, payload = {}, options = {}) {
 
 async function applyMonthlyFinancePlan(actor,payload={},options={}){
  const safeActor=cleanActor(actor),month=cleanMonth(payload.month),id=String(payload.id||''),idHash=createHash('sha256').update(id).digest('hex');
- return enqueueMutation(async()=>{
+ return enqueueMutation(options, async()=>{
   const current=await readFinanceState(options),previous=current.plans[safeActor]||cleanPlan();
   if(previous.monthlyPlanApplied?.month===month&&previous.monthlyPlanApplied?.idHash===idHash)return current;
   const proposal=require('../public/finance-monthly-plan-core.js').build({...viewState(current,safeActor),actor:safeActor},options.now||Date.now(),options);
@@ -677,7 +727,7 @@ async function setFinanceObligationPaid(actor,id,month,paid,options={}){
   const safeId=cleanText(id,100,{required:true});
   const safeMonth=cleanMonth(month);
   if(typeof paid!=='boolean')throw new Error('finance-operation-invalid');
-  return enqueueMutation(async()=>{
+  return enqueueMutation(options, async()=>{
     const current=await readFinanceState(options);
     const plan=current.plans[safeActor]||cleanPlan();
     if(safeId===HOUSING_ID){
@@ -712,7 +762,7 @@ async function saveWallet(actor, payload = {}, options = {}) {
   const minimumPayment = type === 'credit' ? cleanAssetAmount(payload.minimumPayment || 0) : 0;
   if (type === 'credit' && creditLimit <= 0) throw new Error('finance-credit-limit-invalid'); if (type === 'credit' && balance < -creditLimit) throw new Error('finance-wallet-insufficient');
   const requestedId = cleanText(payload.id, 100);
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.wallets[safeActor] || [];
     const id = requestedId || cleanText(options.id || randomUUID(), 100, { required: true });
@@ -741,7 +791,7 @@ async function saveWallet(actor, payload = {}, options = {}) {
 async function deleteWallet(actor, id, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.wallets[safeActor] || [];
     if (!rows.some((row) => row.id === cleanId && !row.archived)) throw new Error('finance-wallet-not-found');
@@ -762,7 +812,7 @@ async function deleteWallet(actor, id, options = {}) {
 async function reorderWallets(actor, ids = [], options = {}) {
   const safeActor = cleanActor(actor);
   const cleanIds = Array.isArray(ids) ? [...new Set(ids.map((id) => cleanText(id, 100)).filter(Boolean))] : [];
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.wallets[safeActor] || [];
     const visible = rows.filter((row) => !row.archived);
@@ -796,8 +846,11 @@ async function saveWalletIncome(actor, payload = {}, options = {}) {
   const exchangeRate=Math.max(0,Number(payload.exchangeRate||0));
   if(!exchangeRate)throw new Error('finance-rate-invalid');
   const note=cleanText(payload.note,120);
-  return enqueueMutation(async()=>{
+  return enqueueMutation(options, async()=>{
     const current=await readFinanceState(options);
+    // Deduplicate replays inside the shared lease, not only in the HTTP handler.
+    if (!editId && options.id && current.walletIncomes.some(row =>
+      row.actor === safeActor && row.id === String(options.id))) return current;
     const existing=editId?current.walletIncomes.find(row=>row.id===editId&&row.actor===safeActor):null;
     if(editId&&!existing)throw new Error('finance-wallet-income-not-found');
     if(existing&&walletId!==existing.walletId)throw new Error('finance-wallet-income-wallet-locked');
@@ -827,7 +880,7 @@ async function saveWalletIncome(actor, payload = {}, options = {}) {
 async function deleteWalletIncome(actor, id, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const found = current.walletIncomes.find((row) => row.id === cleanId && row.actor === safeActor);
     if (!found) throw new Error('finance-wallet-income-not-found');
@@ -863,7 +916,7 @@ async function saveWalletTransfer(actor, payload = {}, options = {}) {
   const occurredAt = cleanOccurredAt(payload.occurredAt);
   const month = cleanMonth(payload.month);
   const note = cleanText(payload.note, 120);
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.wallets[safeActor] || [];
     const sourceWallet = rows.find((row) => row.id === fromWalletId && !row.archived);
@@ -899,7 +952,7 @@ async function saveWalletTransfer(actor, payload = {}, options = {}) {
 async function deleteWalletTransfer(actor, id, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const found = current.walletTransfers.find((row) => row.id === cleanId && row.actor === safeActor);
     if (!found) throw new Error('finance-transfer-not-found');
@@ -925,7 +978,7 @@ async function saveExpenseCategory(actor, payload = {}, options = {}) {
   const name = cleanText(payload.name, 48, { required: true });
   const icon = cleanIcon(payload.icon);
   const currency = cleanCurrency(payload.currency || 'RUB');
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.categories[safeActor] || [];
     const normalizedName = financeCategoryKey(name);
@@ -956,7 +1009,7 @@ async function saveExpenseCategory(actor, payload = {}, options = {}) {
 async function updateExpenseCategory(actor, payload = {}, options = {}) {
   const safeActor = cleanActor(actor);
   const id = cleanText(payload.id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.categories[safeActor] || [];
     const found = rows.find((row) => row.id === id);
@@ -1032,7 +1085,7 @@ async function addExpenseCategoryLabel(actor, id, label, options = {}) {
   const cleanId = cleanText(id, 100, { required: true });
   const cleanLabel = cleanExpenseLabel(label);
   if (!cleanLabel) throw new Error('finance-label-invalid');
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.categories[safeActor] || [];
     const found = rows.find((row) => row.id === cleanId && !row.archived);
@@ -1050,7 +1103,7 @@ async function addExpenseCategoryLabel(actor, id, label, options = {}) {
 async function archiveExpenseCategory(actor, id, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.categories[safeActor] || [];
     if (!rows.some((row) => row.id === cleanId && !row.archived)) throw new Error('finance-category-not-found');
@@ -1070,7 +1123,7 @@ async function archiveExpenseCategory(actor, id, options = {}) {
 async function reorderExpenseCategories(actor, ids = [], options = {}) {
   const safeActor = cleanActor(actor);
   const cleanIds = Array.isArray(ids) ? [...new Set(ids.map((id) => cleanText(id, 100)).filter(Boolean))] : [];
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.categories[safeActor] || [];
     const visible = rows.filter((row) => !row.archived);
@@ -1097,7 +1150,7 @@ async function reorderExpenseCategories(actor, ids = [], options = {}) {
 async function deleteExpenseCategory(actor, id, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.categories[safeActor] || [];
     if (!rows.some((row) => row.id === cleanId)) throw new Error('finance-category-not-found');
@@ -1152,7 +1205,7 @@ async function savePersonalExpense(actor, payload = {}, options = {}) {
   if (sourceAmount <= 0) throw new Error('finance-amount-invalid');
   if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) throw new Error('finance-rate-invalid');
 
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     // Retry after a lost response must never debit the wallet a second time.
     if (!editId && requestId && current.personalExpenses.some(row =>
@@ -1231,7 +1284,7 @@ async function importPersonalExpenses(actor, payloadRows = [], options = {}) {
   const currentWalletRows = hasCurrentWallets ? payload.currentWallets.slice(0, 100) : [];
   const importSource = cleanText(payload.importSource || 'coinkeeper', 24) || 'coinkeeper';
   const requestedWalletId = cleanText(payload.walletId, 100);
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const now = new Date(options.now || Date.now()).toISOString();
     const categories = [...(current.categories[safeActor] || [])];
@@ -1375,7 +1428,7 @@ async function importPersonalExpenses(actor, payloadRows = [], options = {}) {
 async function deletePersonalExpense(actor, id, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const found = current.personalExpenses.find((row) => row.id === cleanId && row.actor === safeActor);
     if (!found) throw new Error('finance-expense-not-found');
@@ -1415,7 +1468,7 @@ async function saveDebt(actor, payload = {}, options = {}) {
   const amount = cleanMoney(payload.amount);
   if (amount <= 0) throw new Error('finance-amount-invalid');
   const note = cleanText(payload.note, 140);
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const now = new Date(options.now || Date.now()).toISOString();
     const id = cleanText(payload.id, 100) || (options.id || randomUUID());
@@ -1444,7 +1497,7 @@ async function payDebt(actor, id, amount, options = {}) {
   const cleanId = cleanText(id, 100, { required: true });
   const requestedAmount = cleanMoney(amount);
   if (requestedAmount <= 0) throw new Error('finance-amount-invalid');
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const found = current.debts.find((row) => row.id === cleanId);
     if (!found || found.actor !== safeActor) throw new Error('finance-debt-not-found');
@@ -1469,7 +1522,7 @@ async function payDebt(actor, id, amount, options = {}) {
 async function deleteDebt(actor, id, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const found = current.debts.find((row) => row.id === cleanId);
     if (!found || found.actor !== safeActor) throw new Error('finance-debt-not-found');
@@ -1481,7 +1534,7 @@ async function deleteDebt(actor, id, options = {}) {
 async function toggleDebt(actor, id, paid, options = {}) {
   const safeActor = cleanActor(actor);
   const cleanId = cleanText(id, 100, { required: true });
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const found = current.debts.find((row) => row.id === cleanId);
     if (!found || found.actor !== safeActor) throw new Error('finance-debt-not-found');
@@ -1503,7 +1556,7 @@ async function recordCapitalSnapshot(actor, payload = {}, options = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('finance-date-invalid');
   const totalRub = cleanCapitalValue(payload.totalRub);
   const totalUsd = cleanCapitalValue(payload.totalUsd);
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.capitalHistory[safeActor] || [];
     const existing = rows.find((row) => row.date === date);
@@ -1534,7 +1587,7 @@ async function syncLinkedWalletBalance(actor, walletId, usdValue, options = {}) 
   const cleanId = cleanText(walletId, 100, { required: true });
   const balance = cleanWalletBalance(usdValue);
   if (balance < 0) throw new Error('crypto-balance-invalid');
-  return enqueueMutation(async () => {
+  return enqueueMutation(options, async () => {
     const current = await readFinanceState(options);
     const rows = current.wallets[safeActor] || [];
     const wallet = rows.find(row => row.id === cleanId && !row.archived);
@@ -1596,7 +1649,7 @@ async function classifyCryptoOperation(actor,payload={},options={}){
   const rates=payload.rates||{};
   const apiIds=new Set(Array.isArray(payload.apiWalletIds)?payload.apiWalletIds:[]);
   if(!apiIds.has(walletId))throw Error('crypto-wallet-not-found');
-  return enqueueMutation(async()=>{
+  return enqueueMutation(options, async()=>{
     const current=await readFinanceState(options);
     const walletRows=current.wallets[safeActor]||[];
     const source=walletRows.find(w=>w.id===walletId&&!w.archived);

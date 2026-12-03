@@ -1,16 +1,19 @@
 {
-  "current": "v4.97",
-  "versionBranch": "release/rudi-4.97-partner-fixes",
+  "current": "v4.98",
+  "versionBranch": "release/rudi-4.98-audit-fixes",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-02",
-  "basedOnProduction": "v4.96",
+  "createdAt": "2026-12-03",
+  "basedOnProduction": "v4.97",
   "notes": [
-    "Исправлены обновление календаря и показ совместных дел, актуальность лимита партнёра и открытие истории звёзд."
+    "Защита финансовых записей, исправления лимитов и архивных кошельков, устойчивость D1 и cron, очистка удалённых криптомаршрутов."
   ],
   "changes": [
-    "Keep shared tasks available during personal calendar outages; clarify popup scope and reload on Moscow midnight.",
-    "Reject stale partner finance summaries and always open Stars History from the partner profile."
+    "Distributed finance mutation lease and idempotent wallet income replays.",
+    "Archive-wallet income response and unset partner budget semantics.",
+    "Bounded read retry, no blind mutation retries, explicit temporary finance errors.",
+    "Preserve cinema source failures and record daily cron state before HTTP response.",
+    "Retire legacy live crypto scheduler and dedicated Vercel function; preserve compatibility 410 routes."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

@@ -88,7 +88,9 @@ async function runNativeSection(section, options = {}) {
   }
 
   await metric(section, 'failures', 1, options);
-  await alert({ code: `${section}-failed`, section, message: String(lastError?.message || lastError) });
+  // Alert delivery failure must never replace the actual source error.
+  try { await alert({ code: `${section}-failed`, section, message: String(lastError?.message || lastError) }); }
+  catch (error) { console.warn('RUDI_SECTION_ALERT_WARN', section, String(error?.message || error)); }
   throw lastError;
 }
 

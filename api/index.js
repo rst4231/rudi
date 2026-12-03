@@ -130,7 +130,10 @@ async function handler(req, res) {
     if (req.query?.route === 'game-status') return require('./game-status.cjs')(req,res);
     if (req.query?.route === 'personal-center') return handlePersonalCenter(req, res);
     if (req.query?.route === 'personal-center-cron') return handlePersonalCenterCron(req, res);
-    if (['crypto-monitor-cron','crypto-signals-cron','crypto-algorithms-cron'].includes(req.query?.route)) return res.status(410).json({ok:false,error:'feature-retired'});
+    if (['retired-crypto','crypto-live-cron','crypto-live-runner','crypto-monitor-cron','crypto-signals-cron','crypto-algorithms-cron'].includes(req.query?.route)) {
+      res.setHeader?.('Cache-Control','no-store');
+      return res.status(410).json({ok:false,error:'feature-retired'});
+    }
     if (req.query?.route === 'poster-proxy') return require('./poster-proxy.cjs')(req, res);
     if (req.query?.route === 'wallet-logo') return handleWalletLogo(req, res);
     if (req.query?.route === 'calendar-entertainment') {

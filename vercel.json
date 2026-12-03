@@ -35,12 +35,6 @@
         "fra1"
       ],
       "maxDuration": 60
-    },
-    "api/crypto-live-runner.js": {
-      "regions": [
-        "fra1"
-      ],
-      "maxDuration": 60
     }
   },
   "headers": [
@@ -179,7 +173,7 @@
     },
     {
       "source": "/api/crypto-live-cron",
-      "destination": "/api/crypto-live-runner"
+      "destination": "/api/index?route=retired-crypto"
     },
     {
       "source": "/api/meditation",
@@ -187,15 +181,15 @@
     },
     {
       "source": "/api/crypto-signals-cron",
-      "destination": "/api/index?route=crypto-signals-cron"
+      "destination": "/api/index?route=retired-crypto"
     },
     {
       "source": "/api/crypto-algorithms-cron",
-      "destination": "/api/index?route=crypto-algorithms-cron"
+      "destination": "/api/index?route=retired-crypto"
     },
     {
       "source": "/api/crypto-monitor-cron",
-      "destination": "/api/index?route=crypto-monitor-cron"
+      "destination": "/api/index?route=retired-crypto"
     },
     {
       "source": "/api/duel-game",
@@ -356,6 +350,10 @@
     {
       "source": "/api/storage-migrate",
       "destination": "/api/index?route=storage-migrate"
+    },
+    {
+      "source": "/api/crypto-live-runner",
+      "destination": "/api/index?route=retired-crypto"
     }
   ],
   "crons": [

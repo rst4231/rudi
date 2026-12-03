@@ -2,6 +2,7 @@ const { getControlPlaneCache } = require('./stateful-cache.cjs');
 
 const DAILY_CRON_STATE_KEY = 'daily-cron:last-attempt';
 const DAILY_CRON_STATE_TTL_SECONDS = 60 * 60 * 24 * 35;
+const STALE_CRON_MS = 330000;
 
 function normalizeTimestamp(value) {
   if (!value) return null;
@@ -38,7 +39,15 @@ async function recordDailyCronState(input, options = {}) {
 
 async function getDailyCronState(options = {}) {
   const value = await resolveCache(options).get(DAILY_CRON_STATE_KEY);
-  return value && typeof value === 'object' ? normalizeDailyCronState(value) : null;
+  if (!value || typeof value !== 'object') return null;
+  const state = normalizeDailyCronState(value);
+  const now = new Date(options.now ?? Date.now()).getTime();
+  const started = Date.parse(state.startedAt || '');
+  if (state.status === 'started' && !state.finishedAt && Number.isFinite(started) && now-started>STALE_CRON_MS) {
+    // Inferred interruption, without inventing a completion timestamp.
+    return {...state,status:'failed',error:'daily-cron-interrupted: final status not recorded',inferred:true};
+  }
+  return state;
 }
 
 module.exports = {

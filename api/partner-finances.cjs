@@ -16,11 +16,12 @@ function financeSummaryForActor(state,owner,now=new Date()){
   occurredAt:date(row),note:String(row.note||'')
  }:null;
  const latest=purchases.reduce((best,row)=>!best||date(row)>date(best)?row:best,null);
- const largest=purchases.filter(row=>row.month===month).reduce((best,row)=>!best||rub(row)>rub(best)||rub(row)===rub(best)&&date(row)>date(best)?row:best,null);
+ const largest=monthly.filter(row=>!row.manualAdjustment&&rub(row)>0).reduce((best,row)=>!best||rub(row)>rub(best)||rub(row)===rub(best)&&date(row)>date(best)?row:best,null);
  const plannedLimit=categories.filter(row=>!row.archived).reduce((sum,row)=>sum+limitForMonth(row,month),0);
  const actualSpent=Math.round(monthly.reduce((sum,row)=>sum+rub(row),0)*100)/100;
- const spentPercent=plannedLimit>0?Math.max(0,actualSpent/plannedLimit*100):(actualSpent>0?100:0);
- return {month,expense:compact(latest),largestPurchase:compact(largest),budget:{plannedLimit,actualSpent,spentPercent}};
+ const limitConfigured=plannedLimit>0;
+ const spentPercent=limitConfigured?Math.max(0,actualSpent/plannedLimit*100):null;
+ return {month,expense:compact(latest),largestPurchase:compact(largest),budget:{plannedLimit,actualSpent,spentPercent,limitConfigured,exhausted:limitConfigured?actualSpent>=plannedLimit:null}};
 }
 function partnerFinanceSummary(state,viewer,now=new Date()){
  const partner=viewer==='Рустам'?'Диана':'Рустам';

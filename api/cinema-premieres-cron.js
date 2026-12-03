@@ -39,6 +39,7 @@ async function handler(req,res){
   let result=null,cinemaError=null;
   try{
     result=await runCinemaPremieresCron({now});
+    if(result?.cinema?.failed)throw new Error(String(result.cinema.error||'cinema-source-failed'));
     console.log('RUDI_CINEMA_CRON_RESULT',JSON.stringify(result));
   }catch(error){
     cinemaError=error;
@@ -52,7 +53,8 @@ async function handler(req,res){
     console.error('RUDI_ENTERTAINMENT_CRON_ERROR',String(error?.message||error));
     entertainmentCalendar={failed:true};
   }
-  if(cinemaError)return res.status(500).json({ok:false,error:'cinema-cron-failed',entertainmentCalendar});
+  if(cinemaError)return res.status(503).json({ok:false,error:'cinema-cron-failed',entertainmentCalendar});
+  if(entertainmentCalendar?.failed)return res.status(503).json({ok:false,...result,error:'entertainment-calendar-refresh-failed',entertainmentCalendar});
   return res.status(200).json({ok:true,...result,entertainmentCalendar});
 }
 

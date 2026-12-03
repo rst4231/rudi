@@ -12,6 +12,7 @@ function withD1ReadCoalescing(handler) {
 }
 const DEFAULT_D1_API_URL='https://rudi-db-api.cpateammail.workers.dev';
 const DEFAULT_TIMEOUT_MS=5000;
+const DEFAULT_READ_TIMEOUT_MS=6500;
 
 function cleanText(value){return String(value??'').trim()}
 function normalizeTags(tags){
@@ -34,6 +35,7 @@ function createD1StateClient(options={}){
   const baseUrl=cleanText(options.baseUrl||env.RUDI_D1_API_URL||DEFAULT_D1_API_URL).replace(/\/+$/,'');
   const secret=cleanText(options.secret||env.RUDI_API_SECRET);
   const timeoutMs=Math.max(500,Number(options.timeoutMs||DEFAULT_TIMEOUT_MS));
+  const readTimeoutMs=Math.max(500,Number(options.timeoutMs||DEFAULT_READ_TIMEOUT_MS));
   if(typeof fetchImpl!=='function')throw new Error('rudi-d1-fetch-unavailable');
 
   async function request(path,body,{auth=true,allow404=false,method='POST',retries=0}={}){
@@ -41,7 +43,8 @@ function createD1StateClient(options={}){
     const maxRetries=Math.max(0,Math.min(2,Number(retries||0)));
     let lastError=null;
     for(let attempt=0;attempt<=maxRetries;attempt+=1){
-      const timeout=createTimeoutSignal(timeoutMs);
+      const isRead=path==='/get'||path==='/batch-get'||path==='/list'||path==='/health';
+      const timeout=createTimeoutSignal(isRead?readTimeoutMs:timeoutMs);
       try{
         const response=await fetchImpl(baseUrl+path,{
           method,
@@ -93,7 +96,7 @@ function createD1StateClient(options={}){
     if(!perFetch){perFetch=new Map();scope.set(BATCH_SCOPE_KEY,perFetch);}
     let connections=perFetch.get(fetchImpl);
     if(!connections){connections=new Map();perFetch.set(fetchImpl,connections);}
-    const connectionKey=JSON.stringify([baseUrl,secret,timeoutMs]);
+    const connectionKey=JSON.stringify([baseUrl,secret,timeoutMs,readTimeoutMs]);
     let queue=connections.get(connectionKey);
     if(!queue){queue={jobs:[],scheduled:false};connections.set(connectionKey,queue);}
     return new Promise((resolve,reject)=>{
@@ -122,7 +125,7 @@ function createD1StateClient(options={}){
     try{
       const data=await request('/batch-get',{
         keys:jobs.map(({namespace,key})=>({namespace,key}))
-      },{allow404:true,retries:1});
+      },{allow404:true,retries:0});
       if(data?.ok===true&&Array.isArray(data.items)&&data.items.length===jobs.length){
         for(let i=0;i<jobs.length;i++)jobs[i].resolve(data.items[i]);
         return;
@@ -143,7 +146,7 @@ function createD1StateClient(options={}){
   }
 
   function flightKey(namespace,key){
-    return JSON.stringify([baseUrl,secret,timeoutMs,String(namespace||''),String(key||'')]);
+    return JSON.stringify([baseUrl,secret,timeoutMs,readTimeoutMs,String(namespace||''),String(key||'')]);
   }
   function forgetFlights(namespace,key){
     // Start already-requested reads before issuing a mutation. This keeps

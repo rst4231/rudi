@@ -1,19 +1,20 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-test('live cron rejects unauthenticated requests before running any trading code',async()=>{
- const {createHandler}=require('../api/crypto-live-cron.cjs');let runs=0;
- const handler=createHandler({authorized:()=>false,run:async()=>runs++});
- const res={status(c){this.code=c;return this;},json(v){this.data=v;return this;},setHeader(){}};
- await handler({method:'GET',headers:{}},res);assert.equal(res.code,401);assert.equal(runs,0);
- const trusted=createHandler({authorized:()=>true,run:async options=>{assert.equal(options.scheduled,true);runs++;return {ok:true};}});
- await trusted({method:'GET'},res);assert.equal(res.code,200);assert.equal(runs,1);
- await trusted({method:'POST'},res);assert.equal(res.code,405);assert.equal(runs,1);
-});
-test('live cron is Frankfurt based and checks each minute; finance auth gates all live operations',()=>{
- const v=JSON.parse(fs.readFileSync('vercel.json'));
- assert.deepEqual(v.functions['api/finances.js'].regions,['fra1']);
- assert.deepEqual(v.rewrites.find(c=>c.source==='/api/crypto-live-cron'),{source:'/api/crypto-live-cron',destination:'/api/crypto-live-runner'});
- assert.ok(!v.crons.some(c=>c.path==='/api/crypto-live-cron'));
- assert.ok(fs.readFileSync('cloudflare/rudi-crypto-market-worker.mjs','utf8').includes('/api/crypto-live-runner'));
- const finance=fs.readFileSync('api/finances.js','utf8');assert.ok(finance.indexOf("if (actor !== 'Рустам')")<finance.indexOf("operation === 'crypto-live-connect'"));
- assert.match(finance,/crypto-live-report/);assert.match(finance,/crypto-live-configure/);
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+test('retired crypto routes share a 410 handler, without a dedicated function or cron',async()=>{
+ const v=JSON.parse(fs.readFileSync('vercel.json','utf8'));
+ for(const path of ['crypto-live-cron','crypto-live-runner','crypto-signals-cron','crypto-algorithms-cron','crypto-monitor-cron']){
+  assert.equal(v.rewrites.find(row=>row.source==='/api/'+path)?.destination,'/api/index?route=retired-crypto');
+ }
+ assert.ok(!v.functions['api/crypto-live-runner.js']);
+ assert.ok(!v.crons.some(row=>/crypto-(live|signals|algorithms|monitor)/.test(row.path)));
+ assert.ok(!fs.existsSync('api/crypto-live-runner.js'));
+ assert.ok(!fs.existsSync('.github/workflows/crypto-signals.yml'));
+ assert.match(fs.readFileSync('api/index.js','utf8'),/retired-crypto/);
+ const worker=fs.readFileSync('cloudflare/rudi-crypto-market-worker.mjs','utf8');
+ assert.ok(!worker.includes('/api/crypto-live-runner'));
+ const handler=require('../api/crypto-live-cron.cjs');
+ const response={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+ await handler({},response);
+ assert.equal(response.code,410);assert.equal(response.body.error,'feature-retired');
 });

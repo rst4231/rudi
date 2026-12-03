@@ -187,7 +187,7 @@
   let limitStatus=card.querySelector('.partner-finance-limit');
   if(!limitStatus){limitStatus=document.createElement('div');limitStatus.className='partner-finance-limit';limitStatus.setAttribute('role','status');card.querySelector('h2').after(limitStatus)}
   const planned=Number(data?.budget?.plannedLimit),spent=Number(data?.budget?.actualSpent);
-  const available=Boolean(data?.budget)&&Number.isFinite(planned)&&planned>0&&Number.isFinite(spent);
+  const available=Boolean(data?.budget)&&data.budget.limitConfigured!==false&&data.budget.actualSpent!=null&&Number.isFinite(planned)&&planned>0&&Number.isFinite(spent);
   limitStatus.hidden=false;
   if(!available){limitStatus.replaceChildren();const info=document.createElement('span');info.className='partner-finance-percent';info.textContent=data?.budget&&Number.isFinite(planned)&&planned===0?'Лимит не задан':'Данные временно недоступны';limitStatus.append(info);return}
   if(available){const ratio=Math.max(0,spent/planned*100),exhausted=ratio>=100,percent=exhausted?Math.round(ratio):Math.min(99,Math.round(ratio));
