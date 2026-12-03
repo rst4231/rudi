@@ -4,7 +4,24 @@
 const TZ='Europe/Moscow';
 const FALLBACK=[{name:'Рустам',month:3,day:3},{name:'Диана',month:6,day:30},{name:'Лулу',month:5,day:5}];
 let actor='',birthdays=FALLBACK,initialized=false,weatherEnabled=true,weather='',flight=null,shownModal=false;
-let weatherRevision=0;
+let weatherRevision=0,weatherExpiresAt=0,weatherExpiryTimer=0;
+const seenBirthdays=new Set();
+const WEATHER_EFFECT_MAX_AGE=35*60*1000;
+const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const compactScreen=()=>window.matchMedia?.('(max-width: 600px)')?.matches===true;
+function clearWeather(){
+ weather='';weatherExpiresAt=0;
+ clearTimeout(weatherExpiryTimer);weatherExpiryTimer=0;
+}
+function setWeather(data){
+ clearWeather();
+ const fetchedAt=Number(data?.fetchedAt||0),age=Date.now()-fetchedAt;
+ if(!data?.location?.resolved||!Number.isFinite(age)||age<0||age>=WEATHER_EFFECT_MAX_AGE)return;
+ weather=classify(data?.current?.weather_code);
+ if(!weather)return;
+ weatherExpiresAt=fetchedAt+WEATHER_EFFECT_MAX_AGE;
+ weatherExpiryTimer=setTimeout(()=>{clearWeather();tick()},Math.max(0,weatherExpiresAt-Date.now()));
+}
 function moscow(now=new Date()){
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,x.value]));
  return {year:+p.year,month:+p.month,day:+p.day,hour:+p.hour,minute:+p.minute,key:p.year+'-'+p.month+'-'+p.day};
@@ -18,7 +35,7 @@ function classify(code){
 }
 function newYear(now){return(now.month===12&&now.day===31&&now.hour===23&&now.minute>=55)||(now.month===1&&now.day===1&&now.hour<5)}
 function birthdayNow(now,list=birthdays){return(Array.isArray(list)?list:[]).filter(b=>+b.month===now.month&&+b.day===now.day)}
-const motion=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+const motion=()=>!reducedMotion?.matches;
 function key(type){return 'rudi:weather-effects:'+type+':'+(actor==='Диана'?'diana':'rustam')}
 function enabled(type){try{return localStorage.getItem(key(type))!=='0'}catch(_){return true}}
 function setEnabled(type,on){if(!['rain','snow'].includes(type))return;try{localStorage.setItem(key(type),on?'1':'0')}catch(_){}
@@ -28,7 +45,8 @@ function remove(type){document.getElementById('rudi-effect-'+type)?.remove()}
 function particles(type){
  const host=document.createElement('div');host.id='rudi-effect-'+type;host.className='rudi-effect rudi-effect-'+type;
  host.setAttribute('aria-hidden','true');
- const count=type==='rain'?32:type==='snow'?24:type==='balloons'?16:7;
+ const compact=compactScreen();
+ const count=type==='rain'?(compact?24:32):type==='snow'?(compact?18:24):type==='balloons'?(compact?12:16):7;
  const colors=['#fe719e','#ffd175','#7dccef','#a994fa','#a1e1b0','#ffa982'];
  for(let i=0;i<count;i++){
   const el=document.createElement('span');el.className='rudi-particle';
@@ -81,11 +99,12 @@ function installSettings(){
 function birthdayWindow(day,celebrant){
  if(shownModal||!['Рустам','Диана'].includes(celebrant))return;
  const seen='rudi:birthday:greeting:v1:'+celebrant+':'+day.key;
+ if(seenBirthdays.has(seen))return;
  try{if(localStorage.getItem(seen)==='1')return}catch(_){}
  const backdrop=document.createElement('div');backdrop.className='rudi-birthday-modal';backdrop.id='rudiBirthdayGreeting';
  const decorations=document.createElement('div');decorations.className='rudi-birthday-decorations';decorations.setAttribute('aria-hidden','true');
  const colors=['#ff7ab8','#ffc866','#8cdbf8','#b4a0f8','#9ce6c1'];
- for(let i=0;i<13;i++){
+ for(let i=0;i<(motion()?(compactScreen()?10:13):0);i++){
   const balloon=document.createElement('span');balloon.className='rudi-particle';
   balloon.style.setProperty('--x',((i*37+11)%92+3)+'%');
   balloon.style.setProperty('--delay',(-i*.93)+'s');
@@ -102,8 +121,9 @@ function birthdayWindow(day,celebrant){
  message.textContent=celebrant==='Рустам'?'Рустам, пусть впереди будет много счастливых моментов с Дианой и Лулу, вдохновения и исполнения самых важных желаний!':'Диана, желаем тебе любви, ярких впечатлений, душевного тепла и счастливых моментов с Рустамом и Лулу!';
  const foot=document.createElement('div');foot.className='rudi-birthday-note';foot.textContent='Создаём личное поздравление…';
  const button=document.createElement('button');button.type='button';button.className='rudi-birthday-accept';button.textContent='Спасибо! ❤️';
- button.addEventListener('click',()=>{backdrop.remove();shownModal=false});
+ button.addEventListener('click',()=>{backdrop.remove();shownModal=false;tick()});
  sheet.append(icon,heading,message,foot,button);backdrop.append(decorations,sheet);document.body.appendChild(backdrop);shownModal=true;
+ seenBirthdays.add(seen);
  try{localStorage.setItem(seen,'1')}catch(_){}
  button.focus({preventScroll:true});
  fetch('/api/index?route=birthday-greeting',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({initData:window.Telegram?.WebApp?.initData||'',birthdayName:celebrant})})
@@ -114,34 +134,43 @@ function birthdayWindow(day,celebrant){
 }
 function tick(now=new Date()){
  if(!initialized)return;
+ if(weatherExpiresAt&&Date.now()>=weatherExpiresAt)clearWeather();
  const d=moscow(now),birthday=birthdayNow(d);
- show('rain',weatherEnabled&&weather==='rain'&&enabled('rain'));
- show('snow',weatherEnabled&&weather==='snow'&&enabled('snow'));
- show('balloons',birthday.length>0);
- show('fireworks',newYear(d));
+ // The forecast page has its own precipitation layer. Only one should run.
+ const globalWeather=weatherEnabled&&document.body?.dataset?.appTab!=='weather'&&!shownModal;
+ show('rain',globalWeather&&weather==='rain'&&enabled('rain'));
+ show('snow',globalWeather&&weather==='snow'&&enabled('snow'));
  const human=birthday.find(x=>x.name==='Рустам'||x.name==='Диана');
- if(human)birthdayWindow(d,human.name);
+ if(human&&!document.hidden)birthdayWindow(d,human.name);
+ // The greeting already contains its own balloons.
+ show('balloons',birthday.length>0&&!shownModal);
+ show('fireworks',newYear(d)&&!shownModal);
+ if(shownModal){show('rain',false);show('snow',false);}
+
 }
 async function refreshWeather(){
  if(!initialized||document.hidden||!weatherEnabled||flight||!window.RUDI_WEATHER?.get)return;
  const revision=weatherRevision;
  flight=Promise.resolve().then(()=>window.RUDI_WEATHER.get()).then(data=>{
   if(revision!==weatherRevision)return;
-  const age=Date.now()-Number(data?.fetchedAt||0);
-  weather=data?.location?.resolved&&age>=0&&age<35*60*1000?classify(data?.current?.weather_code):'';
- }).catch(()=>{if(revision===weatherRevision)weather=''}).finally(()=>{flight=null;tick();if(revision!==weatherRevision)void refreshWeather()});
+  setWeather(data);
+ }).catch(()=>{if(revision===weatherRevision)clearWeather()}).finally(()=>{flight=null;tick();if(revision!==weatherRevision)void refreshWeather()});
  return flight;
 }
 function init({actor:name,birthdays:dates,weatherEnabled:enabledWeather}={}){
  if(!['Рустам','Диана'].includes(name))return;
- weatherRevision++;weather='';
+ weatherRevision++;clearWeather();
  actor=name;birthdays=Array.isArray(dates)&&dates.length?dates:FALLBACK;
  weatherEnabled=enabledWeather!==false;initialized=true;
  installSettings();tick();void refreshWeather();
 }
 window.addEventListener('rudi:weather-city-change',()=>{
- weatherRevision++;weather='';tick();void refreshWeather();
+ weatherRevision++;clearWeather();tick();void refreshWeather();
 });
+window.addEventListener('rudi:app-tab-change',()=>tick());
+const onMotionChange=()=>tick();
+if(reducedMotion?.addEventListener)reducedMotion.addEventListener('change',onMotionChange);
+else reducedMotion?.addListener?.(onMotionChange);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const type of ['rain','snow','balloons','fireworks'])remove(type)}else{tick();void refreshWeather()}});
 window.addEventListener('pageshow',()=>{if(initialized){installSettings();tick();void refreshWeather()}});
 setInterval(()=>{if(initialized&&!document.hidden){installSettings();tick()}},30000);

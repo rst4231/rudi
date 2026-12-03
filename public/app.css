@@ -4173,7 +4173,7 @@
           rgba(221,176,255,.24) 76%,
           rgba(93,124,255,.32) 100%);
       background-size:260% 260%;
-      animation:rudiCommonGradient 9s ease-in-out infinite;
+      animation:rudiCommonGradient 9s ease-in-out 1;
       box-shadow:
         0 14px 34px rgba(70,92,190,.20),
         inset 0 1px 0 rgba(255,255,255,.15);
@@ -4188,7 +4188,7 @@
         radial-gradient(circle at 18% 8%,rgba(255,255,255,.16),transparent 28%),
         linear-gradient(105deg,transparent 20%,rgba(255,255,255,.09) 44%,transparent 68%);
       background-size:180% 100%;
-      animation:rudiCommonSheen 7s ease-in-out infinite;
+      animation:rudiCommonSheen 7s ease-in-out 1;
     }
     @keyframes rudiCommonGradient{
       0%,100%{background-position:0% 50%}

@@ -93,7 +93,7 @@ test('birthday modal shows once per birthday and requires authenticated actor',(
  assert.match(js,/rudi:birthday:greeting:v1:/);
  assert.match(js,/localStorage\.getItem\(seen\)==='1'/);
  assert.match(js,/localStorage\.setItem\(seen,'1'\)/);
- assert.match(js,/if\(human\)birthdayWindow\(d,human\.name\)/);
+ assert.match(js,/if\(human&&!document\.hidden\)birthdayWindow\(d,human\.name\)/);
  assert.match(js,/birthdayName:celebrant/);
  assert.match(js,/С днём рождения, /);
  assert.match(js,/birthday-greeting/);

@@ -3,7 +3,8 @@
 'use strict';
 let modal=null,payload=null,view='day',selected='',month='',generation=0,active=false,activation=null,returnTab='home',monthlyPayload=null,monthlyLoading=false,monthlyError=false,monthlyAttempted=false;
 const cities=window.RUDI_WEATHER?.locations||{murino:{label:'Мурино',where:'Мурино',latitude:60.0479,longitude:30.452},spb:{label:'Санкт-Петербург',where:'Санкт-Петербурге',latitude:59.9386,longitude:30.3141},moscow:{label:'Москва',where:'Москве',latitude:55.7558,longitude:37.6173},belgorod:{label:'Белгород',where:'Белгороде',latitude:50.5954,longitude:36.5873},bali:{label:'Бали',where:'Бали',latitude:-8.65,longitude:115.2167},bangkok:{label:'Бангкок',where:'Бангкоке',latitude:13.7563,longitude:100.5018},antalya:{label:'Анталья',where:'Анталье',latitude:36.8969,longitude:30.7133},cairo:{label:'Каир',where:'Каире',latitude:30.0444,longitude:31.2357}};
-let city='spb',locationNote='';
+let city='spb',locationNote='',appearanceTimer=0;
+const FORECAST_EFFECT_MAX_AGE=35*60*1000;
 const cityKey=()=> 'rudi:forecast-city:'+(document.body.dataset.rudiActor==='Диана'?'diana':'rustam');
 function savedCity(){if(window.RUDI_WEATHER?.getSelectedCity)return window.RUDI_WEATHER.getSelectedCity();try{const value=localStorage.getItem(cityKey());return value==='auto'||Object.hasOwn(cities,value)?value:'auto'}catch(_){return 'auto'}}
 function nearestCity(latitude,longitude){return Object.keys(cities).sort((a,b)=>{const distance=key=>{const place=cities[key],r=Math.PI/180;return Math.sin((latitude-place.latitude)*r/2)**2+Math.cos(latitude*r)*Math.cos(place.latitude*r)*Math.sin((longitude-place.longitude)*r/2)**2};return distance(a)-distance(b)})[0]}
@@ -97,9 +98,18 @@ function renderAppearance(){
   now.querySelector('.weather-forecast-now-temperature').textContent=number(temperature,'°');
   now.querySelector('.weather-forecast-now-description').textContent={clear:'Солнечно',partly:'Переменная облачность',cloudy:'Облачно',rain:'Дождь',snow:'Снег',fog:'Туман',storm:'Гроза'}[kind];
  }
- let animate=!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+ syncForecastAnimation();
+}
+function syncForecastAnimation(){
+ clearTimeout(appearanceTimer);appearanceTimer=0;
+ if(!modal)return;
+ const kind=modal.dataset.weather;
+ const age=Date.now()-Number(payload?.fetchedAt||0);
+ const fresh=Number.isFinite(age)&&age>=0&&age<FORECAST_EFFECT_MAX_AGE;
+ let animate=active&&!document.hidden&&fresh&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
  if(['rain','snow','storm'].includes(kind))try{const actor=document.body.dataset.rudiActor==='Диана'?'diana':'rustam';animate=animate&&localStorage.getItem('rudi:weather-effects:'+(kind==='snow'?'snow':'rain')+':'+actor)!=='0'}catch(_){}
  modal.dataset.weatherAnimation=animate?'on':'off';
+ if(animate&&['rain','snow','storm'].includes(kind))appearanceTimer=setTimeout(syncForecastAnimation,Math.max(0,FORECAST_EFFECT_MAX_AGE-age));
 }
 function render(){
  if(!modal||!active)return;
@@ -194,9 +204,13 @@ async function open(){
 }
 function routeChanged(event){
  if((event?.detail?.tab||document.body?.dataset.appTab)==='weather')void activate();
- else if(active){active=false;generation++}
+ else if(active){active=false;generation++;syncForecastAnimation()}
 }
 window.addEventListener?.('rudi:app-tab-change',routeChanged);
+document.addEventListener('visibilitychange',()=>{if(active)syncForecastAnimation()});
+const forecastMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+if(forecastMotion?.addEventListener)forecastMotion.addEventListener('change',()=>{if(active)syncForecastAnimation()});
+else forecastMotion?.addListener?.(()=>{if(active)syncForecastAnimation()});
 document.addEventListener('click',event=>{const trigger=event.target.closest?.('[data-weather-forecast]');if(trigger){event.preventDefault();void open()}});
 function initialize(){setupPage();if(document.body?.dataset.appTab==='weather')void activate()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();

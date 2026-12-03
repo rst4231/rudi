@@ -1,19 +1,18 @@
 {
-  "current": "v4.98",
-  "versionBranch": "release/rudi-4.98-audit-fixes",
+  "current": "v4.99",
+  "versionBranch": "release/rudi-4.99-motion-fixes",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-03",
-  "basedOnProduction": "v4.97",
+  "basedOnProduction": "v4.98",
   "notes": [
-    "Защита финансовых записей, исправления лимитов и архивных кошельков, устойчивость D1 и cron, очистка удалённых криптомаршрутов."
+    "Исправлены прерывания переходов, повторные анимации и актуальность погодных эффектов. Снижена декоративная нагрузка без изменения структуры интерфейса."
   ],
   "changes": [
-    "Distributed finance mutation lease and idempotent wallet income replays.",
-    "Archive-wallet income response and unset partner budget semantics.",
-    "Bounded read retry, no blind mutation retries, explicit temporary finance errors.",
-    "Preserve cinema source failures and record daily cron state before HTTP response.",
-    "Retire legacy live crypto scheduler and dedicated Vercel function; preserve compatibility 410 routes."
+    "Guard native and fallback navigation against stale callbacks.",
+    "Scope animation cleanup per element/class; batch collection layout.",
+    "Expire weather effects at 35 minutes; avoid duplicate global/forecast precipitation and birthday balloons.",
+    "Use modest mobile particle counts, finite decorative gradients, and reduced-motion handling."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

@@ -23,4 +23,10 @@
 .rudi-birthday-note{margin:17px 0 20px;font-size:12px;color:#887e9a}
 .rudi-birthday-accept{border:0;border-radius:17px;min-height:49px;width:100%;padding:14px 23px;background:linear-gradient(130deg,#ff7bb7,#8d82fa);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 .rudi-birthday-accept:focus-visible{outline:3px solid #574acf;outline-offset:3px}
-@media(prefers-reduced-motion:reduce){.rudi-effect{display:none!important}}
+/* Route and modal guards also apply before the JS event handler runs. */
+body[data-app-tab="weather"] .rudi-effect-rain,
+body[data-app-tab="weather"] .rudi-effect-snow{display:none!important}
+@media(prefers-reduced-motion:reduce){
+ .rudi-effect,.rudi-birthday-decorations{display:none!important}
+ .rudi-birthday-decorations .rudi-particle{animation:none!important}
+}

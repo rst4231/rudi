@@ -2124,40 +2124,73 @@
         catch(_){return false}
       }
 
-      function restartRudiMotion(element,className='rudi-data-refresh',duration=420){
-        if(!element||rudiMotionReduced()) return;
+      // Timers belong to a particular animation, not just its CSS class.
+      const rudiMotionTimers=new WeakMap();
+      const rudiCollectionRevisions=new WeakMap();
+      function cancelRudiMotion(element,className){
+        const timers=rudiMotionTimers.get(element);
+        const previous=timers?.get(className);
+        if(previous){clearTimeout(previous.timer);timers.delete(className);}
         element.classList.remove(className);
+      }
+      function scheduleRudiMotionEnd(element,className,duration,onEnd){
+        let timers=rudiMotionTimers.get(element);
+        if(!timers){timers=new Map();rudiMotionTimers.set(element,timers);}
+        const token={timer:0};
+        token.timer=setTimeout(()=>{
+          if(timers.get(className)!==token)return;
+          timers.delete(className);
+          element.classList.remove(className);
+          onEnd?.();
+        },duration);
+        timers.set(className,token);
+      }
+      function restartRudiMotion(element,className='rudi-data-refresh',duration=420){
+        if(!element)return;
+        cancelRudiMotion(element,className);
+        if(rudiMotionReduced())return;
         void element.offsetWidth;
         element.classList.add(className);
-        setTimeout(()=>element.classList.remove(className),Math.max(180,Number(duration)||420));
+        scheduleRudiMotionEnd(element,className,Math.max(180,Number(duration)||420));
       }
 
       function animateRudiCollection(root,selector=':scope > *',limit=16){
         if(!root||rudiMotionReduced()||root.closest?.('[hidden]')) return;
         const nodes=[...root.querySelectorAll(selector)].slice(0,Math.max(0,Number(limit)||0));
         if(!nodes.length) return;
+        let revisions=rudiCollectionRevisions.get(root);
+        if(!revisions){revisions=new Map();rudiCollectionRevisions.set(root,revisions);}
+        const revision={};
+        revisions.set(selector,revision);
         requestAnimationFrame(()=>{
-          nodes.forEach((node,index)=>{
+          if(revisions.get(selector)!==revision)return;
+          revisions.delete(selector);
+          if(!root.isConnected||root.closest?.('[hidden]')||rudiMotionReduced())return;
+          const live=nodes.filter(node=>node.isConnected&&root.contains(node));
+          live.forEach((node,index)=>{
             const delay=Math.min(index,10)*22;
+            cancelRudiMotion(node,'rudi-list-enter');
             node.style.setProperty('--rudi-motion-delay',delay+'ms');
-            node.classList.remove('rudi-list-enter');
-            void node.offsetWidth;
+          });
+          // One layout read per collection instead of a forced layout per item.
+          if(live.length)void root.offsetWidth;
+          live.forEach((node,index)=>{
+            const delay=Math.min(index,10)*22;
             node.classList.add('rudi-list-enter');
-            setTimeout(()=>{
-              node.classList.remove('rudi-list-enter');
-              node.style.removeProperty('--rudi-motion-delay');
-            },560+delay);
+            scheduleRudiMotionEnd(node,'rudi-list-enter',560+delay,()=>node.style.removeProperty('--rudi-motion-delay'));
           });
         });
       }
 
       function animateRudiView(section){
-        if(!section||section.hidden||rudiMotionReduced()) return;
+        if(!section)return;
+        cancelRudiMotion(section,'rudi-view-enter');
+        cancelRudiMotion(section,'rudi-internal-view-enter');
+        if(section.hidden||rudiMotionReduced())return;
         const className=INTERNAL_ANIMATED_TABS.has(currentAppTab)?'rudi-internal-view-enter':'rudi-view-enter';
-        section.classList.remove('rudi-view-enter','rudi-internal-view-enter');
         void section.offsetWidth;
         section.classList.add(className);
-        setTimeout(()=>section.classList.remove(className),560);
+        scheduleRudiMotionEnd(section,className,560);
       }
 
       const APP_TABS=['home','feed','schedule','photos','products','fasting','habits','finances','supplements','score','settings','car','smart-home','weather'];
@@ -6627,6 +6660,7 @@
         return {kind:'page',direction};
       }
 
+      let nativeAppTransition=null;
       function clearAppTransitionState(){
         delete document.documentElement.dataset.rudiRouteTransition;
         delete document.documentElement.dataset.rudiRouteDirection;
@@ -6654,11 +6688,16 @@
           oldSections.forEach(section=>section.classList.remove('rudi-route-leave'));
           update();
           const newSections=[...document.querySelectorAll('[data-app-tab-section="'+currentAppTab+'"]:not([hidden])')];
-          requestAnimationFrame(()=>newSections.forEach(section=>{
-            section.classList.remove('rudi-route-enter');
-            void section.offsetWidth;
-            section.classList.add('rudi-route-enter');
-          }));
+          requestAnimationFrame(()=>{
+            if(revision!==appTransitionRevision)return;
+            if(!appViewTransitionActive||rudiMotionReduced())return;
+            newSections.forEach(section=>{
+              if(section.hidden||!section.isConnected)return;
+              section.classList.remove('rudi-route-enter');
+              void section.offsetWidth;
+              section.classList.add('rudi-route-enter');
+            });
+          });
           setTimeout(()=>{
             if(revision!==appTransitionRevision)return;
             newSections.forEach(section=>section.classList.remove('rudi-route-enter'));
@@ -6675,7 +6714,12 @@
         const meta=appTransitionMeta(from,to);
         if(direction==='back'||direction==='forward')meta.direction=direction;
         if(appViewTransitionActive){
+          // Invalidate before skipTransition: the browser may still invoke its
+          // deferred update callback even after skipping the visual transition.
           ++appTransitionRevision;
+          const obsolete=nativeAppTransition;
+          nativeAppTransition=null;
+          try{obsolete?.skipTransition?.()}catch(_){}
           document.querySelectorAll('.rudi-route-enter,.rudi-route-leave').forEach(section=>section.classList.remove('rudi-route-enter','rudi-route-leave'));
           appViewTransitionActive=false;
           clearAppTransitionState();
@@ -6686,21 +6730,34 @@
         if(!canUseAppViewTransition()){
           return runFallbackAppTransition(update,{...meta,from});
         }
+        const revision=++appTransitionRevision;
         appViewTransitionActive=true;
         document.documentElement.dataset.rudiRouteTransition=meta.kind;
         document.documentElement.dataset.rudiRouteDirection=meta.direction;
-        let transition=null;
+        let transition=null,updated=false;
         const finish=()=>{
+          if(revision!==appTransitionRevision)return;
+          nativeAppTransition=null;
           appViewTransitionActive=false;
           clearAppTransitionState();
           restorePrimaryTabBar();
         };
         try{
-          transition=document.startViewTransition(()=>update());
-          Promise.resolve(transition?.finished).finally(finish);
+          transition=document.startViewTransition(()=>{
+            if(revision!==appTransitionRevision||updated)return;
+            updated=true;
+            return update();
+          });
+          nativeAppTransition=transition;
+          // Handle both resolve and reject. A superseded transition must not
+          // clear the attributes belonging to a newer transition.
+          Promise.resolve(transition?.finished).then(finish,finish);
+          // Safari may reject ready when a transition is skipped.
+          transition?.ready?.catch?.(()=>{});
+          transition?.updateCallbackDone?.catch?.(()=>{});
         }catch(_){
           finish();
-          return runFallbackAppTransition(update,{...meta,from});
+          if(!updated)return runFallbackAppTransition(update,{...meta,from});
         }
         return transition;
       }
@@ -6716,7 +6773,7 @@
           updateAppRoute(currentAppTab,{item,replace});
           runTabSideEffects(currentAppTab,{item});
         };
-        if(tab!==previous) runAppViewTransition(update,{from:previous,to:tab});
+        if(tab!==previous||appViewTransitionActive) runAppViewTransition(update,{from:previous,to:tab});
         else update();
       }
 
@@ -6972,7 +7029,7 @@
               runTabSideEffects(currentAppTab,{item:route.item});
               focusDeepLinkedItem(currentAppTab,route.item);
             };
-            if(route.tab!==previous) runAppViewTransition(update,{from:previous,to:route.tab,direction});
+            if(route.tab!==previous||appViewTransitionActive) runAppViewTransition(update,{from:previous,to:route.tab,direction});
             else update();
           });
         }
