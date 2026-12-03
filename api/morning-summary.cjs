@@ -127,36 +127,6 @@ function lowerFirst(value) {
   return text ? text[0].toLowerCase() + text.slice(1) : '';
 }
 
-function cycleGuidanceForRustam(status, phase) {
-  const value = String(status || '').trim();
-  const byStatus = {
-    'Спокойная':'Не торопи Диану с делами и решениями. Лучше спокойный темп, немного заботы и больше пространства для отдыха.',
-    'Нежная':'Сегодня лучше быть особенно мягким и внимательным: меньше давления, больше заботы и приятных мелочей.',
-    'Уютная':'Хорошо зайдут спокойные совместные планы, домашний комфорт и минимум лишней суеты.',
-    'Вдумчивая':'Не торопи с разговорами и решениями. Дай больше личного пространства и спокойно будь рядом.',
-    'Бодрая':'Можно смелее предлагать дела, прогулки и совместные планы — темп дня можно сделать активнее.',
-    'Лёгкая':'Лучше предложить что-то приятное и ненапряжное: прогулку, небольшие дела или спонтанный план.',
-    'Собранная':'Можно обсуждать планы и конкретные дела: сегодня лучше заходят ясность, порядок и понятные договорённости.',
-    'Энергичная':'Подойдут активные совместные планы, прогулки, встречи и дела, которые давно откладывали.',
-    'Активная':'Можно предлагать более динамичный день и совместные дела, но всё равно сверяйся с её реальным настроением.',
-    'Воодушевлённая':'Поддержи её идеи и инициативу. Хороший день, чтобы вместе придумать или начать что-то приятное.',
-    'Яркая':'Можно добавить больше общения, впечатлений и совместных планов — день хорошо подходит для активности.',
-    'Сияющая':'Подойдут встречи, прогулки, приятные сюрпризы и всё, что добавляет положительных эмоций.',
-    'Общительная':'Хорошо зайдут разговоры, встречи и совместные дела. Будь включённым и поддерживай контакт.',
-    'Уверенная':'Можно спокойно обсуждать важные планы и решения, не перетягивая инициативу на себя.',
-    'Уравновешенная':'Держи ровный темп: обычные дела, спокойное общение и без лишних эмоциональных перегибов.',
-    'Чувствительная':'Говори мягче, не дави с решениями и не раздувай мелкие споры. Если ей хочется тишины или отдыха, дай это пространство.'
-  };
-  if (byStatus[value]) return byStatus[value];
-
-  const phaseValue = String(phase || '');
-  if (phaseValue === 'Месячные') return 'Сегодня лучше не торопить с делами, предложить помощь и оставить больше пространства для отдыха.';
-  if (phaseValue === 'Фолликулярная фаза') return 'Можно смелее предлагать активные планы и совместные дела, если у Дианы есть на них настроение.';
-  if (phaseValue === 'Фертильное окно') return 'Подойдут более активные совместные планы и общение, но ориентируйся прежде всего на её реальное настроение.';
-  if (phaseValue === 'Лютеиновая фаза') return 'Лучше говорить мягче, не давить с решениями и не раздувать мелкие споры.';
-  return '';
-}
-
 function countWord(count, one, few, many) {
   const n = Math.abs(Number(count) || 0) % 100;
   const n1 = n % 10;
@@ -509,25 +479,6 @@ function shortTyreAdvice(weather) {
   return 'Лучше на зимних';
 }
 
-function washDayLabel(weather) {
-  const days = Array.isArray(weather?.daily) ? weather.daily : [];
-  if (!days.length) return Number(weather?.precipitationSum || 0) <= 1 ? 'сегодня' : 'завтра';
-  const candidates = days.map((row,index) => ({
-    index,
-    date:String(row?.date || ''),
-    rain:Number.isFinite(Number(row?.precipitation)) ? Number(row.precipitation) : 999,
-  }));
-  const dry = candidates.filter(row => row.rain <= 0.5);
-  const best = (dry.length ? dry : candidates)
-    .sort((a,b) => a.rain - b.rain || a.index - b.index)[0];
-  if (!best) return 'сегодня';
-  if (best.index === 0) return 'сегодня';
-  if (best.index === 1) return 'завтра';
-  const date = new Date(best.date + 'T12:00:00Z');
-  if (Number.isNaN(date.getTime())) return 'завтра';
-  return 'в ' + new Intl.DateTimeFormat('ru-RU',{weekday:'long',timeZone:'Europe/Moscow'}).format(date).toLowerCase();
-}
-
 function shortCarRecommendations(data = {}) {
   const items = [];
   const mileage = Number(data.carState?.mileage);
@@ -551,11 +502,6 @@ function shortCarRecommendations(data = {}) {
   return [...new Set(items)].slice(0,3);
 }
 
-function rustamCarBlock(data = {}) {
-  const weather = data.environment?.weather || null;
-  return '🚗 <b>Машина</b>\n' + escapeTelegramHtml('Мойка: ' + washDayLabel(weather));
-}
-
 function buildMorningSummary(actor, data = {}) {
   const partner = partnerFor(actor);
   const blocks = [
@@ -565,8 +511,6 @@ function buildMorningSummary(actor, data = {}) {
   if (actor === 'Рустам') {
     if (data.rustamWorkplace === 'coworking') blocks.push('💼 Ты сегодня работаешь в коворкинге');
     if (data.rustamWorkplace === 'home') blocks.push('💼 Ты сегодня работаешь дома');
-    // The work schedule, cycle and relationship guidance belong to one compact
-    // morning section. Keep them independent internally so missing data is safe.
     const diana = [];
     if (data.workDay) {
       const event = Array.isArray(data.workDay.events) ? data.workDay.events[0] : null;
@@ -575,14 +519,7 @@ function buildMorningSummary(actor, data = {}) {
         ? '💼 Работает' + (hasShift ? ': ' + escapeTelegramHtml(event.startTime) + '–' + escapeTelegramHtml(event.endTime) : '')
         : '💼 Сегодня выходной');
     }
-    if (data.cycle?.moodWord) {
-      diana.push('🌸 Цикл: <b>' + escapeTelegramHtml(data.cycle.moodWord) + '</b>'
-        + (data.cycle.phase ? ' · ' + escapeTelegramHtml(lowerFirst(data.cycle.phase)) : ''));
-    }
-    if (data.cycle?.phase) {
-      const guidance = cycleGuidanceForRustam(data.cycle.moodWord, data.cycle.phase);
-      if (guidance) diana.push('🤍 Совет: ' + escapeTelegramHtml(guidance));
-    }
+    if (data.cycle?.phase === 'Месячные') diana.push('🌸 Цикл: месячные');
     if (diana.length) blocks.push('<b>Диана сегодня</b>\n' + diana.join('\n'));
   } else {
     if (data.workDay) blocks.push(workDayBlock(data.workDay));
@@ -602,11 +539,6 @@ function buildMorningSummary(actor, data = {}) {
       '🎉 <b>Праздники сегодня</b>\n'
       + data.holidays.map(item => '• ' + escapeTelegramHtml(item)).join('\n')
     );
-  }
-
-  if (actor === 'Рустам') {
-    const car = rustamCarBlock(data);
-    if (car) blocks.push(car);
   }
 
   if (data.tasks === null) {
@@ -946,7 +878,6 @@ module.exports = {
   assigneeFor,
   filterTasksForActor,
   moodLabel,
-  cycleGuidanceForRustam,
   eventCount,
   feedSectionUpdatedOnDate,
   feedSummaryLines,
@@ -959,9 +890,7 @@ module.exports = {
   tyreAdviceForWeather,
   environmentBlock,
   buildCarRecommendations,
-  rustamCarBlock,
   shortTyreAdvice,
-  washDayLabel,
   shortCarRecommendations,
   loadTodayHolidays,
   loadEnvironmentSnapshot,

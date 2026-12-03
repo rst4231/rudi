@@ -41,7 +41,7 @@ test('morning summary task filter uses RST for Rustam, Ди for Diana, and inclu
   assert.deepEqual(filterTasksForActor(tasks, 'Диана').map(row=>row.id), ['d','u']);
 });
 
-test('personal summary shows Diana schedule to Rustam, own workday to Diana, and cycle status to both', () => {
+test('personal summary shows Diana schedule to Rustam, own workday and cycle status to Diana', () => {
   const common = {
     dateLabel:'22 сентября',
     tasks,
@@ -74,21 +74,17 @@ test('personal summary shows Diana schedule to Rustam, own workday to Diana, and
   assert.doesNotMatch(rustam, /Сегодня рабочий день/);
   assert.match(rustam, /<b>Диана сегодня<\/b>/);
   assert.match(rustam, /09:00–21:00/);
-  assert.match(rustam, /🌸 Цикл:/);
-  assert.match(rustam, /Чувствительная/);
-  assert.match(rustam, /лютеиновая фаза/);
-  assert.match(rustam, /🤍 Совет:/);
-  assert.match(rustam, /говори мягче/i);
+  assert.doesNotMatch(rustam, /Цикл:|Чувствительная|лютеиновая фаза|Совет:/);
   assert.match(rustam, /Праздники сегодня/);
   assert.match(rustam, /Всемирный день улыбки/);
   assert.doesNotMatch(rustam, /Дом и погода/);
   assert.doesNotMatch(rustam, /Дома: 23\.2°C · влажность 56%/);
   assert.doesNotMatch(rustam, /На улице: 16°C · облачно/);
-  assert.match(rustam, /Машина/);
-  assert.match(rustam,/Диана сегодня<\/b>\n💼 Работает: 09:00–21:00\n🌸 Цикл: <b>Чувствительная<\/b> · лютеиновая фаза\n🤍 Совет:/);
+  assert.doesNotMatch(rustam, /🚗 <b>Машина<\/b>/);
+  assert.match(rustam,/Диана сегодня<\/b>\n💼 Работает: 09:00–21:00\n\n/);
   assert.equal((rustam.match(/<b>Диана сегодня<\/b>/g)||[]).length,1);
   assert.doesNotMatch(rustam, /Шины: Можно на летних/);
-  assert.match(rustam, /Мойка: сегодня/);
+  assert.doesNotMatch(rustam, /Мойка:/);
   assert.doesNotMatch(rustam, /Рекомендации:|ТО через|Проверить давление в шинах/);
 
   const diana = buildMorningSummary('Диана', common);
@@ -107,19 +103,39 @@ test('personal summary shows Diana schedule to Rustam, own workday to Diana, and
   assert.doesNotMatch(diana, /Проверить давление в шинах/);
 });
 
-test('Rustam morning Diana overview gracefully handles partial data and escapes values',()=>{
+test('Rustam morning Diana overview shows the work schedule and only active periods',()=>{
  const workOnly=buildMorningSummary('Рустам',{workDay:{working:true,events:[]},tasks:[]});
  assert.match(workOnly,/<b>Диана сегодня<\/b>\n💼 Работает/);
  assert.doesNotMatch(workOnly,/Цикл:|Совет:/);
- const cycleOnly=buildMorningSummary('Рустам',{cycle:{moodWord:'Тест <b>',phase:''},tasks:[]});
- assert.match(cycleOnly,/<b>Диана сегодня<\/b>\n🌸 Цикл: <b>Тест &lt;b&gt;<\/b>/);
- assert.doesNotMatch(cycleOnly,/Работает|Совет:/);
+ const period=buildMorningSummary('Рустам',{cycle:{moodWord:'Чувствительная',phase:'Месячные'},tasks:[]});
+ assert.match(period,/<b>Диана сегодня<\/b>\n🌸 Цикл: месячные/);
+ assert.doesNotMatch(period,/Работает|Чувствительная|Совет:/);
+ const periodWithoutMood=buildMorningSummary('Рустам',{cycle:{phase:'Месячные'},tasks:[]});
+ assert.match(periodWithoutMood,/Цикл: месячные/);
+ for(const phase of ['', 'Фертильное окно', 'Фолликулярная фаза', 'Лютеиновая фаза', 'Недостаточно данных']){
+   const otherPhase=buildMorningSummary('Рустам',{cycle:{moodWord:'Активная',phase},tasks:[]});
+   assert.doesNotMatch(otherPhase,/Диана сегодня|Цикл:|Совет:|Активная/);
+ }
  const missing=buildMorningSummary('Рустам',{tasks:[]});
  assert.doesNotMatch(missing,/<b>Диана сегодня<\/b>/);
  const partner=buildMorningSummary('Диана',{workDay:{working:false},cycle:{moodWord:'Активная',phase:'Фертильное окно'},tasks:[]});
  assert.match(partner,/Сегодня выходной/);
  assert.match(partner,/Твой статус по циклу/);
  assert.doesNotMatch(partner,/<b>Диана сегодня<\/b>/);
+});
+
+test('Rustam morning summary does not announce a predicted period', () => {
+  const { cycleViewForDate } = require('../api/cycle-store.cjs');
+  const state = {
+    historyStarts: ['2026-11-03'],
+    nextPeriodStart: '2026-12-03',
+    cycleLengthDays: 30,
+    periodLengthDays: 5,
+  };
+  const predicted = cycleViewForDate(state, '2026-12-03');
+  const recorded = cycleViewForDate({ ...state, historyStarts: [...state.historyStarts, '2026-12-03'] }, '2026-12-03');
+  assert.doesNotMatch(buildMorningSummary('Рустам', { cycle: predicted }), /Цикл:|Совет:/);
+  assert.match(buildMorningSummary('Рустам', { cycle: recorded }), /Цикл: месячные/);
 });
 
 test('feed summary keeps active Feed sections without retired facts', () => {
@@ -229,14 +245,12 @@ test('daily summary replaces feed notice, personalizes new partner activity, and
   assert.doesNotMatch(rustam.text,/Задача Дианы/);
   assert.doesNotMatch(rustam.text,/Новое послание/);
   assert.doesNotMatch(rustam.text,/Подарок Дианы|Подарок Рустама|Вишлист/);
-  assert.match(rustam.text,/Вдумчивая/);
-  assert.match(rustam.text,/🤍 Совет:/);
-  assert.match(rustam.text,/не торопи с разговорами и решениями/i);
+  assert.doesNotMatch(rustam.text,/Вдумчивая|Цикл:|Совет:/);
   assert.doesNotMatch(rustam.text,/2 Stand Up/);
   assert.doesNotMatch(rustam.text,/Дома: 22\.8°C · влажность 54%/);
   assert.doesNotMatch(rustam.text,/На улице: 11°C · пасмурно/);
   assert.doesNotMatch(rustam.text,/Шины: Лучше на зимних/);
-  assert.match(rustam.text,/Мойка: сегодня/);
+  assert.doesNotMatch(rustam.text,/Мойка:|🚗 <b>Машина<\/b>/);
   assert.doesNotMatch(rustam.text,/Рекомендации:|ТО через|Чек-ап машины/);
   assert.match(rustam.text,/Праздники сегодня/);
   assert.match(rustam.text,/День осенней прогулки/);

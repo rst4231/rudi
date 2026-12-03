@@ -5,7 +5,6 @@ const fs=require('node:fs');
 const app=fs.readFileSync('public/app.js','utf8');
 const car=fs.readFileSync('public/car.js','utf8');
 const html=fs.readFileSync('public/index.html','utf8');
-const morning=fs.readFileSync('api/morning-summary.cjs','utf8');
 
 test('each calendar entry starts at current local day regardless of last browsed month',()=>{
   assert.match(app,/if\(tab==='schedule'\)\{[\s\S]*?calendarDateCursor=todayState\(\)\.key;[\s\S]*?currentSelectedWorkDate=calendarDateCursor;[\s\S]*?calendarSetScope\(selectedScope/);
@@ -29,10 +28,6 @@ test('car expenses display every transaction separately, with timestamp and its 
   assert.match(car,/amount\.textContent=carExpenseMoney\(entry\.amount\)/);
   assert.doesNotMatch(car,/entry\.count\+' '/);
 });
-test('car error creation label and morning message no longer advertise tyre block',()=>{
+test('car error creation label is shown',()=>{
   assert.match(html,/<span>Что починить<\/span>/);
-  const block=morning.slice(morning.indexOf('function rustamCarBlock'),morning.indexOf('function buildMorningSummary'));
-  assert.doesNotMatch(block,/Шины:/);
-  assert.match(block,/Мойка:/);
-  assert.match(block,/Рекомендации:/);
 });
