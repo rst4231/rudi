@@ -7,10 +7,12 @@
   "basedOnProduction": "v4.113",
   "notes": [
     "При следующей команде удаляются предыдущие команды и ответы RUDI в том же личном чате.",
-    "Сохраняются уведомления и остальные сообщения. Удаление выполняется одним вызовом Telegram API."
+    "Сохраняются уведомления и остальные сообщения. Удаление выполняется одним вызовом Telegram API.",
+    "Команды для продуктов, расходов, календаря, выгула и выбранного света. Личная настройка клавиатуры и синонимов, доступ только двум разрешённым Telegram ID."
   ],
   "changes": [
-    "Per-chat short-lived command message IDs, batched deletion after successful reply, safe handling of concurrent commands."
+    "Per-chat short-lived command message IDs, batched deletion after successful reply, safe handling of concurrent commands.",
+    "Per-actor keyboard order and aliases, authenticated text mutations, existing D1 and stores."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
