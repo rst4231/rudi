@@ -120,6 +120,11 @@ async function waitForDailyQuestion(cache,date,options={}){
   for(let attempt=0;attempt<attempts;attempt+=1){
     const row=normalizeRow(await cache.get(rowKey(date)).catch(()=>null),date);
     if(row.question?.text)return row;
+    const pointer=await cache.get(ACTIVE_KEY).catch(()=>null);
+    if(pointer?.date&&weekStart(pointer.date)===weekStart(date)){
+      const shared=normalizeRow(await cache.get(rowKey(pointer.date)).catch(()=>null),pointer.date);
+      if(shared.question?.text)return shared;
+    }
     if(attempt+1<attempts)await sleep(delayMs);
   }
   return null;

@@ -452,20 +452,20 @@ body[data-app-tab="home"] .profile-person-card .profile-person-actions #partnerF
 @keyframes rudi105FadeIn{from{opacity:.65;transform:translate3d(0,4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 @keyframes rudi105Backdrop{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:no-preference){
- html:not([data-rudi-resuming]) :is(.meditation-page,.cbt-page,.notes-center,.personal-profile-page,.mood-history-page,.lulu-profile-page):not([hidden]){animation:rudi105PageIn 260ms cubic-bezier(.2,.8,.2,1) both}
- html:not([data-rudi-resuming]) :is(#notesCenterList,#notesCenterEditor,.rudi-personal-quick-menu):not([hidden]){animation:rudi105FadeIn 180ms ease-out both}
- html:not([data-rudi-resuming]) .rudi-personal-task-modal:not([hidden]) .ticktick-task-modal-sheet,
- html:not([data-rudi-resuming]) :is(.habit-info-modal,.supplement-info-modal,.car-confirm-modal):not([hidden]) > :first-child{animation:rudi105SheetIn 240ms cubic-bezier(.2,.8,.2,1) both}
- html:not([data-rudi-resuming]) :is(.notes-image-dialog,.cbt-dialog,.car-wash-guide-dialog,.partner-shared-task-dialog)[open]{animation:rudi105SheetIn 220ms cubic-bezier(.2,.8,.2,1) both}
- html:not([data-rudi-resuming]) :is(.notes-image-dialog,.cbt-dialog,.car-wash-guide-dialog,.partner-shared-task-dialog)[open]::backdrop{animation:rudi105Backdrop 180ms ease both}
+ html :is(#meditationPage,.cbt-page,.notes-center,.personal-profile-page,.mood-history-page,.lulu-profile-page):not([hidden]){animation:rudi105PageIn 260ms cubic-bezier(.2,.8,.2,1) backwards}
+ html :is(#notesCenterList,#notesCenterEditor,.rudi-personal-quick-menu):not([hidden]){animation:rudi105FadeIn 180ms ease-out backwards}
+ html .rudi-personal-task-modal:not([hidden]) .ticktick-task-modal-sheet,
+ html :is(.habit-info-modal,.supplement-info-modal,.car-confirm-modal):not([hidden]) > :first-child{animation:rudi105SheetIn 240ms cubic-bezier(.2,.8,.2,1) backwards}
+ html :is(.notes-image-dialog,.cbt-dialog,.car-wash-guide-dialog,.partner-shared-task-dialog)[open]{animation:rudi105SheetIn 220ms cubic-bezier(.2,.8,.2,1) backwards}
+ html :is(.notes-image-dialog,.cbt-dialog,.car-wash-guide-dialog,.partner-shared-task-dialog)[open]::backdrop{animation:rudi105Backdrop 180ms ease backwards}
  .partner-profile-page :is(.partner-calendar-day,.partner-calendar-navigation button,.profile-supplement-intake-check),
  :is(.smart-home-power-icon,.smart-home-state-dot,.personal-habit-status-button,.personal-habit-row,.lulu-care-row-actions button,.lulu-care-add,.mood-history-day,.car-expense-month-head,.partner-cycle-more summary){transition:background-color 170ms ease,color 170ms ease,border-color 170ms ease,opacity 170ms ease,transform 140ms cubic-bezier(.2,.8,.2,1)}
  .partner-profile-page :is(.partner-calendar-day,.partner-calendar-navigation button):not(:disabled):active,
  :is(.smart-home-power-icon,.personal-habit-status-button,.lulu-care-row-actions button,.lulu-care-add,.car-expense-month-head):not(:disabled):active{transform:scale(.97)}
  .partner-finance-track i{transform-origin:left center}
- .partner-cycle-more[open]>.home-cycle-insight{animation:rudi105FadeIn 180ms ease-out both}
- .smart-home-device-card.is-expanded .smart-home-device-actions{animation:rudi105FadeIn 180ms ease-out both}
- :is(.lulu-care-block,.car-expense-month) details[open]>:not(summary){animation:rudi105FadeIn 180ms ease-out both}
+ .partner-cycle-more[open]>.home-cycle-insight{animation:rudi105FadeIn 180ms ease-out backwards}
+ .smart-home-device-card.is-expanded .smart-home-device-actions{animation:rudi105FadeIn 180ms ease-out backwards}
+ :is(.lulu-care-block,.car-expense-month) details[open]>:not(summary){animation:rudi105FadeIn 180ms ease-out backwards}
 }
 @media(prefers-reduced-motion:reduce){
  .partner-profile-page :is(.partner-calendar-day,.partner-calendar-navigation button,.profile-supplement-intake-check),:is(.smart-home-power-icon,.smart-home-state-dot,.personal-habit-status-button,.personal-habit-row,.lulu-care-row-actions button,.lulu-care-add,.mood-history-day,.car-expense-month-head,.partner-cycle-more summary){transition:none!important}
