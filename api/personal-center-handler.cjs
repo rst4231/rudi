@@ -3,6 +3,7 @@ const {authorizeRequest,statusForError}=require('./rudi-request-auth.cjs');
 const state=require('./personal-center-store.cjs');
 const {WHO_SOURCE}=require('./personal-center-ai.cjs');
 const {generateForActor}=require('./personal-center-cron-handler.cjs');
+const {latestSunday}=require('./personal-center-weekly.cjs');
 const {createRudiStateClient}=require('./rudi-state-client.cjs');
 const {readMoodHistory}=require('./daily-mood-store.cjs');
 const {computeEmotionSignals}=require('./personal-center-emotions.cjs');
@@ -49,8 +50,8 @@ module.exports=async function handler(req,res){
     return res.status(200).json({ok:true,actor,report});
   }
   if(operation==='generate-report'){
-    // The authenticated actor may generate only their own missing daily report.
-    const now=Date.now(),result=await generateForActor(actor,state.moscowDate(now),{now,manual:true});
+    // Recover only the authenticated actor's latest scheduled weekly report.
+    const now=Date.now(),result=await generateForActor(actor,latestSunday(state.moscowDate(now)),{now,manual:true,recoverMissed:true});
     if(result.status==='failed')return res.status(503).json({ok:false,error:'report-generation-failed'});
     const localized=await ensureRussianReport(actor,result.report);
     return res.status(200).json({ok:true,actor,status:result.status,report:localized,

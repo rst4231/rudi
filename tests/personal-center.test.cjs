@@ -267,11 +267,11 @@ test('manual report is user authenticated, fixed to Moscow today and never gener
  const ui=fs.readFileSync(path.join(__dirname,'..','public','personal-center.js'),'utf8');
  assert.match(handler,/authorizeRequest\(req,body\.initData\)/);
  assert.match(handler,/operation==='generate-report'/);
- assert.match(handler,/generateForActor\(actor,state\.moscowDate\(now\),\{now,manual:true\}\)/);
+ assert.match(handler,/generateForActor\(actor,latestSunday\(state\.moscowDate\(now\)\),\{now,manual:true,recoverMissed:true\}\)/);
  assert.match(cronCode,/setIfAbsent\(state\.NS,lockKey/);
  assert.match(ui,/id="pcGenerateReport"/);
  assert.match(ui,/call\('generate-report'\)/);
- assert.match(ui,/report\?\.date===dayKey\(\)/);
+ assert.match(ui,/report\?\.date===latestReportSunday\(\)/);
  assert.match(ui,/button\.disabled=manualLoading\|\|Boolean\(current\)/);
  assert.match(ui,/button\.hidden=!\['Рустам','Диана'\]\.includes\(who\)/);
  assert.doesNotMatch(handler,/manual-report-disabled/);
@@ -335,7 +335,7 @@ test('positive mood charts and detailed AI insights are shown before evidence',(
  assert.match(app,/entry\?\.positive/);
  assert.ok(app.includes('Динамика позитивных эмоций'));
  assert.ok(app.includes("v.positive+' из '+v.total+' позитивных"));
- assert.ok(app.includes("report?.date===dayKey()&&report?.slot==='weekly'"));
+ assert.ok(app.includes("report?.date===latestReportSunday()&&report?.slot==='weekly'"));
  assert.ok(app.includes('rudi-center__deep-list'));
  assert.ok(app.includes('КАК ПРОВЕРИТЬ РЕЗУЛЬТАТ'));
  assert.ok(app.includes('ЧТО ЭТО ЗНАЧИТ'));

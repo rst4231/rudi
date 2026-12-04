@@ -36,7 +36,9 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
  await page.evaluate(()=>RudiPartnerProfile.refreshFinance({budget:{plannedLimit:10000,actualSpent:6500,spentPercent:65},largestPurchase:{amount:3000,currency:'RUB',note:'Куртка',occurredAt:'2026-10-24T12:00:00Z'}}));
 
  await expect(profile.locator('.partner-positive-emotions>h2')).toHaveText('Динамика позитивных эмоций');
- expect(await profile.locator('.partner-positive-emotions').evaluate(el=>el.previousElementSibling.id==='partnerNoteTile')).toBe(true);
+ expect(await profile.locator('.partner-positive-emotions').evaluate(el=>el.previousElementSibling.classList.contains('partner-gifts'))).toBe(true);
+ await expect(profile.locator('.partner-plans>h2')).toHaveText('Календарь');
+ expect(await profile.locator('.partner-plans').evaluate(el=>el.previousElementSibling.classList.contains('partner-task-counts'))).toBe(true);
  await expect(profile.locator('.partner-positive-emotions svg')).toBeVisible();
  expect((await profile.locator('.partner-positive-emotions svg').boundingBox()).height).toBe(120);
  await expect(profile.locator('.partner-positive-emotions svg polyline')).toHaveAttribute('points','22.0,63.5 332.0,17.0');

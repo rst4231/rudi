@@ -44,7 +44,7 @@ async function latest(a,o={}){return (await client(o).getRecord(NS,latestKey(a))
 async function unread(a,o={}){const c=client(o),[r,seen]=await Promise.all([c.getRecord(NS,latestKey(a)),c.getRecord(NS,seenKey(a))]);const value=r?.value;return {unread:Boolean(value?.id&&value.model!=='deterministic'&&seen?.value?.id!==value.id),id:value?.id||'',date:value?.date||'',slot:value?.slot||''};}
 async function seen(a,o={}){const c=client(o),r=await latest(a,o);if(!r?.id)return null;await c.set(NS,seenKey(a),{id:r.id,at:new Date().toISOString()},{tags:['personal-ai',a]});return r.id;}
 async function saveReport(a,date,slot,result,o={}){const c=client(o),id=reportKey(a,date,slot),r={...result,id,date,slot,createdAt:new Date(o.now||Date.now()).toISOString()};const inserted=await c.setIfAbsent(NS,id,r,{tags:['personal-ai',a]});if(!inserted)return {created:false,report:(await c.getRecord(NS,id))?.value||null};const previous=(await c.getRecord(NS,latestKey(a)))?.value;
- if(result?.model!=='deterministic'||!previous||previous.model==='deterministic')await c.set(NS,latestKey(a),r,{tags:['personal-ai',a]});
+ if((!previous||String(previous.date||'')<=date)&&(result?.model!=='deterministic'||!previous||previous.model==='deterministic'))await c.set(NS,latestKey(a),r,{tags:['personal-ai',a]});
  return {created:true,report:r};}
 // Explicit owner-only regeneration replaces the current day's report without creating duplicate history.
 async function replaceReport(a,date,slot,result,o={}){
@@ -71,7 +71,7 @@ async function upgradeFallbackReport(a,date,slot,result,o={}){
  await c.set(NS,id,updated,{tags:['personal-ai',a]});
  // Do not change latest if the user has a more recent report.
  const latestRow=(await c.getRecord(NS,latestKey(a)))?.value;
- if(!latestRow||latestRow.id===id)await c.set(NS,latestKey(a),updated,{tags:['personal-ai',a]});
+ if(!latestRow||latestRow.id===id||String(latestRow.date||'')<date)await c.set(NS,latestKey(a),updated,{tags:['personal-ai',a]});
  return {upgraded:true,report:updated};
 }
 async function history(a,o={}){const rows=await client(o).list(NS),prefix='report:'+actorOf(a)+':';return rows.filter(x=>String(x.key||'').startsWith(prefix)).map(x=>x.value).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.slot==='evening'?1:-1));}

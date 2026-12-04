@@ -11,11 +11,11 @@ for(const actor of ['Рустам','Диана'])test('own AI profile reuses par
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
   await expect(center.locator('.rudi-center__report')).toHaveCSS('background-color',theme==='light'?'rgb(255, 255, 255)':'rgb(27, 34, 45)');
-  await expect(center.locator('#pcSelfProfile .profile-energy-label')).toHaveCSS('color',theme==='light'?'rgb(98, 87, 168)':'rgb(194, 184, 245)');
+  await expect(center.locator('#pcSelfProfile .profile-energy-label')).toHaveCount(0);
   await expect(center.locator('#pcSelfProfile .name')).toHaveCSS('color','rgb(243, 245, 252)');
   await expect(center.locator('#pcSelfProfile .profile-work-status')).toHaveCSS('color','rgb(217, 222, 235)');
   expect((await center.locator('#pcSelfProfile .partner-hero').boundingBox()).x).toBeGreaterThanOrEqual(24);
-  const boxes=await center.locator('#pcSelfProfile .partner-hero,#pcSelfProfile .partner-energy-card,#pcSelfProfile .partner-today,.rudi-center__report').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}}));
+  const boxes=await center.locator('#pcSelfProfile .partner-hero,#pcSelfProfile .partner-today,.rudi-center__report').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}}));
   expect(boxes[0].height).toBeLessThan(155);
   const metrics=await center.locator('#pcSelfProfile .partner-body-metrics').boundingBox();
   expect(boxes[0].bottom-metrics.y-metrics.height).toBeLessThanOrEqual(24);
@@ -29,7 +29,8 @@ for(const actor of ['Рустам','Диана'])test('own AI profile reuses par
  await expect(center.locator('#pcSheetContent')).toContainText('Последняя строка полного обзора.');
  await expect(center.locator('#pcSheetContent')).toContainText('Следующий шаг недели');
  await center.locator('#pcSheetClose').click();await expect(center.locator('#pcOverlay')).toBeHidden();
- await expect(center.locator('#pcSelfProfile .partner-energy-card')).toContainText('Текущий темп: восстановление');
+ await expect(center.locator('#pcSelfProfile .partner-energy-card')).toHaveCount(0);
+ await expect(page.locator('body>section:first-of-type .profile-energy-strip')).toHaveCount(1);
  await expect(center.locator('#pcSelfProfile .partner-today')).toContainText('Магний');
  await expect(center.locator('#pcSelfProfile .partner-today time')).toHaveText('12:35');
  await page.locator('body>section:first-of-type .profile-supplement-intake-row time').evaluate(el=>el.textContent='13:10');

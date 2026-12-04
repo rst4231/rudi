@@ -11133,7 +11133,7 @@
           return {work:work.status==='fulfilled'?work.value:null,shared:shared.status==='fulfilled'?shared.value:null};
         }));
         if(currentActor!==viewer)throw Error('actor-changed');
-        return {work:{configured:results.some(r=>r.work?.configured),days:results.flatMap(r=>r.work?.days||[])},shared:{connected:results.some(r=>r.shared?.connected!==false&&r.shared?.days),unavailable:results.some(r=>!r.shared||r.shared?.ok===false),days:results.flatMap(r=>r.shared?.days||[])}};
+        return {work:{configured:results.some(r=>r.work?.configured),days:results.flatMap(r=>r.work?.configured?(r.work.days||[]):[]),staleMonths:months.filter((month,index)=>results[index].work?.stale===true)},shared:{connected:results.some(r=>r.shared?.connected!==false&&r.shared?.days),unavailable:results.some(r=>!r.shared||r.shared?.ok===false),days:results.flatMap(r=>r.shared?.days||[])}};
       }
 
       function bindHomePartnerProfile(section,actor){

@@ -103,13 +103,10 @@ function renderSelfProfile(){
  const mood=identity.querySelector('.avatar-mood-badge'),name=identity.querySelector('.name');
  if(mood&&name){let row=name.closest('.profile-name-row');if(!row){row=document.createElement('div');row.className='profile-name-row';name.before(row);row.append(name)}row.append(mood)}
  for(const el of identity.querySelectorAll('.avatar,.name')){el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-label')}
- const energy=clone(source.querySelector('.profile-energy-strip')),advice=clone(source.querySelector('.rhythm-advice'));
- const energyCard=document.createElement('section');energyCard.className='partner-energy-card';
- if(energy)energyCard.append(energy);if(advice)energyCard.append(advice);
  const today=document.createElement('section');today.className='partner-today';today.innerHTML='<h2>БАДы</h2>';
  const intakes=clone(source.querySelector('.profile-supplement-intakes'));
  if(intakes)today.append(intakes);else today.insertAdjacentHTML('beforeend','<p class="profile-supplement-intakes-empty">Сегодня ещё ничего не отмечено</p>');
- details.append(hero);if(energy)details.append(energyCard);
+ details.append(hero);
  if(actor==='Рустам'&&supplementsSlot){
   const supplementLayout=document.createElement('div');supplementLayout.className='partner-profile-layout profile-person-card';
   const supplementDetails=document.createElement('div');supplementDetails.className='profile-person-details';
@@ -424,14 +421,18 @@ async function recordPersonalCycle(){
  }catch(_){setStatus('Не удалось сохранить запись цикла');}
  finally{btn.disabled=false;mountDianaCycle();}
 }
-function isReportSunday(){return new Date(dayKey()+'T12:00:00Z').getUTCDay()===0;}
+function latestReportSunday(today=dayKey()){
+ const date=new Date(today+'T12:00:00Z');
+ date.setUTCDate(date.getUTCDate()-date.getUTCDay());
+ return date.toISOString().slice(0,10);
+}
 function updateReportButton(){
  const button=$('pcGenerateReport');if(!button)return;
  button.hidden=!['Рустам','Диана'].includes(who);
  if(button.hidden)return;
- const current=report?.date===dayKey()&&report?.slot==='weekly'&&report?.model!=='deterministic'&&Boolean(report?.narrative);
- button.disabled=manualLoading||Boolean(current)||!isReportSunday();
- button.textContent=manualLoading?'Анализирую…':current?'Обзор недели готов':isReportSunday()?'Получить обзор недели':'Новый обзор в воскресенье';
+ const current=report?.date===latestReportSunday()&&report?.slot==='weekly'&&report?.model!=='deterministic'&&Boolean(report?.narrative);
+ button.disabled=manualLoading||Boolean(current);
+ button.textContent=manualLoading?'Анализирую…':current?'Обзор недели готов':report?'Обновить обзор недели':'Получить обзор недели';
  button.setAttribute('aria-busy',manualLoading?'true':'false');
 }
 async function requestDailyReport(){
@@ -442,7 +443,7 @@ async function requestDailyReport(){
   if(overviewPromise)await overviewPromise.catch(()=>{});
   setStatus('Готовлю обзор недели…');
   const result=await call('generate-report');
-  if(result.status==='scheduled'){setStatus('Новый обзор формируется только по воскресеньям');return;}
+  if(result.status==='scheduled'){setStatus('Обзор ещё не готов. Попробуй обновить позже.');return;}
   if(result.status==='already-running'){
    setStatus('Сводка уже формируется. Попробуй ещё раз через минуту.');return;
   }

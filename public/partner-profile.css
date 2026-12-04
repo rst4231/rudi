@@ -692,3 +692,27 @@ body .profile-person-card .profile-work-status:is([hidden],:empty){display:none!
 .partner-task-table td[data-period]{cursor:pointer;touch-action:manipulation}.partner-task-table td[data-period]:active{opacity:.55}.partner-shared-task-dialog{box-sizing:border-box;width:min(90vw,390px);max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--surface-strong,#fff);color:var(--text);padding:16px;box-shadow:0 12px 48px #0003}.partner-shared-task-dialog::backdrop{background:rgba(0,0,0,.4)}.partner-shared-task-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.partner-shared-task-head h3{margin:0;font-size:16px}.partner-shared-task-head button{border:0;background:transparent;color:inherit;font-size:24px;width:36px;height:36px;cursor:pointer}.partner-shared-task-list p{font-size:13px;color:var(--muted);margin:12px 0}.partner-shared-task-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.partner-shared-task-row strong{font-size:14px;overflow-wrap:anywhere}.partner-shared-task-row small{color:var(--muted);white-space:nowrap}
 
 .partner-shared-task-scope{font-size:12px;color:var(--muted);margin:8px 0 4px;line-height:1.4}
+
+/* Partner work calendar: existing cached schedule. */
+.partner-profile-page .partner-work-calendar{display:grid;gap:8px;margin:0 0 12px;min-width:0}
+.partner-profile-page .partner-calendar-navigation{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;text-align:center;gap:8px}
+.partner-profile-page .partner-calendar-navigation button{border:1px solid var(--pp-edge);border-radius:11px;background:var(--pp-panel);color:var(--text);-webkit-text-fill-color:var(--text);height:36px;font:600 23px/1 system-ui;cursor:pointer;touch-action:manipulation}
+.partner-profile-page .partner-calendar-navigation button:disabled{opacity:.32;cursor:default}
+.partner-profile-page .partner-calendar-month{font-size:14px;font-weight:650;text-transform:capitalize;min-width:0}
+.partner-profile-page :is(.partner-calendar-weekdays,.partner-calendar-grid){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;min-width:0}
+.partner-profile-page .partner-calendar-weekdays{font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-calendar-day{display:grid;place-items:center;min-width:0;min-height:32px;aspect-ratio:1.2;border:1px solid transparent;border-radius:9px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;box-sizing:border-box}
+.partner-profile-page .partner-work-calendar{--calendar-off-bg:#d9f0df;--calendar-off-text:#21683b;--calendar-work-bg:#eceef1;--calendar-work-text:#48505c}
+html[data-theme="dark"] .partner-profile-page .partner-work-calendar{--calendar-off-bg:#214c37;--calendar-off-text:#b7ebc7;--calendar-work-bg:#353b45;--calendar-work-text:#d7dbe3}
+.partner-profile-page .partner-work-calendar [data-kind="off"]{--calendar-cell-bg:var(--calendar-off-bg);--calendar-cell-text:var(--calendar-off-text)}
+.partner-profile-page .partner-work-calendar [data-kind="work"]{--calendar-cell-bg:var(--calendar-work-bg);--calendar-cell-text:var(--calendar-work-text)}
+.partner-profile-page .partner-calendar-day[data-kind="unknown"]{border:1px dashed var(--pp-edge);color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted);background:transparent;font-weight:400}
+.partner-profile-page .partner-calendar-day:is([data-kind="off"],[data-kind="work"]){background:var(--calendar-cell-bg);color:var(--calendar-cell-text);-webkit-text-fill-color:var(--calendar-cell-text)}
+.partner-profile-page .partner-calendar-day.is-today{outline:2px solid var(--pp-blue);outline-offset:-2px}
+.partner-profile-page .partner-calendar-legend{display:flex;flex-wrap:wrap;gap:7px 12px;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-calendar-legend span{display:inline-flex;align-items:center;gap:5px}
+.partner-profile-page .partner-calendar-legend span::before{content:'';width:10px;height:10px;border-radius:3px;background:var(--calendar-cell-bg,transparent);border:1px solid var(--pp-edge)}
+.partner-profile-page .partner-calendar-legend [data-kind="unknown"]::before{border-style:dashed}
+.partner-profile-page .partner-calendar-status{margin:0;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-work-calendar [hidden]{display:none!important}
+@media(max-width:350px){.partner-profile-page :is(.partner-calendar-weekdays,.partner-calendar-grid){gap:3px}.partner-profile-page .partner-calendar-day{min-height:27px;border-radius:7px}}

@@ -23,19 +23,65 @@
   events.sort((a,b)=>(a.date+' '+(a.time||'00:00')).localeCompare(b.date+' '+(b.time||'00:00')));
   return {dayOff,dayOffToday:dayOff===today,dayOffTomorrow:!!dayOff&&Date.parse(dayOff+'T12:00:00Z')-Date.parse(today+'T12:00:00Z')===86400000,event:events[0]||null};
  }
+ function partnerCalendarMonth(now=new Date(),offset=0){
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
+  const today=parts.year+'-'+parts.month+'-'+parts.day;
+  const first=new Date(Date.UTC(+parts.year,+parts.month-1+offset,1));
+  return {today,month:first.toISOString().slice(0,7)};
+ }
+ function partnerCalendarDays(actor,data={},month){
+  if(!/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(String(month||'')))return [];
+  const [year,m]=month.split('-').map(Number),count=new Date(Date.UTC(year,m,0)).getUTCDate();
+  const rows=new Map((data.work?.configured&&Array.isArray(data.work.days)?data.work.days:[]).filter(row=>row&&typeof row.date==='string').map(row=>[row.date,row]));
+  return Array.from({length:count},(_,index)=>{
+   const date=month+'-'+String(index+1).padStart(2,'0'),weekday=new Date(Date.UTC(year,m-1,index+1)).getUTCDay(),row=rows.get(date);
+   const working=actor==='Рустам'?![0,6].includes(weekday):typeof row?.working==='boolean'?row.working:null;
+   return {date,day:index+1,weekday,working};
+  });
+ }
  function addPlans(page,actor,loadPlans){
   const card=document.createElement('section');card.className='partner-plans';
-  card.innerHTML='<h2>Ближайшее</h2><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">☀</span><div><h3>Ближайший выходной</h3><p class="partner-day-off">Обновляю график…</p></div></div><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">♡</span><div><h3>Совместное событие</h3><p class="partner-next-event">Обновляю календарь…</p><small class="partner-event-time"></small></div></div>';
-  (page.querySelector('.partner-hero')||page.querySelector('.profile-person-head')).after(card);
+  card.innerHTML='<h2>Календарь</h2><div class="partner-work-calendar"><div class="partner-calendar-navigation"><button type="button" class="partner-calendar-prev" aria-label="Предыдущий месяц">‹</button><strong class="partner-calendar-month" aria-live="polite"></strong><button type="button" class="partner-calendar-next" aria-label="Следующий месяц">›</button></div><div class="partner-calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="partner-calendar-grid" role="group" aria-label="Рабочие и выходные дни партнёра"></div><div class="partner-calendar-legend"><span data-kind="off">Выходные</span><span data-kind="work">Рабочие</span><span data-kind="unknown" hidden>Нет данных</span></div><p class="partner-calendar-status" role="status">Обновляю график…</p></div><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">☀</span><div><h3>Ближайший выходной</h3><p class="partner-day-off">Обновляю график…</p></div></div><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">♡</span><div><h3>Совместное событие</h3><p class="partner-next-event">Обновляю календарь…</p><small class="partner-event-time"></small></div></div>';
+  (page.querySelector('.partner-task-counts')||page.querySelector('.partner-hero')||page.querySelector('.profile-person-head')).after(card);
   const off=card.querySelector('.partner-day-off'),event=card.querySelector('.partner-next-event'),time=card.querySelector('.partner-event-time');
+  const grid=card.querySelector('.partner-calendar-grid'),monthLabel=card.querySelector('.partner-calendar-month'),prev=card.querySelector('.partner-calendar-prev'),nextMonth=card.querySelector('.partner-calendar-next'),status=card.querySelector('.partner-calendar-status'),unknown=card.querySelector('[data-kind="unknown"]');
   const dateLabel=date=>new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
-  Promise.resolve().then(()=>loadPlans?.()).then(data=>{
-   if(!card.isConnected)return;
-   const next=selectPartnerPlans(actor,data||{});
-   off.textContent=next.dayOff?dateLabel(next.dayOff)+(next.dayOffToday?' (сегодня)':next.dayOffTomorrow?' (завтра)':'')+(actor==='Рустам'?' · По графику 5/2':''):data?.work?.configured?'В календаре пока нет выходных':'График пока недоступен';
-   event.textContent=next.event?.title||(data?.shared?.connected===false?'Совместный календарь не подключён':data?.shared?.unavailable?'Не удалось обновить календарь':'Пока нет совместных событий');
-   time.textContent=next.event?[dateLabel(next.event.date),next.event.time].filter(Boolean).join(' · '):'';
-  }).catch(()=>{if(card.isConnected){off.textContent='Не удалось обновить график';event.textContent='Не удалось обновить календарь'}});
+  let offset=0,data={},loaded=false,failed=false,loadedDay='',revision=0;
+  function renderCalendar(){
+   const {today,month}=partnerCalendarMonth(new Date(),offset),days=partnerCalendarDays(actor,data,month);
+   monthLabel.textContent=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z')).replace(/ г\.$/,'');
+   prev.disabled=offset===0;nextMonth.disabled=offset===1;grid.replaceChildren();
+   const gap=days.length?(days[0].weekday+6)%7:0;
+   for(let i=0;i<gap;i++){const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');grid.append(blank)}
+   for(const day of days){
+    const cell=document.createElement('span'),kind=day.working===true?'work':day.working===false?'off':'unknown';
+    cell.className='partner-calendar-day';cell.dataset.kind=kind;cell.dataset.date=day.date;cell.textContent=String(day.day);
+    if(day.date===today){cell.classList.add('is-today');cell.setAttribute('aria-current','date')}
+    const label=dateLabel(day.date)+' · '+(kind==='off'?'Выходной':kind==='work'?'Рабочий день':'Нет данных');cell.title=label;cell.setAttribute('aria-label',label);grid.append(cell);
+   }
+   const missing=days.some(day=>day.working===null);
+   unknown.hidden=!missing;
+   status.textContent=actor==='Рустам'?'График 5/2':!loaded?'Обновляю график…':missing?(failed?'Не удалось обновить график':days.every(day=>day.working===null)?'График на этот месяц недоступен':'Часть графика недоступна'):data.work?.staleMonths?.includes(month)?'Сохранённый график · не удалось обновить':'';
+   status.hidden=!status.textContent;
+  }
+  prev.addEventListener('click',()=>{if(offset>0){offset--;renderCalendar()}});
+  nextMonth.addEventListener('click',()=>{if(offset<1){offset++;renderCalendar()}});
+  function refresh(){
+   const {today}=partnerCalendarMonth();
+   if(today===loadedDay)return;
+   if(loadedDay&&today.slice(0,7)!==loadedDay.slice(0,7))offset=0;
+   loadedDay=today;const token=++revision;loaded=false;failed=false;data={};renderCalendar();
+   Promise.resolve().then(()=>loadPlans?.()).then(value=>{
+    if(!card.isConnected||token!==revision)return;
+    data=value||{};loaded=true;renderCalendar();
+    const next=selectPartnerPlans(actor,data);
+    off.textContent=next.dayOff?dateLabel(next.dayOff)+(next.dayOffToday?' (сегодня)':next.dayOffTomorrow?' (завтра)':'')+(actor==='Рустам'?' · По графику 5/2':''):data?.work?.configured?'В календаре пока нет выходных':'График пока недоступен';
+    event.textContent=next.event?.title||(data?.shared?.connected===false?'Совместный календарь не подключён':data?.shared?.unavailable?'Не удалось обновить календарь':'Пока нет совместных событий');
+    time.textContent=next.event?[dateLabel(next.event.date),next.event.time].filter(Boolean).join(' · '):'';
+   }).catch(()=>{if(card.isConnected&&token===revision){loaded=true;failed=true;renderCalendar();off.textContent='Не удалось обновить график';event.textContent='Не удалось обновить календарь';time.textContent=''}});
+  }
+  refresh();
+  if(typeof active!=='undefined'&&active?.page===page)active.refreshPlans=refresh;
   return card;
  }
  function addTaskCounts(page,actor,loadTaskCounts,loadPlans){
@@ -225,7 +271,7 @@
   const row=document.createElement('div');row.className='partner-body-metrics';row.hidden=true;person.append(row);
   const card=document.createElement('section');card.className='partner-positive-emotions';
   card.innerHTML='<h2>Динамика позитивных эмоций</h2><p role="status">Загружаю динамику…</p><svg viewBox="0 0 350 168" role="img" aria-label="Динамика позитивных эмоций '+actor+' с датами" hidden></svg>';
-  (page.querySelector('#partnerNoteTile')||page.querySelector('.partner-today')).after(card);
+  (page.querySelector('.partner-gifts')||page.querySelector('#partnerNoteTile')||page.querySelector('.partner-today')).after(card);
   const chart=card.querySelector('svg'),status=card.querySelector('p');
   active.groups.push(row,card);
   const viewer=document.body.dataset.rudiActor,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
@@ -351,7 +397,7 @@
    document.body.append(page);
    active.wishesReady=addWishes(page,actor,loadWishes,openWish);
    active.updateBirthday=addBirthday(page,actor);
-   active.birthdayTimer=setInterval(active.updateBirthday,60000);
+   active.birthdayTimer=setInterval(()=>{active?.updateBirthday?.();if(active?.page===page&&!page.hidden&&!document.hidden)active.refreshPlans?.()},60000);
    addCbtStatus(page,actor,loadCbtStatus);
    Object.assign(active,composePage(page,energy,advice,details));
    let plansPromise,plansDay;
@@ -407,9 +453,9 @@
   const visible=document.body.dataset.appTab==='home';
   active.page.hidden=!visible;
   document.body.classList.toggle('partner-profile-open',visible);
-  if(visible)active.refreshTaskCounts?.();
+  if(visible){active.refreshTaskCounts?.();active.refreshPlans?.()}
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){active?.updateBirthday?.();active?.refreshTaskCounts?.()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){active?.updateBirthday?.();active?.refreshTaskCounts?.();active?.refreshPlans?.()}});
  document.addEventListener('keydown',event=>{if(active&&!active.page.hidden&&event.key==='Escape')close()});
  new MutationObserver(()=>{if(active)close(true)}).observe(document.body,{attributes:true,attributeFilter:['data-rudi-actor']});
  async function openWish(actor,{id='',text=''}={}){

@@ -1,18 +1,17 @@
 {
-  "current": "v4.99",
-  "versionBranch": "release/rudi-4.99-motion-fixes",
+  "current": "v4.100",
+  "versionBranch": "release/rudi-4.100-partner-calendar-weekly",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-03",
-  "basedOnProduction": "v4.98",
+  "createdAt": "2026-12-04",
+  "basedOnProduction": "v4.99",
   "notes": [
-    "Исправлены прерывания переходов, повторные анимации и актуальность погодных эффектов. Снижена декоративная нагрузка без изменения структуры интерфейса."
+    "Календарь рабочих дней партнёра под блоком «Дела», динамика эмоций после подарков, личный профиль без блока энергии, восстановление пропущенного недельного обзора."
   ],
   "changes": [
-    "Guard native and fallback navigation against stale callbacks.",
-    "Scope animation cleanup per element/class; batch collection layout.",
-    "Expire weather effects at 35 minutes; avoid duplicate global/forecast precipitation and birthday balloons.",
-    "Use modest mobile particle counts, finite decorative gradients, and reduced-motion handling."
+    "Partner calendar reuses existing current/next month schedule; work gray, days off green.",
+    "Reorder partner cards; remove only self-profile energy card.",
+    "Recover latest Sunday report via existing morning cron or owner button; promote upgraded successful report without regressing latest."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

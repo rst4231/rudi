@@ -5,6 +5,11 @@ function weekPeriod(date){
  return {cadence:'weekly',start:start.toISOString().slice(0,10),end:date};
 }
 function isSunday(date){return new Date(date+'T12:00:00Z').getUTCDay()===0;}
+function latestSunday(date){
+ const day=new Date(date+'T12:00:00Z');
+ day.setUTCDate(day.getUTCDate()-day.getUTCDay());
+ return day.toISOString().slice(0,10);
+}
 function weeklyFacts({date,actor,finances,supplements,habits,moods,meditation,profile}){
  const period=weekPeriod(date),within=value=>{let day=String(value||'');if(day.length>10){const clock=new Date(day);if(!Number.isFinite(clock.getTime()))return false;day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(clock)}return day>=period.start&&day<=period.end};
  const expenses=(finances?.personalExpenses||[]).filter(x=>x.actor===actor&&!x.manualAdjustment&&within(x.occurredAt||x.createdAt));
@@ -19,4 +24,4 @@ function weeklyFacts({date,actor,finances,supplements,habits,moods,meditation,pr
   weightMeasurements:(profile?.weights||[]).filter(x=>within(x.at)),
   note:'Итоги только за указанные семь дней. Отсутствие записи не означает невыполнение. Текущие планы не являются завершёнными делами.'};
 }
-module.exports={weekPeriod,isSunday,weeklyFacts};
+module.exports={weekPeriod,isSunday,latestSunday,weeklyFacts};

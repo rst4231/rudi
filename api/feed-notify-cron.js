@@ -20,7 +20,7 @@ async function handler(req, res) {
     // complete independently; an AI outage never blocks Telegram delivery.
     const [telegramResult, aiResult] = await Promise.allSettled([
       sendDailyMorningSummaries({ force, recoveryKey }),
-      runPersonalAi({ now: Date.now() }),
+      runPersonalAi({ now: Date.now(), recoverMissed: true }),
     ]);
     const personalAi = aiResult.status === 'fulfilled'
       ? aiResult.value

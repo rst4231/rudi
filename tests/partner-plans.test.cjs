@@ -19,3 +19,10 @@ test('tomorrow uses the Moscow calendar across a month boundary',()=>{
  assert.equal(ctx.selectPartnerPlans('Диана',data,new Date('2026-10-30T12:00:00Z')).dayOffTomorrow,false);
  assert.ok(s.includes("next.dayOffTomorrow?' (завтра)':''"));
 });
+
+test('partner calendar handles weekends, actual shifts, missing data and Moscow month rollover',()=>{
+ const days=ctx.partnerCalendarDays('Рустам',{},'2026-12');assert.equal(days.length,31);assert.equal(days[4].working,false);assert.equal(days[6].working,true);
+ const shifts=ctx.partnerCalendarDays('Диана',{work:{configured:true,days:[{date:'2026-12-01',working:false},{date:'2026-12-02',working:true}]}},'2026-12');assert.equal(shifts[0].working,false);assert.equal(shifts[1].working,true);assert.equal(shifts[2].working,null);
+ assert.equal(ctx.partnerCalendarDays('Диана',{},'2028-02').length,29);
+ assert.equal(ctx.partnerCalendarMonth(new Date('2026-12-31T21:00:00Z')).month,'2027-01');assert.equal(ctx.partnerCalendarMonth(new Date('2026-12-31T20:59:00Z'),1).month,'2027-01');
+});

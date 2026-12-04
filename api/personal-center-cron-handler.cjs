@@ -4,15 +4,17 @@ const {isGitHubActionsRequestAuthorized}=require('./github-actions-oidc.cjs');
 const {createRudiStateClient}=require('./rudi-state-client.cjs');
 const state=require('./personal-center-store.cjs');
 const {generate}=require('./personal-center-ai.cjs');
-const {isSunday,weekPeriod}=require('./personal-center-weekly.cjs');
-function slotAt(now=Date.now()){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',hour:'2-digit',hourCycle:'h23'}).format(new Date(now)));return isSunday(state.moscowDate(now))&&hour>=6&&hour<10?'weekly':'';}
+const {isSunday,latestSunday,weekPeriod}=require('./personal-center-weekly.cjs');
+function morningWindow(now=Date.now()){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',hour:'2-digit',hourCycle:'h23'}).format(new Date(now)));return hour>=6&&hour<10;}
+function slotAt(now=Date.now()){return isSunday(state.moscowDate(now))&&morningWindow(now)?'weekly':'';}
 // Scheduled and manual requests are idempotent for both authenticated actors.
 const RETRY_LIMIT=3,RETRY_WAIT_MS=90*1000;
 async function generateForActor(actor,date,options={}){
  if(!state.ACTORS.includes(actor))throw Error('rudi-access-denied');
  const manual=options.manual===true;
  const now=options.now||Date.now(),slot='weekly';
- if(!isSunday(state.moscowDate(now))||date!==state.moscowDate(now))return {actor,status:'scheduled',report:null};
+ const today=state.moscowDate(now),target=options.recoverMissed===true?latestSunday(today):today;
+ if(!isSunday(target)||date!==target)return {actor,status:'scheduled',report:null};
  const client=options.client||createRudiStateClient({env:options.env||process.env,fetchImpl:options.fetchImpl||globalThis.fetch});
  const key=state.reportKey(actor,date,slot),lockKey='lock:'+key,retryKey='retry:'+key;
  const initial=(await client.getRecord(state.NS,key))?.value||null;
@@ -68,12 +70,12 @@ async function generateForActor(actor,date,options={}){
  }
 }
 async function run(options={}){
- const now=options.now||Date.now(),date=state.moscowDate(now),slot=slotAt(now);
+ const now=options.now||Date.now(),today=state.moscowDate(now),recover=options.recoverMissed===true,date=recover?latestSunday(today):today,slot=recover&&morningWindow(now)?'weekly':slotAt(now);
  if(!slot)return {ok:true,skipped:'outside-weekly-window',date};
  const client=options.client||createRudiStateClient({env:options.env||process.env,fetchImpl:options.fetchImpl||globalThis.fetch});
  const results=[];
  for(const actor of state.ACTORS){
-  const row=await generateForActor(actor,date,{...options,now,client});
+  const row=await generateForActor(actor,date,{...options,now,client,retryFallback:recover||options.retryFallback});
   results.push({actor:row.actor,status:row.status,...(row.model?{model:row.model}:{})});
  }
  return {ok:results.every(x=>x.status!=='failed'),date,slot,results};
