@@ -2146,17 +2146,18 @@
         timers.set(className,token);
       }
       function restartRudiMotion(element,className='rudi-data-refresh',duration=420){
-        if(!element)return;
+        if(!element||document.hidden||element.closest?.('[hidden]'))return;
+        if(className==='rudi-data-refresh'&&(!window.RudiMotion?.recentIntent?.()||window.RudiMotion?.busy?.()))return;
         cancelRudiMotion(element,className);
         if(rudiMotionReduced())return;
-        void element.offsetWidth;
         element.classList.add(className);
         scheduleRudiMotionEnd(element,className,Math.max(180,Number(duration)||420));
       }
 
       function animateRudiCollection(root,selector=':scope > *',limit=16){
         if(!root||rudiMotionReduced()||root.closest?.('[hidden]')) return;
-        const nodes=[...root.querySelectorAll(selector)].slice(0,Math.max(0,Number(limit)||0));
+        if(!window.RudiMotion?.recentIntent?.()||window.RudiMotion?.busy?.())return;
+        const nodes=[...root.querySelectorAll(selector)].slice(0,Math.min(5,Math.max(0,Number(limit)||0)));
         if(!nodes.length) return;
         let revisions=rudiCollectionRevisions.get(root);
         if(!revisions){revisions=new Map();rudiCollectionRevisions.set(root,revisions);}
@@ -2172,8 +2173,7 @@
             cancelRudiMotion(node,'rudi-list-enter');
             node.style.setProperty('--rudi-motion-delay',delay+'ms');
           });
-          // One layout read per collection instead of a forced layout per item.
-          if(live.length)void root.offsetWidth;
+          // Avoid forced synchronous layout; newly inserted rows already have fresh styles.
           live.forEach((node,index)=>{
             const delay=Math.min(index,10)*22;
             node.classList.add('rudi-list-enter');
@@ -2188,7 +2188,6 @@
         cancelRudiMotion(section,'rudi-internal-view-enter');
         if(section.hidden||rudiMotionReduced())return;
         const className=INTERNAL_ANIMATED_TABS.has(currentAppTab)?'rudi-internal-view-enter':'rudi-view-enter';
-        void section.offsetWidth;
         section.classList.add(className);
         scheduleRudiMotionEnd(section,className,560);
       }
@@ -6637,6 +6636,7 @@
         try{
           return Boolean(
             document.startViewTransition
+            && !/iPhone|iPad|iPod/i.test(navigator.userAgent||'')
             && document.body.classList.contains('auth-ok')
             && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
           );
@@ -6670,6 +6670,12 @@
 
       function runFallbackAppTransition(update,{kind='page',direction='forward',from=''}={}){
         if(typeof update!=='function') return null;
+        // Mobile browsers: update immediately, then animate only the incoming view.
+        if(/iPhone|iPad|iPod/i.test(navigator.userAgent||'')){
+          update();
+          restorePrimaryTabBar();
+          return null;
+        }
         const revision=++appTransitionRevision;
         if(rudiMotionReduced()){
           update();
@@ -6694,7 +6700,6 @@
             newSections.forEach(section=>{
               if(section.hidden||!section.isConnected)return;
               section.classList.remove('rudi-route-enter');
-              void section.offsetWidth;
               section.classList.add('rudi-route-enter');
             });
           });
@@ -15304,6 +15309,7 @@
         syncSharedAgendaTabs();
       }
 
+      let agendaRenderSignature='';
       function renderTickTickTodayState(payload,{preserveExpanded=false}={}){
         ensureHomeAgendaActor();
         if(payload?.agendaActor&&payload.agendaActor!==currentActor||payload?.agendaScope&&payload.agendaScope!==sharedAgendaScope)return;
@@ -15318,6 +15324,11 @@
         sharedAgendaLatestPayload=payload;
         if(!payload?.agendaLoading)sharedAgendaPayloads.set(currentActor+'|'+sharedAgendaScope,payload);
         syncSharedAgendaTabs();
+        // Compare effective tasks as well as payload: local completion filters can change independently.
+        const effectiveTasks=key=>(Array.isArray(payload?.[key])?homeAgendaTasks(payload[key]):[]).filter(task=>!tickTickTaskRecentlyCompleted(task?.id)&&!tickTickTaskRecentlyCompleted(task?.id+'|'+String(task.date||(key==='tasks'?payload?.date:payload?.tomorrowDate)||'')));
+        const signature=JSON.stringify([currentActor,sharedAgendaScope,sharedAgendaSelectedDay,todayState().key,Boolean(payload?.agendaLoading),payload?.configured,payload?.connected,payload?.enabled,payload?.writable,payload?.offlinePending,payload?.offlineStale,payload?.agendaPartial,payload?.personalUnavailable,effectiveTasks('tasks'),effectiveTasks('tomorrowTasks')]);
+        if(preserveExpanded&&agendaRenderSignature===signature)return;
+        agendaRenderSignature=signature;
         panel.classList.remove('is-list-visible');
 
         renderTickTickDetails(null);
@@ -17054,6 +17065,7 @@
         const keep=document.body.dataset.appTab==='schedule'&&calendarDisplayMode==='week'&&viewport&&agenda.dataset.calendarDate===date&&
           agenda.dataset.calendarScope===calendarScope&&agenda.dataset.calendarActor===currentActor;
         if(!keep)return renderWorkCalendarContent(payload,options);
+        if(!options.force&&workCalendarRenderSignature(payload)===currentWorkCalendarRenderSignature)return renderWorkCalendarContent(payload,options);
         const timelineScroll=viewport.scrollTop,pageX=window.scrollX,pageY=window.scrollY;
         const minHeight=selected.style.minHeight;
         selected.style.minHeight=selected.getBoundingClientRect().height+'px';
@@ -17064,7 +17076,7 @@
           if(replacement?.dataset.calendarDate===date){
             const next=replacement.querySelector('.calendar-week-time-viewport');
             if(next)next.scrollTop=timelineScroll;
-            window.scrollTo(pageX,pageY);
+            if(Math.abs(window.scrollY-pageY)>1||Math.abs(window.scrollX-pageX)>1)window.scrollTo(pageX,pageY);
           }
         }
       }
@@ -17637,7 +17649,7 @@
           if(disk){
             offlineSnapshot=await offlineStore.materialize(currentActor,calendarActiveMonth(),disk,calendarScope).catch(()=>null);
             if(offlineSnapshot&&epoch===calendarLoadEpoch&&key===calendarCacheKey()){
-              renderWorkCalendar(offlineSnapshot,{force:true});
+              renderWorkCalendar(offlineSnapshot);
             }
           }
         }
@@ -23258,7 +23270,7 @@
         {
           key:'ticktick',everyMs:10*60*1000,offsetMs:15*1000,
           shouldRun:()=>Boolean(currentActor&&autoRefreshEnabled()&&appVisibleForRefresh()&&currentAppTab==='home'),
-          run:()=>loadTickTickNext()
+          run:()=>loadTickTickNext({preserveExpanded:true})
         },
         {
           key:'ui-preferences',everyMs:15*60*1000,offsetMs:30*1000,
@@ -23309,6 +23321,7 @@
         const now=Date.now();
         for(const task of backgroundRefreshTasks){
           if(now<task.nextAt) continue;
+          if(appViewTransitionActive||window.RudiMotion?.busy?.())continue;
           while(task.nextAt<=now) task.nextAt+=task.everyMs;
           if(!task.shouldRun()) continue;
           Promise.resolve().then(task.run).catch(()=>{});

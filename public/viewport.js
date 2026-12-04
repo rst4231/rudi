@@ -1,6 +1,7 @@
 /* iOS installed apps can report a viewport shorter than their translucent window. */
 (()=>{'use strict';
  const root=document.documentElement;
+ let lastHeight=-1,frame=0;
  function sync(){
   const view=window.visualViewport;
   const layout=Math.max(window.innerHeight||0,root.clientHeight||0);
@@ -10,12 +11,16 @@
   const iphone=/iPhone|iPod/.test(navigator.userAgent);
   // black-translucent is declared in index.html, so the installed window includes the status bar.
   const full=installed&&iphone?Math.max(layout,window.screen.height):layout;
-  root.style.setProperty('--rudi-viewport-height',Math.round(keyboard?view.height:full)+'px');
+  const height=Math.round(keyboard?view.height:full);
+  if(height===lastHeight)return;
+  lastHeight=height;
+  root.style.setProperty('--rudi-viewport-height',height+'px');
  }
+ function queueSync(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;sync()})}
  sync();
- for(const event of ['resize','orientationchange','pageshow'])window.addEventListener(event,sync,{passive:true});
- for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,sync,{passive:true});
- for(const event of ['focusin','focusout','visibilitychange'])document.addEventListener(event,()=>requestAnimationFrame(sync));
+ for(const event of ['resize','orientationchange','pageshow'])window.addEventListener(event,queueSync,{passive:true});
+ window.visualViewport?.addEventListener('resize',queueSync,{passive:true});
+ for(const event of ['focusin','focusout','visibilitychange'])document.addEventListener(event,queueSync);
  window.RudiViewport={sync};
 })();
 

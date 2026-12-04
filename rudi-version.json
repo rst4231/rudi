@@ -1,17 +1,17 @@
 {
-  "current": "v4.106",
-  "versionBranch": "release/rudi-4.106-smooth-startup",
+  "current": "v4.107",
+  "versionBranch": "release/rudi-4.107-render-stability",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.105",
+  "basedOnProduction": "v4.106",
   "notes": [
-    "Стартовый экран повторяет геометрию главной, плавно исчезает после проверки доступа, не задерживая загрузку.",
-    "Дела: мягкие заглушки и однократное появление загруженного содержимого; короткие переходы для элементов календаря, финансов, быстрых кнопок и редакторов."
+    "Уменьшены повторные перерисовки дел и календаря, пересчёты viewport на iOS и число декоративных частиц.",
+    "Фоновые обновления не запускаются во время активной прокрутки; переходы без снимков экрана на iOS."
   ],
   "changes": [
-    "Theme-matched critical inline startup styling and a 240ms nonblocking crossfade.",
-    "Loading-state-only agenda motion, targeted controls and panels; no API calls, no recurring JS timers, reduced-motion support."
+    "Guard identical background agenda renders, preserve expanded items, avoid redundant calendar layout and scroll restoration.",
+    "Frame-batched viewport, bounded collection animations, no forced layout for motion, lighter weather decoration."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

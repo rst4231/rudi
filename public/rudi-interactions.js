@@ -5,12 +5,23 @@
  const DOUBLE_TAP_MS=400;
  // Short, event-driven motion. Never wait for animations to finish navigation.
  const running=new WeakMap();
+ let lastIntent=-Infinity,lastScroll=-Infinity,lastTouch=-Infinity;
+ const now=()=>performance.now();
+ const markIntent=()=>{lastIntent=now()};
+ const markScroll=()=>{lastScroll=now()};
+ const markTouch=()=>{lastTouch=now()};
+ document.addEventListener('click',markIntent,true);
+ document.addEventListener('keydown',markIntent,true);
+ document.addEventListener('scroll',markScroll,{capture:true,passive:true});
+ document.addEventListener('touchmove',markTouch,{passive:true});
+ const busy=()=>now()-Math.max(lastScroll,lastTouch)<220;
+ const recentIntent=()=>now()-lastIntent<700;
  function motion(node,kind='content'){
    if(!node?.isConnected||document.hidden||document.documentElement.dataset.rudiResuming==='1'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||typeof node.animate!=='function')return;
    const frames=kind==='page'?[{opacity:.55,transform:'translate3d(14px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}]:kind==='back'?[{opacity:.8,transform:'translate3d(-6px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}]:kind==='progress'?[{transform:'scaleX(0)'},{transform:'scaleX(1)'}]:[{opacity:.65,transform:'translate3d(0,4px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}];
    try{running.get(node)?.cancel();const animation=node.animate(frames,{duration:kind==='page'?260:kind==='progress'?320:180,easing:'cubic-bezier(.2,.8,.2,1)'});running.set(node,animation);animation.onfinish=animation.oncancel=()=>{if(running.get(node)===animation)running.delete(node)}}catch(_){}
  }
- window.RudiMotion={play:motion};
+ window.RudiMotion={play:motion,busy,recentIntent};
  // Observe only the agenda's actual loading state; background rerenders must not replay motion.
  function setupAgendaMotion(){
    const panel=document.getElementById('ticktickPanel'),title=document.getElementById('ticktickTitle'),list=document.getElementById('ticktickTodayList');
@@ -41,10 +52,7 @@
  function scrollTabToTop(tab){
    const section=document.querySelector('[data-app-tab-section="'+tab+'"]:not([hidden])');
    const behavior=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-   const candidates=[document.scrollingElement,document.querySelector('.shell'),section];
-   if(section){
-     candidates.push(...section.querySelectorAll('*'));
-   }
+   const candidates=[...new Set([document.scrollingElement,document.querySelector('.shell'),section])];
    let scrolled=false;
    for(const node of candidates){
      if(!node||!node.isConnected||node.scrollTop<=2)continue;

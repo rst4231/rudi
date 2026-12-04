@@ -497,3 +497,11 @@ body[data-app-tab="home"] .profile-person-card .profile-person-actions #partnerF
 @media(prefers-reduced-motion:reduce){
  :is(.home-agenda-scopes button,.shared-agenda-tabs button,.work-range-button,.calendar-day-cell,.fasting-calendar-day,.fasting-calendar-nav,.partner-wish-toggle,.rudi-center__rhythm-tabs button){transition:none!important}
 }
+
+/* v4.107: avoid stacking independent entry animations on active routes. */
+html[data-rudi-route-transition] :is(.rudi-list-enter,.rudi-data-refresh),body[data-rudi-fallback-transition] :is(.rudi-list-enter,.rudi-data-refresh){animation:none!important}
+@media (hover:none) and (pointer:coarse){
+ .partner-profile-page .partner-hero::before,.partner-profile-page .partner-hero::after{animation:none!important}
+ .rudi-effect-snow .rudi-particle{text-shadow:none}
+ .rudi-effect-rain .rudi-particle,.rudi-effect-snow .rudi-particle{will-change:auto}
+}
