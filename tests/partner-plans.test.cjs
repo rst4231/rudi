@@ -32,3 +32,17 @@ test('selected day groups private times without using their names and sorts shar
  const out=ctx.partnerSelectedDay(data,'2026-12-04');
  assert.equal(out.groups.morning[0].title,'Личное дело');assert.equal(out.groups.morning[0].time,'09:15–10:00');assert.equal(out.groups.day[0].title,'Общее');assert.equal(out.groups.evening[0].title,'Личное дело');assert.equal(out.groups.untimed[0].title,'Личное дело');assert.doesNotMatch(JSON.stringify(out),/СЕКРЕТ|Другой день/);
 });
+
+test('partner plans cache deduplicates, stays fresh for five minutes, and retains last good on error',async()=>{
+ let time=Date.parse('2026-12-04T10:00:00Z'),calls=0,fail=false;
+ const map=new Map(),storage={getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const load=async()=>{calls++;if(fail)throw Error('offline');return {calendar:['2026-12','2027-01'].map(month=>({month,sharedAvailable:true,privateAvailable:true,sharedTasks:[],privateTasks:[{date:month+'-04',startTime:'09:00',title:'SECRET'}]}))}};
+ const cache=ctx.createPartnerPlansCache('Диана',load,{storage,key:'viewer',clock:()=>time});
+ await Promise.all([cache.load(),cache.load()]);assert.equal(calls,1);
+ assert.equal(cache.read().stale,false);assert.doesNotMatch(map.get('viewer'),/SECRET/);
+ const restored=ctx.createPartnerPlansCache('Диана',load,{storage,key:'viewer',clock:()=>time});assert.equal(restored.read().stale,false);await restored.load();assert.equal(calls,1);
+ time+=300001;fail=true;const old=await cache.load();assert.equal(old.stale,true);assert.equal(calls,2);await cache.load();assert.equal(calls,2);
+ cache.invalidate();assert.equal(cache.read(),null);assert.equal(map.has('viewer'),false);
+ fail=false;await cache.load();assert.equal(calls,3);
+ time=Date.parse('2027-01-01T10:00:00Z');assert.equal(cache.read(),null);
+});

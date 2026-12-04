@@ -7,8 +7,9 @@ for(const actor of ['Рустам','Диана'])test('partner calendar replaces
  const {window:w}=dom;w.scrollTo=()=>{};w.fetch=async()=>({ok:true,json:async()=>({ok:true})});
  w.eval(fs.readFileSync('public/partner-profile.js','utf8'));
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const nextMonth=new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),1)).toISOString().slice(0,7);
  let calls=0;
- w.RudiPartnerProfile.bind(w.document.querySelector('#tile'),actor,{balance:()=>0,loadWishes:async()=>[],loadPlans:async()=>{calls++;return {calendar:[{month:today.slice(0,7),sharedAvailable:true,privateAvailable:true,sharedTasks:[{date:today,startTime:'12:00',title:'Общее дело'}],privateTasks:[{date:today,startTime:'09:00',title:'Нельзя показывать'}]}]}},loadFinances:async()=>({partner:actor,budget:{plannedLimit:100,actualSpent:65}})});
+ w.RudiPartnerProfile.bind(w.document.querySelector('#tile'),actor,{balance:()=>0,loadWishes:async()=>[],loadPlans:async()=>{calls++;return {calendar:[{month:today.slice(0,7),sharedAvailable:true,privateAvailable:true,sharedTasks:[{date:today,startTime:'12:00',title:'Общее дело'}],privateTasks:[{date:today,startTime:'09:00',title:'Нельзя показывать'}]},{month:nextMonth,sharedAvailable:true,privateAvailable:true,sharedTasks:[],privateTasks:[]}]}},loadFinances:async()=>({partner:actor,budget:{plannedLimit:100,actualSpent:65}})});
  try{
   w.document.querySelector('.partner-header-avatar').click();await tick();await tick();
   const page=w.document.querySelector('.partner-profile-page'),card=page.querySelector('.partner-plans');
@@ -24,6 +25,9 @@ for(const actor of ['Рустам','Диана'])test('partner calendar replaces
   w.document.querySelector('.partner-profile-back').click();assert.equal(w.document.querySelector('.partner-profile-page'),null);
   assert.ok(w.document.querySelector('#tile .profile-energy-strip'));
   assert.ok(w.document.querySelector('#tile .profile-person-details>.home-cycle-summary>.home-cycle-insight'));
+  w.document.querySelector('.partner-header-avatar').click();
+  assert.match(w.document.querySelector('.partner-calendar-period[data-period="morning"]').textContent,/Личное дело09:00/);
+  await tick();assert.equal(calls,1);
  }finally{w.close()}
 });
 test('business table palette switches with theme and retains readable text contrast',()=>{

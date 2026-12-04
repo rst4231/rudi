@@ -1,16 +1,16 @@
 {
-  "current": "v4.102",
-  "versionBranch": "release/rudi-4.102-compact-partner-agenda",
+  "current": "v4.103",
+  "versionBranch": "release/rudi-4.103-partner-calendar-cache",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.101",
+  "basedOnProduction": "v4.102",
   "notes": [
-    "Белая компактная область дел выбранного дня, тонкие разделители и прочерк в пустых периодах. Цветной календарь и конфиденциальность личных дел сохранены."
+    "Кэш календаря партнёра на пять минут, мгновенное открытие из памяти/сессии, сохранение доступных данных при сетевой ошибке, обновление после изменения задач без постоянного опроса."
   ],
   "changes": [
-    "Compact two-column selected-day agenda, white in light mode and theme-aware in dark mode.",
-    "Use a dash for confirmed empty periods; keep loading and unavailable states explicit."
+    "Cache the authorized partner agenda for five minutes in a scoped session; keep a last-good snapshot for up to 30 minutes.",
+    "Invalidate on task changes and cache clear; preserve private time-only data; avoid background polling."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

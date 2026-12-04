@@ -54,7 +54,54 @@
   for(const rows of Object.values(groups))rows.sort((a,b)=>a.time.localeCompare(b.time));
   return {groups,sharedAvailable:month?.sharedAvailable===true,privateAvailable:month?.privateAvailable===true};
  }
- function addPlans(page,actor,loadPlans){
+ function createPartnerPlansCache(actor,loadPlans,{storage=null,key='',clock=()=>Date.now()}={}){
+  const ttl=5*60*1000,maxAge=30*60*1000,retry=60*1000;
+  let entry=null,pending=null,generation=0,lastAttempt=-Infinity,attemptMonth='';
+  const month=()=>partnerCalendarMonth(new Date(clock())).month;
+  const valid=e=>e&&e.month===month()&&Number.isFinite(e.at)&&clock()>=e.at&&clock()-e.at<maxAge&&Array.isArray(e.data?.calendar);
+  const complete=data=>{
+   const current=month(),next=partnerCalendarMonth(new Date(clock()),1).month;
+   return data?.work?.available!==false&&[current,next].every(m=>data?.calendar?.some(r=>r.month===m&&r.sharedAvailable===true&&r.privateAvailable===true));
+  };
+  const safeData=data=>{
+   const safeTime=row=>({date:row.date,startTime:row.startTime||'',endTime:row.endTime||''});
+   const calendar=(Array.isArray(data?.calendar)?data.calendar:[]).map(m=>({month:m.month,privateAvailable:m.privateAvailable===true,sharedAvailable:m.sharedAvailable===true,privateTasks:(m.privateTasks||[]).map(safeTime),sharedTasks:(m.sharedTasks||[]).map(row=>({...safeTime(row),title:String(row.title||'Совместное дело'),assigned:!!row.assigned}))}));
+   const work=data?.work||{},days=(work.days||[]).map(d=>({date:d.date,working:d.working,events:(d.events||[]).map(row=>({allDay:!!row.allDay,startTime:row.startTime||'',endTime:row.endTime||''}))}));
+   const together=new Map();
+   for(const m of calendar)for(const task of m.sharedTasks){if(task.assigned)continue;if(!together.has(task.date))together.set(task.date,{date:task.date,events:[]});together.get(task.date).events.push({...task,allDay:!task.startTime})}
+   return {calendar,work:{configured:!!work.configured,available:work.available,days,staleMonths:work.staleMonths||[]},shared:{connected:calendar.some(m=>m.sharedAvailable),unavailable:calendar.length!==2||calendar.some(m=>!m.sharedAvailable),days:[...together.values()]}};
+  };
+  function read(){
+   if(!entry&&storage&&key)try{const stored=JSON.parse(storage.getItem(key)||'null');if(valid(stored)&&stored.complete)entry={...stored,data:safeData(stored.data)};else storage.removeItem(key)}catch(_){}
+   if(!valid(entry)){entry=null;return null}
+   return {...entry,stale:!entry.complete||clock()-entry.at>=ttl};
+  }
+  function invalidate(){
+   generation++;pending=null;entry=null;lastAttempt=-Infinity;attemptMonth='';
+   if(storage&&key)try{storage.removeItem(key)}catch(_){}
+  }
+  function load(){
+   const current=month(),cached=read();
+   if(cached&&!cached.stale)return Promise.resolve(cached);
+   if(pending&&pending.month===current)return pending.promise;
+   if(attemptMonth===current&&clock()-lastAttempt<retry)return cached?Promise.resolve(cached):Promise.reject(Error('partner-calendar-retry'));
+   attemptMonth=current;lastAttempt=clock();const token=generation;
+   const promise=Promise.resolve().then(()=>loadPlans?.()).then(value=>{
+    if(token!==generation||current!==month())throw Error('partner-calendar-invalidated');
+    const data=safeData(value),ok=complete(data);
+    if(!ok&&cached?.complete&&valid(cached))return {...cached,stale:true};
+    entry={month:current,at:clock(),complete:ok,data};
+    if(ok&&storage&&key)try{storage.setItem(key,JSON.stringify(entry))}catch(_){}
+    return {...entry,stale:!ok};
+   }).catch(error=>{
+    if(token===generation&&valid(cached))return {...cached,stale:true};
+    throw error;
+   }).finally(()=>{if(pending?.promise===promise)pending=null});
+   pending={month:current,promise};return promise;
+  }
+  return {read,load,invalidate};
+ }
+ function addPlans(page,actor,plansCache){
   const card=document.createElement('section');card.className='partner-plans';
   card.innerHTML='<h2>Календарь</h2><div class="partner-work-calendar"><div class="partner-calendar-navigation"><button type="button" class="partner-calendar-prev" aria-label="Предыдущий месяц">‹</button><strong class="partner-calendar-month" aria-live="polite"></strong><button type="button" class="partner-calendar-next" aria-label="Следующий месяц">›</button></div><div class="partner-calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="partner-calendar-grid" role="group" aria-label="Рабочие и выходные дни партнёра"></div><div class="partner-calendar-legend"><span data-kind="off">Выходные</span><span data-kind="work">Рабочие</span><span data-kind="unknown" hidden>Нет данных</span></div><p class="partner-calendar-status" role="status">Обновляю график…</p></div><div class="partner-calendar-agenda"><h3 class="partner-calendar-selected" aria-live="polite"></h3><p class="partner-calendar-shift" hidden></p><p class="partner-calendar-agenda-status" role="status"></p><div class="partner-calendar-periods"></div></div><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">♡</span><div><h3>Совместное событие</h3><p class="partner-next-event">Обновляю календарь…</p><small class="partner-event-time"></small></div></div>';
   (page.querySelector('.partner-today')||page.querySelector('.partner-hero')).before(card);
@@ -62,7 +109,7 @@
   const grid=card.querySelector('.partner-calendar-grid'),monthLabel=card.querySelector('.partner-calendar-month'),prev=card.querySelector('.partner-calendar-prev'),nextMonth=card.querySelector('.partner-calendar-next'),status=card.querySelector('.partner-calendar-status'),unknown=card.querySelector('[data-kind="unknown"]');
   const agenda=card.querySelector('.partner-calendar-periods'),selectedLabel=card.querySelector('.partner-calendar-selected'),agendaStatus=card.querySelector('.partner-calendar-agenda-status'),shift=card.querySelector('.partner-calendar-shift');
   const dateLabel=date=>new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
-  let offset=0,data={},loaded=false,failed=false,loadedDay='',revision=0,selected=partnerCalendarMonth().today;
+  let offset=0,data={},loaded=false,failed=false,stale=false,loadedDay='',revision=0,loading=false,selected=partnerCalendarMonth().today;
   function renderAgenda(){
    selectedLabel.textContent=dateLabel(selected);
    const detail=partnerSelectedDay(data,selected);
@@ -70,7 +117,7 @@
    const ranges=(work?.events||[]).filter(row=>!row.allDay&&/^\d{2}:\d{2}$/.test(row.startTime||'')&&/^\d{2}:\d{2}$/.test(row.endTime||'')).map(row=>row.startTime+'–'+row.endTime);
    shift.textContent=actor==='Диана'&&work?.working===true?(ranges.join(', ')||'Рабочий день'):'';
    shift.hidden=!shift.textContent;
-   agendaStatus.textContent=!loaded?'Загружаю дела…':failed||!detail.sharedAvailable&&!detail.privateAvailable?'Не удалось загрузить дела':!detail.sharedAvailable?'Совместный календарь недоступен':!detail.privateAvailable?'Личный календарь недоступен':'';
+   agendaStatus.textContent=!loaded?'Загружаю дела…':failed||!detail.sharedAvailable&&!detail.privateAvailable?'Не удалось загрузить дела':!detail.sharedAvailable?'Совместный календарь недоступен':!detail.privateAvailable?'Личный календарь недоступен':stale?'Сохранённые данные':'';
    agendaStatus.hidden=!agendaStatus.textContent;
    agenda.replaceChildren();
    for(const [key,label] of [['morning','Утро'],['day','День'],['evening','Вечер'],['untimed','Без времени']]){
@@ -117,24 +164,37 @@
   }
   prev.addEventListener('click',()=>{if(offset>0){offset--;renderCalendar()}});
   nextMonth.addEventListener('click',()=>{if(offset<1){offset++;renderCalendar()}});
-  function refresh(){
+  function renderPlanData(snapshot){
+   data=snapshot?.data||{};loaded=true;failed=false;stale=snapshot?.stale===true;renderCalendar();
+   const next=selectPartnerPlans(actor,data);
+   event.textContent=next.event?.title||(data?.shared?.unavailable?'Не удалось обновить календарь':data?.shared?.connected===false?'Совместный календарь не подключён':'Пока нет совместных событий');
+   time.textContent=next.event?[dateLabel(next.event.date),next.event.time].filter(Boolean).join(' · '):'';
+  }
+  function refresh(dayOnly=false){
    const {today}=partnerCalendarMonth();
-   if(today===loadedDay)return;
-   if(loadedDay&&today.slice(0,7)!==loadedDay.slice(0,7)){
-    offset=0;selected=today;
+   if(dayOnly&&today===loadedDay)return;
+   if(loading&&today===loadedDay)return;
+   const changedMonth=loadedDay&&today.slice(0,7)!==loadedDay.slice(0,7);
+   if(changedMonth){
+    offset=0;selected=today;data={};loaded=false;stale=false;
     if(typeof active!=='undefined'&&active?.page===page){renderFinances(page,null,actor);void active.updateFinance?.()}
    }else if(selected===loadedDay)selected=today;
-   loadedDay=today;const token=++revision;loaded=false;failed=false;data={};renderCalendar();
-   Promise.resolve().then(()=>loadPlans?.()).then(value=>{
+   loadedDay=today;const token=++revision;loading=true;
+   const cached=plansCache.read();
+   if(cached)renderPlanData(cached);
+   else if(!loaded){failed=false;renderCalendar()}
+   if(cached&&!cached.stale){loading=false;return}
+   plansCache.load().then(snapshot=>{
+    if(card.isConnected&&token===revision)renderPlanData(snapshot);
+   }).catch(()=>{
     if(!card.isConnected||token!==revision)return;
-    data=value||{};loaded=true;renderCalendar();
-    const next=selectPartnerPlans(actor,data);
-    event.textContent=next.event?.title||(data?.shared?.unavailable?'Не удалось обновить календарь':data?.shared?.connected===false?'Совместный календарь не подключён':'Пока нет совместных событий');
-    time.textContent=next.event?[dateLabel(next.event.date),next.event.time].filter(Boolean).join(' · '):'';
-   }).catch(()=>{if(card.isConnected&&token===revision){loaded=true;failed=true;renderCalendar();event.textContent='Не удалось обновить календарь';time.textContent=''}});
+    if(loaded){stale=true;renderCalendar()}
+    else{loaded=true;failed=true;renderCalendar();event.textContent='Не удалось обновить календарь';time.textContent=''}
+   }).finally(()=>{if(token===revision)loading=false});
   }
+  function invalidatePlans(){plansCache.invalidate();loading=false;revision++;if(card.isConnected&&!page.hidden&&!document.hidden)refresh()}
   refresh();
-  if(typeof active!=='undefined'&&active?.page===page)active.refreshPlans=refresh;
+  if(typeof active!=='undefined'&&active?.page===page){active.refreshPlans=refresh;active.invalidatePlans=invalidatePlans}
   return card;
  }
  function addTaskCounts(page,actor,loadTaskCounts,loadPlans){
@@ -424,6 +484,9 @@
   details.hidden=true;
   const energy=tile.querySelector('.profile-energy-strip');
   tile.classList.add('partner-profile-card');
+  const viewer=document.body.dataset.rudiActor,expected=actor==='Диана'?'Рустам':'Диана';
+  let storage=null;try{if(viewer===expected)storage=window.sessionStorage}catch(_){}
+  const plansCache=createPartnerPlansCache(actor,loadPlans,{storage,key:'rudi:partner-plans:v1:'+expected+':'+actor});
   function open(trigger){
    if(active)return;
    // Remove leftovers from a previously mounted profile before reusing Home's nodes.
@@ -456,15 +519,9 @@
    document.body.append(page);
    active.wishesReady=addWishes(page,actor,loadWishes,openWish);
    active.updateBirthday=addBirthday(page,actor);
-   active.birthdayTimer=setInterval(()=>{active?.updateBirthday?.();if(active?.page===page&&!page.hidden&&!document.hidden)active.refreshPlans?.()},60000);
+   active.birthdayTimer=setInterval(()=>{active?.updateBirthday?.();if(active?.page===page&&!page.hidden&&!document.hidden)active.refreshPlans?.(true)},60000);
    addCbtStatus(page,actor,loadCbtStatus);
    Object.assign(active,composePage(page,null,null,details));
-   let plansPromise,plansDay;
-   const sharedPlans=()=>{
-    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow'}).format(Date.now());
-    if(day!==plansDay){plansDay=day;plansPromise=Promise.resolve().then(()=>loadPlans?.())}
-    return plansPromise;
-   };
 
    active.unmountPresence=window.RudiPresence?.mountProfile(page.querySelector('.partner-hero .person'),actor);
    const today=page.querySelector('.partner-today'),note=window.RudiHomeNote?.mountPartner?.();
@@ -472,7 +529,7 @@
    active.updateFinance=()=>Promise.resolve().then(()=>loadFinances?.()).then(data=>{if(page.isConnected)renderFinances(page,data,actor)}).catch(()=>{if(page.isConnected)renderFinances(page,null,actor)});
    void active.updateFinance();
    void addPartnerDetails(page,actor);
-   active.groups.push(addPlans(page,actor,sharedPlans));
+   active.groups.push(addPlans(page,actor,plansCache));
    document.body.classList.add('partner-profile-open');
    window.RudiViewport?.sync();
    history.pushState({...history.state,rudiPartnerProfile:actor},'','#partner-'+(actor==='Диана'?'diana':'rustam'));
@@ -498,7 +555,7 @@
    open(tile.querySelector('#partnerHeaderName'));
   });
   bindings.set(tile,{actor,open});
-  actorBindings.set(actor,{tile,open});
+  actorBindings.set(actor,{tile,open,plansCache});
  }
  window.addEventListener('popstate',()=>{
   if(!active)return;
@@ -514,9 +571,13 @@
   document.body.classList.toggle('partner-profile-open',visible);
   if(visible)active.refreshPlans?.()
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){active?.updateBirthday?.();active?.refreshPlans?.()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active&&!active.page.hidden){active.updateBirthday?.();active.refreshPlans?.()}});
  document.addEventListener('keydown',event=>{if(active&&!active.page.hidden&&event.key==='Escape')close()});
- new MutationObserver(()=>{if(active)close(true)}).observe(document.body,{attributes:true,attributeFilter:['data-rudi-actor']});
+ function invalidatePartnerPlans(){
+  for(const binding of actorBindings.values())binding.plansCache.invalidate();
+  active?.invalidatePlans?.();
+ }
+ new MutationObserver(()=>{if(active)close(true);for(const binding of actorBindings.values())binding.plansCache.invalidate()}).observe(document.body,{attributes:true,attributeFilter:['data-rudi-actor']});
  async function openWish(actor,{id='',text=''}={}){
   const binding=actorBindings.get(actor);
   if(!binding?.tile.isConnected)return false;
@@ -537,5 +598,5 @@
   if(target){target.classList.add('rudi-deep-link-target');setTimeout(()=>target.classList.remove('rudi-deep-link-target'),2200)}
   return true;
  }
- window.RudiPartnerProfile={bind,close,openWish,refreshFinance:data=>{if(active)renderFinances(active.page,data,active.actor)},refresh:()=>active?.updateBalance()};
+ window.RudiPartnerProfile={bind,close,openWish,invalidatePlans:invalidatePartnerPlans,refreshFinance:data=>{if(active)renderFinances(active.page,data,active.actor)},refresh:()=>active?.updateBalance()};
 })();

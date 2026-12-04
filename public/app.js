@@ -11125,7 +11125,7 @@
       async function loadPartnerProfilePlans(actor){
         const viewer=currentActor,today=todayState().key,months=[today.slice(0,7),calendarMonthShift(today,1).slice(0,7)];
         const [workResults,taskResult]=await Promise.all([
-          Promise.allSettled(months.map(month=>actor==='Диана'?fetchCalendarJson('work-calendar:'+month,'/api/work-calendar',{initData:telegramInitData(),backupToken:currentStateBackupToken,view:'month',month},60000):Promise.resolve(null))),
+          Promise.allSettled(months.map(month=>actor==='Диана'?fetchCalendarJson('partner-work-calendar:'+viewer+':'+month,'/api/work-calendar',{initData:telegramInitData(),backupToken:currentStateBackupToken,view:'month',month},5*60*1000):Promise.resolve(null))),
           managedJsonRequest('partner-task-calendar:'+viewer+':'+today,'/api/partner-message?rudiAction=partner-task-calendar',{body:{initData:telegramInitData()},ttlMs:0,timeoutMs:25000}).catch(()=>null)
         ]);
         if(currentActor!==viewer)throw Error('actor-changed');
@@ -11137,7 +11137,7 @@
           if(!together.has(task.date))together.set(task.date,{date:task.date,events:[]});
           together.get(task.date).events.push({...task,allDay:!task.startTime});
         }
-        return {work:{configured:work.some(r=>r?.configured),days:work.flatMap(r=>r?.configured?(r.days||[]):[]),staleMonths:months.filter((month,index)=>work[index]?.stale===true)},calendar,shared:{connected:calendar.some(m=>m.sharedAvailable),unavailable:calendar.length!==months.length||calendar.some(m=>!m.sharedAvailable),days:[...together.values()]}};
+        return {work:{available:actor!=='Диана'||workResults.every(r=>r.status==='fulfilled'&&r.value!=null&&r.value.ok!==false),configured:work.some(r=>r?.configured),days:work.flatMap(r=>r?.configured?(r.days||[]):[]),staleMonths:months.filter((month,index)=>work[index]?.stale===true)},calendar,shared:{connected:calendar.some(m=>m.sharedAvailable),unavailable:calendar.length!==months.length||calendar.some(m=>!m.sharedAvailable),days:[...together.values()]}};
       }
 
       function bindHomePartnerProfile(section,actor){
@@ -11662,6 +11662,8 @@
             if(localCacheMatchers.some(pattern=>pattern.test(key))) remove.push(key);
           }
           remove.forEach(key=>{try{localStorage.removeItem(key)}catch(_){}});
+          invalidateManagedRequests('partner-task-calendar','partner-work-calendar');
+          window.RudiPartnerProfile?.invalidatePlans?.();
           if(status) status.textContent='Кэш очищен. Данные и настройки сохранены.';
           try{tg?.HapticFeedback?.notificationOccurred?.('success')}catch(_){}
         }catch(_){
@@ -14944,7 +14946,8 @@
       }
 
       function invalidateTickTickTaskViews(){
-        invalidateManagedRequests('ticktick-today','ticktick-calendar','diana-personal-calendar');
+        invalidateManagedRequests('ticktick-today','ticktick-calendar','diana-personal-calendar','partner-task-calendar','partner-work-calendar');
+        window.RudiPartnerProfile?.invalidatePlans?.();
         calendarViewCache.month=null;
         calendarViewCache['next-month']=null;
         calendarViewLoadedAt.clear();
