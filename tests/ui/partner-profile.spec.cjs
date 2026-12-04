@@ -16,8 +16,11 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
  await expect(profile).toBeVisible();await expect(profile.locator('h1')).toHaveText(actor);
  await expect(profile.locator('.partner-body-metrics')).toHaveText('Вес 62,4 кгРост 168 смВозраст 30');
  await expect(profile.locator('.profile-person-details')).toBeVisible();
- await expect(profile.locator('.partner-today>h2')).toHaveText('БАДы');
- await expect(profile.locator('.partner-today + .partner-finances>h2')).toHaveText('Финансы');
+ await expect(profile.locator('.partner-today>h2')).toHaveText('Здоровье');
+ await expect(profile.locator('.partner-today>.partner-health-subtitle')).toHaveText('БАДы');
+ await expect(profile.locator('.partner-today>.home-cycle-summary')).toHaveCount(1);
+ await expect(profile.locator('.partner-finances,.partner-energy-card,.partner-task-counts')).toHaveCount(0);
+ await expect(profile.locator('.partner-hero .partner-body-metrics + .partner-finance-inline')).toHaveCount(1);
  await expect(profile.locator('.partner-finance-percent')).toHaveText('65%');
  await expect(profile.locator('.partner-finance-track')).toHaveAttribute('aria-valuenow','65');
  await expect(profile.locator('.partner-finance-track')).toHaveAttribute('data-level','low');
@@ -38,7 +41,11 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
  await expect(profile.locator('.partner-positive-emotions>h2')).toHaveText('Динамика позитивных эмоций');
  expect(await profile.locator('.partner-positive-emotions').evaluate(el=>el.previousElementSibling.classList.contains('partner-gifts'))).toBe(true);
  await expect(profile.locator('.partner-plans>h2')).toHaveText('Календарь');
- expect(await profile.locator('.partner-plans').evaluate(el=>el.previousElementSibling.classList.contains('partner-task-counts'))).toBe(true);
+ expect(await profile.locator('.partner-plans').evaluate(el=>el.nextElementSibling.classList.contains('partner-today'))).toBe(true);
+ await expect(profile.locator('.partner-calendar-period[data-period="morning"]')).toBeVisible();
+ await expect(profile.locator('.partner-day-off')).toHaveCount(0);
+ await profile.locator('.partner-calendar-day').first().click();
+ await expect(profile.locator('.partner-calendar-day').first()).toHaveAttribute('aria-pressed','true');
  await expect(profile.locator('.partner-positive-emotions svg')).toBeVisible();
  expect((await profile.locator('.partner-positive-emotions svg').boundingBox()).height).toBe(120);
  await expect(profile.locator('.partner-positive-emotions svg polyline')).toHaveAttribute('points','22.0,63.5 332.0,17.0');
@@ -72,7 +79,7 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
   if(theme==='light'){heroPaint=paint;await expect(profile).toHaveCSS('background-color','rgb(244, 245, 251)')}
   else expect(paint).toEqual(heroPaint);
   expect(paint.text).toBe('rgb(243, 245, 252)');
-  await expect(profile.locator('.partner-finances .home-partner-last-expense')).toBeHidden();
+  await expect(profile.locator('.partner-finance-inline .home-partner-last-expense')).toBeHidden();
   if(actor==='Диана')await expect(profile.locator('.partner-mood-cbt')).toBeVisible();else await expect(profile.locator('.partner-mood-cbt')).toBeHidden();
   await page.evaluate(()=>{document.querySelector('#homePartnerHabitsSummary').textContent='🌱 Привычки: 1 из 4'});
   await expect(profile.locator('.partner-mood-habits')).toBeVisible();
@@ -101,7 +108,7 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
  await expect(profile.locator('.partner-mood-habits')).toBeHidden();
  await page.evaluate(()=>{document.querySelector('#homePartnerHabitsSummary').textContent='🌱 Привычки: 1 из 4'});
  await expect(profile.locator('.partner-mood-habits')).toBeVisible();
- await expect(profile.locator('.partner-hero .home-partner-last-expense')).toHaveCount(0);
+ await expect(profile.locator('.partner-hero .home-partner-last-expense')).toBeHidden();
  await expect(profile.locator('.partner-hero-bubble')).toHaveCount(1);
  await expect(profile.locator('.partner-hero-bubble.is-meditation')).toBeHidden();
  await page.evaluate(()=>{const row=document.querySelector('.partner-profile-page .profile-person-details').querySelector('#meditationPartnerSummary');row.textContent='🧘 Медитировала 10 мин';row.dataset.meditatedToday='true'});
@@ -114,7 +121,7 @@ for(const actor of ['Диана','Рустам'])test('partner profile, avatar, 
  await expect(profile.locator('.partner-wish-text')).toHaveText(['Поездка к морю','Книга']);
  await expect(profile.locator('.partner-wish-link a')).toHaveAttribute('href','https://example.com/gift');
  await expect(profile.locator('.partner-wish-row.is-done')).toHaveCount(2);
- expect(await profile.locator('.partner-profile-layout').evaluate(el=>el.lastElementChild.classList.contains('partner-gifts'))).toBe(true);
+ expect(await profile.locator('.partner-profile-layout').evaluate(el=>el.lastElementChild.classList.contains('partner-positive-emotions'))).toBe(true);
  await page.evaluate(()=>{balance=150;RudiPartnerProfile.refresh()});
  await expect(profile.locator('.partner-profile-stars')).toHaveText('⭐ 150');
  await profile.locator('.partner-profile-stars').click();

@@ -1,17 +1,18 @@
 {
-  "current": "v4.100",
-  "versionBranch": "release/rudi-4.100-partner-calendar-weekly",
+  "current": "v4.101",
+  "versionBranch": "release/rudi-4.101-partner-agenda",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.99",
+  "basedOnProduction": "v4.100",
   "notes": [
-    "Календарь рабочих дней партнёра под блоком «Дела», динамика эмоций после подарков, личный профиль без блока энергии, восстановление пропущенного недельного обзора."
+    "Календарь и дела партнёра объединены; личные дела передаются без названий. Лимит расходов перенесён под параметры партнёра, отдельные блоки энергии и финансов удалены. БАДы и цикл объединены в карточку «Здоровье»."
   ],
   "changes": [
-    "Partner calendar reuses existing current/next month schedule; work gray, days off green.",
-    "Reorder partner cards; remove only self-profile energy card.",
-    "Recover latest Sunday report via existing morning cron or owner button; promote upgraded successful report without regressing latest."
+    "Selected-day agenda with morning/day/evening and untimed items.",
+    "Server-side private time-only projection, actor-authenticated month calendar.",
+    "Compact budget row below partner metrics; preserve live Home nodes and remove energy card from detail page.",
+    "Combine supplements and existing cycle section into one health card."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

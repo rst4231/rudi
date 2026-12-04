@@ -3121,6 +3121,16 @@ async function handleTickTick(req, res, action, options = {}) {
 }
 
 async function handleRudiAction(req, res, action, options = {}) {
+  if(action==='partner-task-calendar'){
+    res.setHeader('Cache-Control','private, no-store');
+    if(req.method!=='POST')return res.status(405).json({ok:false,error:'method-not-allowed'});
+    try{
+      const body=req.body&&typeof req.body==='object'&&!Array.isArray(req.body)?req.body:{};
+      const {actor}=authorizeRequest(req,body.initData,options);
+      const {partnerTaskCalendar}=require('./partner-task-counts.cjs');
+      return res.status(200).json(await partnerTaskCalendar(actor,options));
+    }catch(error){return res.status(statusForError(error)).json({ok:false,error:'partner-task-calendar-unavailable'})}
+  }
   if(action==='partner-task-counts'){
     res.setHeader('Cache-Control','private, no-store');
     if(req.method!=='POST')return res.status(405).json({ok:false,error:'method-not-allowed'});

@@ -716,3 +716,36 @@ html[data-theme="dark"] .partner-profile-page .partner-work-calendar{--calendar-
 .partner-profile-page .partner-calendar-status{margin:0;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
 .partner-profile-page .partner-work-calendar [hidden]{display:none!important}
 @media(max-width:350px){.partner-profile-page :is(.partner-calendar-weekdays,.partner-calendar-grid){gap:3px}.partner-profile-page .partner-calendar-day{min-height:27px;border-radius:7px}}
+
+/* Selected-date agenda and inline partner budget. */
+.partner-profile-page .partner-calendar-day{appearance:none;-webkit-appearance:none;padding:0;cursor:pointer;touch-action:manipulation;position:relative;font-family:inherit}
+.partner-profile-page .partner-calendar-day.is-selected{outline:2px solid var(--pp-blue);outline-offset:-2px;box-shadow:0 0 0 1px var(--pp-blue)}
+.partner-profile-page .partner-calendar-day.has-tasks::after{content:'';position:absolute;bottom:3px;left:50%;width:4px;height:4px;border-radius:50%;background:currentColor;transform:translateX(-50%)}
+.partner-profile-page .partner-calendar-agenda{border-top:1px solid var(--pp-edge);padding:11px 0 3px;display:grid;gap:8px;min-width:0}
+.partner-profile-page .partner-calendar-selected{margin:0;font-size:14px;font-weight:700;text-transform:capitalize}
+.partner-profile-page .partner-calendar-shift,.partner-profile-page .partner-calendar-agenda-status{margin:0;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-calendar-periods{display:grid;gap:7px;min-width:0}
+.partner-profile-page .partner-calendar-period{padding:9px 10px;border:1px solid var(--pp-edge);border-radius:11px;min-width:0}
+.partner-profile-page .partner-calendar-period h4{margin:0 0 5px;font-size:11px;font-weight:700;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-calendar-task{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:5px 0;font-size:12px;line-height:1.4;min-width:0}
+.partner-profile-page .partner-calendar-task+.partner-calendar-task{border-top:1px solid var(--pp-edge)}
+.partner-profile-page .partner-calendar-task>span{min-width:0;overflow-wrap:anywhere}
+.partner-profile-page .partner-calendar-task time{flex:none;white-space:nowrap;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-calendar-task.is-private>span,.partner-profile-page .partner-calendar-empty{color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-calendar-empty{margin:0;font-size:12px}
+.partner-profile-page .partner-calendar-agenda [hidden]{display:none!important}
+.partner-profile-page:not(.pc-self-profile) .partner-profile-layout .rhythm-advice{display:none!important}
+.partner-profile-page .partner-finance-inline{min-width:0;width:100%;margin-top:5px!important}
+.partner-profile-page .partner-finance-inline .partner-finance-limit{font-size:11px;color:var(--hero-muted);-webkit-text-fill-color:var(--hero-muted);line-height:1.4}
+.partner-profile-page .partner-finance-inline-row{display:flex;align-items:center;gap:7px;min-width:0}
+.partner-profile-page .partner-finance-inline .partner-finance-money{font-size:14px;line-height:1;flex:none}
+.partner-profile-page .partner-finance-inline .partner-finance-track{flex:1;min-width:0;margin:0;height:6px;background:rgba(255,255,255,.17)}
+.partner-profile-page .partner-finance-inline .partner-finance-percent{font-size:12px;font-weight:650;flex:none;color:var(--hero-text)!important;-webkit-text-fill-color:var(--hero-text)!important;font-variant-numeric:tabular-nums}
+.partner-profile-page .partner-finance-exhausted{display:block;color:#ff969e;-webkit-text-fill-color:#ff969e;font-size:10px;font-weight:650;margin-top:3px}
+.partner-profile-page .partner-finance-inline [hidden]{display:none!important}
+
+/* Health card: keep the original live cycle node and its hidden state. */
+.partner-profile-page .partner-today>.partner-health-subtitle{margin:0!important;padding:5px 0 0!important;border:0!important;font-size:12px!important;font-weight:650!important;color:var(--pp-muted)!important;-webkit-text-fill-color:var(--pp-muted)!important}
+.partner-profile-page .partner-today>.partner-health-subtitle+.profile-supplement-intakes{border-top:0!important;padding-top:5px!important}
+.partner-profile-page .partner-today>.home-cycle-summary{padding:10px 0!important;background:none!important;border-radius:0!important;box-shadow:none!important;border-top:1px solid var(--pp-edge)!important}
+.partner-profile-page .partner-today>.home-cycle-summary[hidden]{display:none!important}

@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),{JSDOM}=require('jsdom');
 const {partnerFinanceSummary}=require('../api/partner-finances.cjs');
 function fixture(){
- const dom=new JSDOM('<section class="partner-finances"><h2>Финансы</h2></section>');
+ const dom=new JSDOM('<div class="partner-finance-inline"></div>');
  const source=fs.readFileSync('public/partner-profile.js','utf8');
  const ctx=vm.createContext({document:dom.window.document,Intl,Date});
  vm.runInContext(source.slice(source.indexOf('function renderFinances('),source.indexOf('function birthdayInfo(')),ctx);

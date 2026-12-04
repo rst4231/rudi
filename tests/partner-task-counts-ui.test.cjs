@@ -2,32 +2,28 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM}=require('jsdom');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-for(const actor of ['Рустам','Диана'])test('partner task counts above supplements and safe remount: '+actor,async()=>{
- const dom=new JSDOM('<body data-app-tab="home"><section id="tile"><div class="profile-person-head"><div class="identity"><span class="partner-header-avatar">Фото</span><div class="person"><span id="partnerHeaderName">Партнёр</span></div></div></div><div class="profile-person-details"><div class="profile-supplement-intakes">БАДы партнёра</div></div></section></body>',{url:'https://rudi.test/',runScripts:'outside-only'});
+for(const actor of ['Рустам','Диана'])test('partner calendar replaces task table and restores Home nodes: '+actor,async()=>{
+ const dom=new JSDOM('<body data-app-tab="home"><section id="tile"><div class="profile-energy-strip">Энергия</div><div class="profile-person-head"><div class="identity"><span class="partner-header-avatar">Фото</span><div class="person"><span id="partnerHeaderName">Партнёр</span></div></div></div><div class="profile-person-details"><div class="profile-supplement-intakes">БАДы партнёра</div><div class="home-cycle-summary"><div class="home-cycle-insight">Цикл</div></div></div></section></body>',{url:'https://rudi.test/',runScripts:'outside-only'});
  const {window:w}=dom;w.scrollTo=()=>{};w.fetch=async()=>({ok:true,json:async()=>({ok:true})});
  w.eval(fs.readFileSync('public/partner-profile.js','utf8'));
- let data={ok:true,partner:actor,available:true,total:8,counts:{morning:2,day:1,evening:3},workplace:'coworking',tomorrow:{available:true,total:4,counts:{morning:1,day:0,evening:2},workplace:'home'},title:'Нельзя показывать'};
- w.RudiPartnerProfile.bind(w.document.querySelector('#tile'),actor,{balance:()=>0,loadWishes:async()=>[],loadTaskCounts:async()=>data});
- const open=()=>w.document.querySelector('.partner-header-avatar').click();
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ let calls=0;
+ w.RudiPartnerProfile.bind(w.document.querySelector('#tile'),actor,{balance:()=>0,loadWishes:async()=>[],loadPlans:async()=>{calls++;return {calendar:[{month:today.slice(0,7),sharedAvailable:true,privateAvailable:true,sharedTasks:[{date:today,startTime:'12:00',title:'Общее дело'}],privateTasks:[{date:today,startTime:'09:00',title:'Нельзя показывать'}]}]}},loadFinances:async()=>({partner:actor,budget:{plannedLimit:100,actualSpent:65}})});
  try{
-  open();await tick();await tick();
-  const card=w.document.querySelector('.partner-task-counts');assert.ok(card);
-  assert.ok(card.nextElementSibling.classList.contains('partner-today'));
-  assert.deepEqual([...card.querySelectorAll('[data-period]')].map(n=>n.textContent),['2','1','3','8','1','0','2','4']);
-  assert.deepEqual([...card.querySelectorAll('thead th')].map(n=>n.textContent),['','Утром','Днём','Вечером','Всего']);
-  assert.deepEqual([...card.querySelectorAll('tbody th[scope="row"]')].map(n=>n.firstChild.textContent),['Сегодня','Завтра']);
-  assert.deepEqual([...card.querySelectorAll('.partner-task-total')].map(n=>n.textContent),['8','4']);
-  assert.doesNotMatch(card.textContent,/Нельзя показывать/);
-  const places=[...card.querySelectorAll('.partner-task-workplace')];
-  if(actor==='Рустам'){
-   assert.deepEqual(places.map(node=>node.textContent),['Коворкинг','Дома']);assert.ok(places.every(node=>!node.hidden));
-  }else assert.ok(places.every(node=>node.hidden));
-  w.document.querySelector('.partner-profile-back').click();assert.equal(w.document.querySelectorAll('.partner-task-counts').length,0);
-  await tick();data={ok:true,partner:actor,available:false,counts:null,total:null};open();await tick();await tick();
-  assert.equal(w.document.querySelectorAll('.partner-task-counts').length,1);
-  assert.deepEqual([...w.document.querySelectorAll('[data-period]')].map(n=>n.textContent),['—','—','—','—','—','—','—','—']);
-  assert.match(w.document.querySelector('.partner-task-counts').textContent,/Не удалось/);
-  assert.ok([...w.document.querySelectorAll('.partner-task-workplace')].every(node=>node.hidden));
+  w.document.querySelector('.partner-header-avatar').click();await tick();await tick();
+  const page=w.document.querySelector('.partner-profile-page'),card=page.querySelector('.partner-plans');
+  assert.ok(card);assert.equal(page.querySelector('.partner-task-counts,.partner-energy-card,.partner-finances'),null);
+  assert.match(card.querySelector('[data-period="morning"]').textContent,/Личное дело09:00/);
+  assert.match(card.querySelector('[data-period="day"]').textContent,/Общее дело12:00/);
+  assert.doesNotMatch(card.textContent,/Нельзя показывать|Ближайший выходной/);
+  assert.equal(card.nextElementSibling.className,'partner-today');
+  assert.equal(page.querySelector('.partner-today h2').textContent,'Здоровье');
+  assert.ok(page.querySelector('.partner-today>.home-cycle-summary'));
+  assert.equal(page.querySelector('.partner-finance-inline .partner-finance-percent').textContent,'65%');
+  card.querySelector('.partner-calendar-next').click();assert.equal(calls,1);
+  w.document.querySelector('.partner-profile-back').click();assert.equal(w.document.querySelector('.partner-profile-page'),null);
+  assert.ok(w.document.querySelector('#tile .profile-energy-strip'));
+  assert.ok(w.document.querySelector('#tile .profile-person-details>.home-cycle-summary>.home-cycle-insight'));
  }finally{w.close()}
 });
 test('business table palette switches with theme and retains readable text contrast',()=>{

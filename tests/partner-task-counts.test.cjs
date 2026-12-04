@@ -149,3 +149,34 @@ for(const actor of ['Рустам','Диана'])test('Together tasks count for 
  assert.deepEqual(result.counts,{morning:0,day:1,evening:1});assert.equal(result.total,2);
  assert.deepEqual(result.tomorrow.counts,{morning:0,day:0,evening:1});assert.equal(result.tomorrow.total,1);
 });
+
+test('monthly partner tasks strictly redact private details and preserve shared titles',async()=>{
+ const f=fixture({personal:[
+ {id:'private-id',date:'2026-12-04',startTime:'9:30',endTime:'10:15',title:'СЕКРЕТ',description:'PRIVATE DESC',location:'PRIVATE LOCATION',checklist:[{title:'PRIVATE ITEM'}]},
+ {id:'untimed',date:'2026-12-04',allDay:true,title:'SECRET ALL DAY'},
+ {id:'completed',date:'2026-12-04',completed:true,title:'SECRET DONE'}],
+ shared:[
+ {id:'a',date:'2026-12-04',startTime:'12:00',title:'Вместе в магазин',personal:false,projectId:'native-shared'},
+ {id:'b',date:'2026-12-04',startTime:'18:00',title:'Только партнёр',responsible:'Диана',personal:false,projectId:'native-shared'},
+ {id:'c',date:'2026-12-04',title:'Чужое',responsible:'Рустам',personal:false,projectId:'native-shared'},
+ {id:'d',date:'2026-12-04',title:'PRIVATE LEAK',personal:true,projectId:'native-shared'}]});
+ const result=await f.partnerTaskCalendar('Рустам',{now:'2026-12-04T09:00:00Z'}),data=result.months[0];
+ assert.deepEqual(result.months.map(m=>m.month),['2026-12','2027-01']);
+ assert.deepEqual(data.privateTasks,[{date:'2026-12-04',startTime:'',endTime:''},{date:'2026-12-04',startTime:'09:30',endTime:'10:15'}]);
+ assert.deepEqual(data.sharedTasks.map(x=>x.title),['Вместе в магазин','Только партнёр']);
+ assert.doesNotMatch(JSON.stringify(result),/СЕКРЕТ|SECRET|PRIVATE|private-id|Чужое/);
+ await assert.rejects(()=>f.partnerTaskCalendar('Неизвестный',{now:'2026-12-04T09:00:00Z'}),/rudi-access-denied/);
+});
+test('monthly privacy projection keeps shared tasks on private source outage',async()=>{
+ const f=fixture({failure:true,shared:[{id:'a',date:'2026-12-04',title:'Встреча',personal:false,projectId:'native-shared'}]});
+ const result=await f.partnerTaskCalendar('Рустам',{now:'2026-12-04T09:00:00Z'}),data=result.months[0];
+ assert.equal(data.privateAvailable,false);assert.equal(data.sharedAvailable,true);assert.equal(data.sharedTasks[0].title,'Встреча');
+});
+test('monthly Rustam recurrence uses one personal source read for both months',async()=>{
+ const f=fixture({personal:[{id:'repeat',projectId:'own',title:'PRIVATE',status:0,startDate:'2026-12-01T09:00:00+0300',repeatFlag:'RRULE:FREQ=DAILY'}]});
+ const result=await f.partnerTaskCalendar('Диана',{now:'2026-12-31T12:00:00Z'});
+ assert.equal(f.calls.ticktick,1);
+ assert.ok(result.months[0].privateTasks.some(t=>t.date==='2026-12-31'));
+ assert.ok(result.months[1].privateTasks.some(t=>t.date==='2027-01-01'));
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE|repeat/);
+});

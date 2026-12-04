@@ -39,46 +39,99 @@
    return {date,day:index+1,weekday,working};
   });
  }
+ function partnerSelectedDay(data,date){
+  const month=(data.calendar||[]).find(m=>m.month===date.slice(0,7));
+  const groups={morning:[],day:[],evening:[],untimed:[]};
+  const normalize=value=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(value||''));return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,'0')+':'+m[2]:''};
+  for(const [privateTask,rows] of [[false,month?.sharedTasks],[true,month?.privateTasks]]){
+   for(const task of Array.isArray(rows)?rows:[]){
+    if(task.date!==date)continue;
+    const start=normalize(task.startTime),end=start?normalize(task.endTime):'',hour=start?+start.slice(0,2):-1;
+    const group=hour<0?'untimed':hour<12?'morning':hour<18?'day':'evening';
+    groups[group].push({title:privateTask?'Личное дело':String(task.title||'Совместное дело'),time:start+(end&&end!==start?'–'+end:''),privateTask});
+   }
+  }
+  for(const rows of Object.values(groups))rows.sort((a,b)=>a.time.localeCompare(b.time));
+  return {groups,sharedAvailable:month?.sharedAvailable===true,privateAvailable:month?.privateAvailable===true};
+ }
  function addPlans(page,actor,loadPlans){
   const card=document.createElement('section');card.className='partner-plans';
-  card.innerHTML='<h2>Календарь</h2><div class="partner-work-calendar"><div class="partner-calendar-navigation"><button type="button" class="partner-calendar-prev" aria-label="Предыдущий месяц">‹</button><strong class="partner-calendar-month" aria-live="polite"></strong><button type="button" class="partner-calendar-next" aria-label="Следующий месяц">›</button></div><div class="partner-calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="partner-calendar-grid" role="group" aria-label="Рабочие и выходные дни партнёра"></div><div class="partner-calendar-legend"><span data-kind="off">Выходные</span><span data-kind="work">Рабочие</span><span data-kind="unknown" hidden>Нет данных</span></div><p class="partner-calendar-status" role="status">Обновляю график…</p></div><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">☀</span><div><h3>Ближайший выходной</h3><p class="partner-day-off">Обновляю график…</p></div></div><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">♡</span><div><h3>Совместное событие</h3><p class="partner-next-event">Обновляю календарь…</p><small class="partner-event-time"></small></div></div>';
-  (page.querySelector('.partner-task-counts')||page.querySelector('.partner-hero')||page.querySelector('.profile-person-head')).after(card);
-  const off=card.querySelector('.partner-day-off'),event=card.querySelector('.partner-next-event'),time=card.querySelector('.partner-event-time');
+  card.innerHTML='<h2>Календарь</h2><div class="partner-work-calendar"><div class="partner-calendar-navigation"><button type="button" class="partner-calendar-prev" aria-label="Предыдущий месяц">‹</button><strong class="partner-calendar-month" aria-live="polite"></strong><button type="button" class="partner-calendar-next" aria-label="Следующий месяц">›</button></div><div class="partner-calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="partner-calendar-grid" role="group" aria-label="Рабочие и выходные дни партнёра"></div><div class="partner-calendar-legend"><span data-kind="off">Выходные</span><span data-kind="work">Рабочие</span><span data-kind="unknown" hidden>Нет данных</span></div><p class="partner-calendar-status" role="status">Обновляю график…</p></div><div class="partner-calendar-agenda"><h3 class="partner-calendar-selected" aria-live="polite"></h3><p class="partner-calendar-shift" hidden></p><p class="partner-calendar-agenda-status" role="status"></p><div class="partner-calendar-periods"></div></div><div class="partner-plan-row"><span class="partner-plan-icon" aria-hidden="true">♡</span><div><h3>Совместное событие</h3><p class="partner-next-event">Обновляю календарь…</p><small class="partner-event-time"></small></div></div>';
+  (page.querySelector('.partner-today')||page.querySelector('.partner-hero')).before(card);
+  const event=card.querySelector('.partner-next-event'),time=card.querySelector('.partner-event-time');
   const grid=card.querySelector('.partner-calendar-grid'),monthLabel=card.querySelector('.partner-calendar-month'),prev=card.querySelector('.partner-calendar-prev'),nextMonth=card.querySelector('.partner-calendar-next'),status=card.querySelector('.partner-calendar-status'),unknown=card.querySelector('[data-kind="unknown"]');
+  const agenda=card.querySelector('.partner-calendar-periods'),selectedLabel=card.querySelector('.partner-calendar-selected'),agendaStatus=card.querySelector('.partner-calendar-agenda-status'),shift=card.querySelector('.partner-calendar-shift');
   const dateLabel=date=>new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
-  let offset=0,data={},loaded=false,failed=false,loadedDay='',revision=0;
+  let offset=0,data={},loaded=false,failed=false,loadedDay='',revision=0,selected=partnerCalendarMonth().today;
+  function renderAgenda(){
+   selectedLabel.textContent=dateLabel(selected);
+   const detail=partnerSelectedDay(data,selected);
+   const work=data.work?.days?.find(day=>day.date===selected);
+   const ranges=(work?.events||[]).filter(row=>!row.allDay&&/^\d{2}:\d{2}$/.test(row.startTime||'')&&/^\d{2}:\d{2}$/.test(row.endTime||'')).map(row=>row.startTime+'–'+row.endTime);
+   shift.textContent=actor==='Диана'&&work?.working===true?(ranges.join(', ')||'Рабочий день'):'';
+   shift.hidden=!shift.textContent;
+   agendaStatus.textContent=!loaded?'Загружаю дела…':failed||!detail.sharedAvailable&&!detail.privateAvailable?'Не удалось загрузить дела':!detail.sharedAvailable?'Совместный календарь недоступен':!detail.privateAvailable?'Личный календарь недоступен':'';
+   agendaStatus.hidden=!agendaStatus.textContent;
+   agenda.replaceChildren();
+   for(const [key,label] of [['morning','Утро'],['day','День'],['evening','Вечер'],['untimed','Без времени']]){
+    const rows=detail.groups[key];
+    if(key==='untimed'&&!rows.length)continue;
+    const section=document.createElement('section');section.className='partner-calendar-period';section.dataset.period=key;
+    const head=document.createElement('h4');head.textContent=label;section.append(head);
+    if(!rows.length){const empty=document.createElement('p');empty.className='partner-calendar-empty';empty.textContent=!loaded?'…':detail.sharedAvailable&&detail.privateAvailable?'Нет дел':'Нет доступных дел';section.append(empty)}
+    for(const task of rows){
+     const row=document.createElement('div');row.className='partner-calendar-task';if(task.privateTask)row.classList.add('is-private');
+     const name=document.createElement('span');name.textContent=task.title;row.append(name);
+     if(task.time){const clock=document.createElement('time');clock.textContent=task.time;row.append(clock)}
+     section.append(row);
+    }
+    agenda.append(section);
+   }
+  }
+  function select(date){
+   selected=date;
+   for(const cell of grid.querySelectorAll('button[data-date]')){const on=cell.dataset.date===selected;cell.classList.toggle('is-selected',on);cell.setAttribute('aria-pressed',String(on))}
+   renderAgenda();
+  }
   function renderCalendar(){
    const {today,month}=partnerCalendarMonth(new Date(),offset),days=partnerCalendarDays(actor,data,month);
+   if(!selected.startsWith(month+'-'))selected=month===today.slice(0,7)?today:month+'-01';
    monthLabel.textContent=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z')).replace(/ г\.$/,'');
    prev.disabled=offset===0;nextMonth.disabled=offset===1;grid.replaceChildren();
+   const monthData=(data.calendar||[]).find(row=>row.month===month);
+   const busy=new Set([...(monthData?.sharedTasks||[]),...(monthData?.privateTasks||[])].map(row=>row.date));
    const gap=days.length?(days[0].weekday+6)%7:0;
    for(let i=0;i<gap;i++){const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');grid.append(blank)}
    for(const day of days){
-    const cell=document.createElement('span'),kind=day.working===true?'work':day.working===false?'off':'unknown';
-    cell.className='partner-calendar-day';cell.dataset.kind=kind;cell.dataset.date=day.date;cell.textContent=String(day.day);
+    const cell=document.createElement('button'),kind=day.working===true?'work':day.working===false?'off':'unknown';
+    cell.type='button';cell.className='partner-calendar-day';cell.dataset.kind=kind;cell.dataset.date=day.date;cell.textContent=String(day.day);
     if(day.date===today){cell.classList.add('is-today');cell.setAttribute('aria-current','date')}
-    const label=dateLabel(day.date)+' · '+(kind==='off'?'Выходной':kind==='work'?'Рабочий день':'Нет данных');cell.title=label;cell.setAttribute('aria-label',label);grid.append(cell);
+    if(busy.has(day.date))cell.classList.add('has-tasks');
+    const label=dateLabel(day.date)+' · '+(kind==='off'?'Выходной':kind==='work'?'Рабочий день':'Нет данных')+(busy.has(day.date)?' · Есть дела':'');cell.title=label;cell.setAttribute('aria-label',label);
+    cell.addEventListener('click',()=>select(day.date));grid.append(cell);
    }
    const missing=days.some(day=>day.working===null);
    unknown.hidden=!missing;
    status.textContent=actor==='Рустам'?'График 5/2':!loaded?'Обновляю график…':missing?(failed?'Не удалось обновить график':days.every(day=>day.working===null)?'График на этот месяц недоступен':'Часть графика недоступна'):data.work?.staleMonths?.includes(month)?'Сохранённый график · не удалось обновить':'';
-   status.hidden=!status.textContent;
+   status.hidden=!status.textContent;select(selected);
   }
   prev.addEventListener('click',()=>{if(offset>0){offset--;renderCalendar()}});
   nextMonth.addEventListener('click',()=>{if(offset<1){offset++;renderCalendar()}});
   function refresh(){
    const {today}=partnerCalendarMonth();
    if(today===loadedDay)return;
-   if(loadedDay&&today.slice(0,7)!==loadedDay.slice(0,7))offset=0;
+   if(loadedDay&&today.slice(0,7)!==loadedDay.slice(0,7)){
+    offset=0;selected=today;
+    if(typeof active!=='undefined'&&active?.page===page){renderFinances(page,null,actor);void active.updateFinance?.()}
+   }else if(selected===loadedDay)selected=today;
    loadedDay=today;const token=++revision;loaded=false;failed=false;data={};renderCalendar();
    Promise.resolve().then(()=>loadPlans?.()).then(value=>{
     if(!card.isConnected||token!==revision)return;
     data=value||{};loaded=true;renderCalendar();
     const next=selectPartnerPlans(actor,data);
-    off.textContent=next.dayOff?dateLabel(next.dayOff)+(next.dayOffToday?' (сегодня)':next.dayOffTomorrow?' (завтра)':'')+(actor==='Рустам'?' · По графику 5/2':''):data?.work?.configured?'В календаре пока нет выходных':'График пока недоступен';
-    event.textContent=next.event?.title||(data?.shared?.connected===false?'Совместный календарь не подключён':data?.shared?.unavailable?'Не удалось обновить календарь':'Пока нет совместных событий');
+    event.textContent=next.event?.title||(data?.shared?.unavailable?'Не удалось обновить календарь':data?.shared?.connected===false?'Совместный календарь не подключён':'Пока нет совместных событий');
     time.textContent=next.event?[dateLabel(next.event.date),next.event.time].filter(Boolean).join(' · '):'';
-   }).catch(()=>{if(card.isConnected&&token===revision){loaded=true;failed=true;renderCalendar();off.textContent='Не удалось обновить график';event.textContent='Не удалось обновить календарь';time.textContent=''}});
+   }).catch(()=>{if(card.isConnected&&token===revision){loaded=true;failed=true;renderCalendar();event.textContent='Не удалось обновить календарь';time.textContent=''}});
   }
   refresh();
   if(typeof active!=='undefined'&&active?.page===page)active.refreshPlans=refresh;
@@ -182,7 +235,7 @@
  function composePage(page,energy,advice,details){
   const parts=[],groups=[],layout=page.querySelector('.partner-profile-layout');
   const move=(node,target)=>{if(!node)return;const marker=document.createComment('partner-group');node.before(marker);parts.push({node,marker});target.append(node)};
-  if(energy){const group=document.createElement('section');group.className='partner-energy-card';energy.before(group);group.append(energy);if(advice)group.append(advice)}
+
   const meditation=details.querySelector('.meditation-partner-summary:not(.home-partner-last-expense)'),habits=details.querySelector('.profile-partner-habits-summary'),expense=details.querySelector('.home-partner-last-expense'),intakes=details.querySelector('.profile-supplement-intakes');
   const hero=document.createElement('section');hero.className='partner-hero';hero.setAttribute('aria-label','Обзор партнёра');
   const bubbles=document.createElement('div');bubbles.className='partner-hero-bubbles';
@@ -213,35 +266,41 @@
    if(late)move(late,meditationChip);
   });observer.observe(details,{childList:true});
   if(habits)observer.observe(habits,{childList:true,subtree:true,characterData:true});
-  const today=document.createElement('section');today.className='partner-today';today.innerHTML='<h2>БАДы</h2>';
+  const today=document.createElement('section');today.className='partner-today';today.innerHTML='<h2>Здоровье</h2><h3 class="partner-health-subtitle">БАДы</h3>';
   if(intakes)intakes.before(today);else details.append(today);groups.push(today);
   if(habits){habits.classList.remove('profile-partner-habits-summary');habits.classList.add('partner-habits-plain');}
   move(intakes,today);
-  const finances=document.createElement('section');finances.className='partner-finances';
-  finances.innerHTML='<h2>Финансы</h2><div class="partner-finance-live-data" hidden style="display:none"></div>';
-  today.after(finances);groups.push(finances);
+  const finances=document.createElement('div');finances.className='partner-finance-inline';
+  finances.innerHTML='<div class="partner-finance-limit" role="status">Загружаю лимит…</div><div class="partner-finance-live-data" hidden style="display:none"></div>';
+  const person=hero.querySelector('.person');
+  (person||hero).append(finances);groups.push(finances);
   move(expense,finances.querySelector('.partner-finance-live-data'));
   const cycle=details.querySelector('.home-cycle-summary');
-  if(cycle){const more=document.createElement('details');more.className='partner-cycle-more';more.innerHTML='<summary>Подробнее о самочувствии</summary>';cycle.append(more);groups.push(more);for(const node of [...cycle.querySelectorAll('.home-cycle-insight')])move(node,more)}
+  if(cycle){
+   move(cycle,today);
+   const more=document.createElement('details');more.className='partner-cycle-more';more.innerHTML='<summary>Подробнее о самочувствии</summary>';cycle.append(more);groups.push(more);
+   for(const node of [...cycle.querySelectorAll('.home-cycle-insight')])move(node,more);
+  }
   const birthday=page.querySelector('.partner-birthday'),wishes=page.querySelector('.partner-profile-wishes');
   const gifts=document.createElement('section');gifts.className='partner-gifts';gifts.innerHTML='<h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z"/></svg>Подарки</h2>';birthday.before(gifts);gifts.append(birthday,wishes);
   return {parts,groups,heroObserver:observer,restoreHalo};
  }
  function renderFinances(page,data,actor){
-  const card=page.querySelector('.partner-finances');if(!card)return;
+  const card=page.querySelector('.partner-finance-inline');if(!card)return;
   if(data?.partner&&data.partner!==actor)return;
   let limitStatus=card.querySelector('.partner-finance-limit');
-  if(!limitStatus){limitStatus=document.createElement('div');limitStatus.className='partner-finance-limit';limitStatus.setAttribute('role','status');card.querySelector('h2').after(limitStatus)}
+  if(!limitStatus){limitStatus=document.createElement('div');limitStatus.className='partner-finance-limit';limitStatus.setAttribute('role','status');card.prepend(limitStatus)}
   const planned=Number(data?.budget?.plannedLimit),spent=Number(data?.budget?.actualSpent);
   const available=Boolean(data?.budget)&&data.budget.limitConfigured!==false&&data.budget.actualSpent!=null&&Number.isFinite(planned)&&planned>0&&Number.isFinite(spent);
   limitStatus.hidden=false;
   if(!available){limitStatus.replaceChildren();const info=document.createElement('span');info.className='partner-finance-percent';info.textContent=data?.budget&&Number.isFinite(planned)&&planned===0?'Лимит не задан':'Данные временно недоступны';limitStatus.append(info);return}
   if(available){const ratio=Math.max(0,spent/planned*100),exhausted=ratio>=100,percent=exhausted?Math.round(ratio):Math.min(99,Math.round(ratio));
-   limitStatus.replaceChildren();const head=document.createElement('div');head.className='partner-finance-budget-head';
-   const title=document.createElement('strong');title.textContent=exhausted?'Лимит исчерпан':'';
-   const number=document.createElement('span');number.className='partner-finance-percent';number.textContent=percent+'%';head.append(title,number);
+   limitStatus.replaceChildren();const head=document.createElement('div');head.className='partner-finance-inline-row';
+   const icon=document.createElement('span');icon.className='partner-finance-money';icon.textContent='💰';icon.setAttribute('aria-hidden','true');
+   const number=document.createElement('span');number.className='partner-finance-percent';number.textContent=percent+'%';
    const track=document.createElement('div');track.className='partner-finance-track';track.dataset.level=exhausted?'full':ratio>=75?'mid':'low';track.setAttribute('role','progressbar');track.setAttribute('aria-label','Использовано от лимита');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(Math.min(100,percent)));
-   const fill=document.createElement('i');fill.style.width=Math.min(100,ratio)+'%';track.append(fill);limitStatus.append(head,track);
+   const fill=document.createElement('i');fill.style.width=Math.min(100,ratio)+'%';track.append(fill);head.append(icon,track,number);limitStatus.append(head);
+   if(exhausted){const title=document.createElement('strong');title.className='partner-finance-exhausted';title.textContent='Лимит исчерпан';limitStatus.append(title)}
   }
  }
  function birthdayInfo(actor,now=new Date()){
@@ -268,7 +327,7 @@
  }
  async function addPartnerDetails(page,actor){
   const person=page.querySelector('.partner-hero .person');if(!person)return;
-  const row=document.createElement('div');row.className='partner-body-metrics';row.hidden=true;person.append(row);
+  const row=document.createElement('div');row.className='partner-body-metrics';row.hidden=true;const finances=person.querySelector('.partner-finance-inline');if(finances)finances.before(row);else person.append(row);
   const card=document.createElement('section');card.className='partner-positive-emotions';
   card.innerHTML='<h2>Динамика позитивных эмоций</h2><p role="status">Загружаю динамику…</p><svg viewBox="0 0 350 168" role="img" aria-label="Динамика позитивных эмоций '+actor+' с датами" hidden></svg>';
   (page.querySelector('.partner-gifts')||page.querySelector('#partnerNoteTile')||page.querySelector('.partner-today')).after(card);
@@ -371,7 +430,7 @@
    for(const stale of details.querySelectorAll('.partner-plans'))stale.remove();
    const head=tile.querySelector('.profile-person-head');
    const advice=details.querySelector('.rhythm-advice');
-   const slots=[energy,advice,head,details].filter(Boolean).map(node=>{const marker=document.createComment('partner-content');node.before(marker);const style=node.getAttribute('style');node.removeAttribute('style');return {node,marker,style}});
+   const slots=[head,details].filter(Boolean).map(node=>{const marker=document.createComment('partner-content');node.before(marker);const style=node.getAttribute('style');node.removeAttribute('style');return {node,marker,style}});
    const page=document.createElement('section');page.className='rudi-meditation-page partner-profile-page';
    page.dataset.noPullRefresh='true';page.dataset.noSwipeBack='true';
    page.setAttribute('aria-label','Профиль: '+actor);
@@ -392,24 +451,24 @@
    active={tile,details,slots,paints,page,trigger,actor,hidden:tile.hidden,scroll:window.scrollY,updateBalance};
    tile.hidden=true;
    details.hidden=false;
-   if(energy)energy.hidden=false;
+
    page.querySelector('.partner-profile-layout').append(...slots.map(slot=>slot.node));
    document.body.append(page);
    active.wishesReady=addWishes(page,actor,loadWishes,openWish);
    active.updateBirthday=addBirthday(page,actor);
    active.birthdayTimer=setInterval(()=>{active?.updateBirthday?.();if(active?.page===page&&!page.hidden&&!document.hidden)active.refreshPlans?.()},60000);
    addCbtStatus(page,actor,loadCbtStatus);
-   Object.assign(active,composePage(page,energy,advice,details));
+   Object.assign(active,composePage(page,null,null,details));
    let plansPromise,plansDay;
    const sharedPlans=()=>{
     const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow'}).format(Date.now());
     if(day!==plansDay){plansDay=day;plansPromise=Promise.resolve().then(()=>loadPlans?.())}
     return plansPromise;
    };
-   active.groups.push(addTaskCounts(page,actor,loadTaskCounts,sharedPlans));
+
    active.unmountPresence=window.RudiPresence?.mountProfile(page.querySelector('.partner-hero .person'),actor);
    const today=page.querySelector('.partner-today'),note=window.RudiHomeNote?.mountPartner?.();
-   if(today&&note)(page.querySelector('.partner-finances')||today).after(note);
+   if(today&&note)today.after(note);
    active.updateFinance=()=>Promise.resolve().then(()=>loadFinances?.()).then(data=>{if(page.isConnected)renderFinances(page,data,actor)}).catch(()=>{if(page.isConnected)renderFinances(page,null,actor)});
    void active.updateFinance();
    void addPartnerDetails(page,actor);
@@ -453,9 +512,9 @@
   const visible=document.body.dataset.appTab==='home';
   active.page.hidden=!visible;
   document.body.classList.toggle('partner-profile-open',visible);
-  if(visible){active.refreshTaskCounts?.();active.refreshPlans?.()}
+  if(visible)active.refreshPlans?.()
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){active?.updateBirthday?.();active?.refreshTaskCounts?.();active?.refreshPlans?.()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){active?.updateBirthday?.();active?.refreshPlans?.()}});
  document.addEventListener('keydown',event=>{if(active&&!active.page.hidden&&event.key==='Escape')close()});
  new MutationObserver(()=>{if(active)close(true)}).observe(document.body,{attributes:true,attributeFilter:['data-rudi-actor']});
  async function openWish(actor,{id='',text=''}={}){

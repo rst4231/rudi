@@ -17,7 +17,7 @@ test('tomorrow uses the Moscow calendar across a month boundary',()=>{
  assert.equal(ctx.selectPartnerPlans('Диана',data,new Date('2026-10-31T20:59:00Z')).dayOffTomorrow,true);
  assert.equal(ctx.selectPartnerPlans('Диана',data,new Date('2026-10-31T21:00:00Z')).dayOffTomorrow,false);
  assert.equal(ctx.selectPartnerPlans('Диана',data,new Date('2026-10-30T12:00:00Z')).dayOffTomorrow,false);
- assert.ok(s.includes("next.dayOffTomorrow?' (завтра)':''"));
+ assert.doesNotMatch(s.slice(s.indexOf(' function addPlans('),s.indexOf(' function addTaskCounts(')),/Ближайший выходной/);
 });
 
 test('partner calendar handles weekends, actual shifts, missing data and Moscow month rollover',()=>{
@@ -25,4 +25,10 @@ test('partner calendar handles weekends, actual shifts, missing data and Moscow 
  const shifts=ctx.partnerCalendarDays('Диана',{work:{configured:true,days:[{date:'2026-12-01',working:false},{date:'2026-12-02',working:true}]}},'2026-12');assert.equal(shifts[0].working,false);assert.equal(shifts[1].working,true);assert.equal(shifts[2].working,null);
  assert.equal(ctx.partnerCalendarDays('Диана',{},'2028-02').length,29);
  assert.equal(ctx.partnerCalendarMonth(new Date('2026-12-31T21:00:00Z')).month,'2027-01');assert.equal(ctx.partnerCalendarMonth(new Date('2026-12-31T20:59:00Z'),1).month,'2027-01');
+});
+
+test('selected day groups private times without using their names and sorts shared tasks',()=>{
+ const data={calendar:[{month:'2026-12',sharedAvailable:true,privateAvailable:true,sharedTasks:[{date:'2026-12-04',startTime:'12:00',title:'Общее'},{date:'2026-12-05',startTime:'12:00',title:'Другой день'}],privateTasks:[{date:'2026-12-04',startTime:'09:15',endTime:'10:00',title:'СЕКРЕТ'},{date:'2026-12-04',startTime:'18:00',title:'СЕКРЕТ'},{date:'2026-12-04',title:'СЕКРЕТ'}]}]};
+ const out=ctx.partnerSelectedDay(data,'2026-12-04');
+ assert.equal(out.groups.morning[0].title,'Личное дело');assert.equal(out.groups.morning[0].time,'09:15–10:00');assert.equal(out.groups.day[0].title,'Общее');assert.equal(out.groups.evening[0].title,'Личное дело');assert.equal(out.groups.untimed[0].title,'Личное дело');assert.doesNotMatch(JSON.stringify(out),/СЕКРЕТ|Другой день/);
 });

@@ -98,4 +98,38 @@ async function partnerTaskCounts(actor,options={}){
  }
  return result;
 }
-module.exports={partnerTaskCounts};
+// Private calendar titles, identifiers, notes and locations never cross this boundary.
+function calendarTime(value){
+ const match=/^(\d{1,2}):(\d{2})$/.exec(String(value||''));
+ return match&&+match[1]<24&&+match[2]<60?match[1].padStart(2,'0')+':'+match[2]:'';
+}
+function partnerCalendarRows(events,month,partner,shared){
+ const result=[],seen=new Set(),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7),0)).getUTCDate();
+ for(const event of Array.isArray(events)?events:[]){
+  const date=String(event?.date||'');
+  if(!date.startsWith(month+'-')||!/^\d{4}-\d{2}-\d{2}$/.test(date)||+date.slice(-2)<1||+date.slice(-2)>last||event.completed||event.deleted||Number(event.status||0)!==0)continue;
+  if(event.responsible&&event.responsible!==partner)continue;
+  if(shared&&(event.personal!==false||event.privateLocal||event.projectId!=='native-shared'))continue;
+  const key=event.id||event.seriesId;
+  if(key){const occurrence=String(key)+'@'+date;if(seen.has(occurrence))continue;seen.add(occurrence)}
+  const startTime=event.allDay?'':calendarTime(event.startTime),endTime=startTime?calendarTime(event.endTime):'';
+  const safe={date,startTime,endTime};
+  if(shared){safe.title=String(event.title||'Совместное дело');safe.assigned=Boolean(event.responsible);}
+  result.push(safe);
+ }
+ return result.sort((a,b)=>(a.date+' '+(a.startTime||'00:00')).localeCompare(b.date+' '+(b.startTime||'00:00')));
+}
+async function partnerTaskCalendar(actor,options={}){
+ if(!['Рустам','Диана'].includes(actor))throw Error('rudi-access-denied');
+ const partner=actor==='Рустам'?'Диана':'Рустам',now=new Date(options.now||Date.now()),today=calendarDateKey(now);
+ const next=new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),1)).toISOString().slice(0,7);
+ const source=partner==='Рустам'?rustamTasks(options):null;
+ const months=await Promise.all([today.slice(0,7),next].map(async month=>{
+  const [personal,shared]=await Promise.allSettled([personalEvents(partner,month,now,options,source),occurrences(month,partner,options)]);
+  return {month,privateAvailable:personal.status==='fulfilled',sharedAvailable:shared.status==='fulfilled',
+   privateTasks:personal.status==='fulfilled'?partnerCalendarRows(personal.value,month,partner,false):[],
+   sharedTasks:shared.status==='fulfilled'?partnerCalendarRows(shared.value,month,partner,true):[]};
+ }));
+ return {ok:true,partner,months};
+}
+module.exports={partnerTaskCounts,partnerTaskCalendar,partnerCalendarRows};

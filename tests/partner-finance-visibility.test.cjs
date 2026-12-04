@@ -4,7 +4,7 @@ test('partner page hides expense and largest purchase while preserving the live 
  const document=dom.window.document,source=fs.readFileSync('public/partner-profile.js','utf8'),ctx=vm.createContext({document,MutationObserver:dom.window.MutationObserver});
  vm.runInContext(source.slice(source.indexOf(' function composePage('),source.indexOf(' function renderFinances(')),ctx);
  const page=document.querySelector('#page'),details=page.querySelector('.profile-person-details'),expense=details.querySelector('.home-partner-last-expense');
- const result=ctx.composePage(page,null,null,details),card=page.querySelector('.partner-finances');
+ const result=ctx.composePage(page,null,null,details),card=page.querySelector('.partner-finance-inline');
  assert.equal(card.querySelector('.partner-finance-last,.partner-finance-largest'),null);assert.ok(expense.closest('[hidden]'));assert.equal(dom.window.getComputedStyle(expense.parentElement).display,'none');
  for(const {node,marker} of result.parts)marker.replaceWith(node);for(const group of result.groups)group.remove();result.heroObserver.disconnect();
  assert.equal(details.querySelector('.home-partner-last-expense'),expense);assert.equal(expense.closest('[hidden]'),null);dom.window.close();

@@ -11124,28 +11124,25 @@
 
       async function loadPartnerProfilePlans(actor){
         const viewer=currentActor,today=todayState().key,months=[today.slice(0,7),calendarMonthShift(today,1).slice(0,7)];
-        const results=await Promise.all(months.map(async month=>{
-          const base={initData:telegramInitData(),backupToken:currentStateBackupToken,view:'month',month};
-          const [work,shared]=await Promise.allSettled([
-            actor==='Диана'?fetchCalendarJson('work-calendar:'+month,'/api/work-calendar',base,60000):Promise.resolve(null),
-            fetchCalendarJson('ticktick-calendar:'+month+':shared','/api/ticktick/calendar',{...base,scope:'shared'},60000)
-          ]);
-          return {work:work.status==='fulfilled'?work.value:null,shared:shared.status==='fulfilled'?shared.value:null};
-        }));
+        const [workResults,taskResult]=await Promise.all([
+          Promise.allSettled(months.map(month=>actor==='Диана'?fetchCalendarJson('work-calendar:'+month,'/api/work-calendar',{initData:telegramInitData(),backupToken:currentStateBackupToken,view:'month',month},60000):Promise.resolve(null))),
+          managedJsonRequest('partner-task-calendar:'+viewer+':'+today,'/api/partner-message?rudiAction=partner-task-calendar',{body:{initData:telegramInitData()},ttlMs:0,timeoutMs:25000}).catch(()=>null)
+        ]);
         if(currentActor!==viewer)throw Error('actor-changed');
-        return {work:{configured:results.some(r=>r.work?.configured),days:results.flatMap(r=>r.work?.configured?(r.work.days||[]):[]),staleMonths:months.filter((month,index)=>results[index].work?.stale===true)},shared:{connected:results.some(r=>r.shared?.connected!==false&&r.shared?.days),unavailable:results.some(r=>!r.shared||r.shared?.ok===false),days:results.flatMap(r=>r.shared?.days||[])}};
+        const work=workResults.map(r=>r.status==='fulfilled'?r.value:null);
+        const calendar=taskResult?.ok&&taskResult.partner===actor&&Array.isArray(taskResult.months)?taskResult.months:[];
+        const together=new Map();
+        for(const month of calendar)for(const task of month.sharedTasks||[]){
+          if(task.assigned)continue;
+          if(!together.has(task.date))together.set(task.date,{date:task.date,events:[]});
+          together.get(task.date).events.push({...task,allDay:!task.startTime});
+        }
+        return {work:{configured:work.some(r=>r?.configured),days:work.flatMap(r=>r?.configured?(r.days||[]):[]),staleMonths:months.filter((month,index)=>work[index]?.stale===true)},calendar,shared:{connected:calendar.some(m=>m.sharedAvailable),unavailable:calendar.length!==months.length||calendar.some(m=>!m.sharedAvailable),days:[...together.values()]}};
       }
 
       function bindHomePartnerProfile(section,actor){
         if(!section?.querySelector('#partnerHeaderName')||!window.RudiPartnerProfile)return false;
         window.RudiPartnerProfile.bind(section,actor,{
-          loadTaskCounts:async()=>{
-            const viewer=currentActor;
-            const data=await managedJsonRequest('partner-task-counts:'+viewer,'/api/partner-message?rudiAction=partner-task-counts',{
-              body:{initData:telegramInitData()},ttlMs:0,timeoutMs:15000});
-            if(currentActor!==viewer||data.partner!==actor)throw Error('actor-changed');
-            return data;
-          },
           loadFinances:()=>loadHomePartnerFinance(),
           openStars:actor=>openScoreModal(actor,{history:true}),
           loadPlans:()=>loadPartnerProfilePlans(actor),
