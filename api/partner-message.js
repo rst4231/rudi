@@ -541,7 +541,7 @@ async function sendWishlistNotificationToPartner(owner, text, options = {}) {
 
 function dailyQuestionAnswerNotificationText(actor) {
   const action=actor==='Диана'?'Диана ответила':'Рустам ответил';
-  return '💬 <b>'+action+' на вопрос дня</b>\n\n<i>Сам ответ скрыт. Он откроется в РуДи, когда ответите вы оба.</i>';
+  return '💬 <b>'+action+' на вопрос недели</b>\n\n<i>Сам ответ скрыт. Он откроется в РуДи, когда ответите вы оба.</i>';
 }
 
 async function sendDailyQuestionAnswerNotification(actor,options={}) {
@@ -556,7 +556,7 @@ async function sendDailyQuestionAnswerNotification(actor,options={}) {
     const action=actor==='Диана'?'ответила':'ответил';
     const sendPush=options.sendPushNotificationImpl||sendPushNotification;
     const result=await sendPush(recipient,{
-      title:'💬 Ответ на вопрос дня',
+      title:'💬 Ответ на вопрос недели',
       body:actor+' '+action+'. Сам ответ откроется в РуДи, когда ответите вы оба.',
       tag:'daily-question',
       url:'/?tab=home&item=daily-question',
@@ -4307,7 +4307,7 @@ async function handleRudiAction(req, res, action, options = {}) {
         const activityRow={
           type:'daily-question',
           actor,
-          text:actor+' '+activityVerb(actor,'ответил','ответила')+' на вопрос дня',
+          text:actor+' '+activityVerb(actor,'ответил','ответила')+' на вопрос недели',
           icon:'💬',
           targetTab:'home',
           dedupeKey:'daily-question:'+actor+':'+view.date,

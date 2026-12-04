@@ -1,3 +1,119 @@
+const QUESTION_FORMS=Object.freeze({
+  "хотел": [
+    "хотел",
+    "хотела"
+  ],
+  "пригласил": [
+    "пригласил",
+    "пригласила"
+  ],
+  "решился": [
+    "решился",
+    "решилась"
+  ],
+  "рискнул": [
+    "рискнул",
+    "рискнула"
+  ],
+  "провёл": [
+    "провёл",
+    "провела"
+  ],
+  "устроил": [
+    "устроил",
+    "устроила"
+  ],
+  "предложил": [
+    "предложил",
+    "предложила"
+  ],
+  "выбрал": [
+    "выбрал",
+    "выбрала"
+  ],
+  "думал": [
+    "думал",
+    "думала"
+  ],
+  "сделал": [
+    "сделал",
+    "сделала"
+  ],
+  "мечтал": [
+    "мечтал",
+    "мечтала"
+  ],
+  "показал": [
+    "показал",
+    "показала"
+  ],
+  "попробовал": [
+    "попробовал",
+    "попробовала"
+  ],
+  "рассказал": [
+    "рассказал",
+    "рассказала"
+  ],
+  "подарил": [
+    "подарил",
+    "подарила"
+  ],
+  "заметил": [
+    "заметил",
+    "заметила"
+  ],
+  "почувствовал": [
+    "почувствовал",
+    "почувствовала"
+  ],
+  "гордился": [
+    "гордился",
+    "гордилась"
+  ],
+  "готов": [
+    "готов",
+    "готова"
+  ],
+  "рад": [
+    "рад",
+    "рада"
+  ],
+  "ним": [
+    "ней",
+    "ним"
+  ],
+  "него": [
+    "неё",
+    "него"
+  ],
+  "ему": [
+    "ей",
+    "ему"
+  ],
+  "он": [
+    "она",
+    "он"
+  ],
+  "его": [
+    "её",
+    "его"
+  ]
+});
+function renderQuestionForActor(value,actor){
+  const text=String(value||'');
+  return text.replace(/\{([^{}]+)\}/g,(match,key)=>QUESTION_FORMS[key]?.[actor==='Диана'?1:0]||match);
+}
+function validQuestionTemplate(value){
+  const text=String(value||'');
+  if(text.length<12||text.length>220||!text.endsWith('?')||/[{}]/.test(text.replace(/\{([^{}]+)\}/g,(m,key)=>QUESTION_FORMS[key]?'':m)))return false;
+  const bare=text.replace(/\{[^{}]+\}/g,'');
+  // New text must use explicit tokens for personal past tense and third-person references.
+  const words=bare.toLocaleLowerCase('ru-RU').match(/[а-яё]+/g)||[];
+  const gendered=new Set(Object.values(QUESTION_FORMS).flat());
+  if(words.some(word=>gendered.has(word)))return false;
+  return true;
+}
 const DEFAULT_MODEL = 'openai/gpt-oss-20b';
 
 function cleanText(value,max=500){
@@ -63,14 +179,16 @@ function prompt(history=[],retry=false){
   const previous=source.map(row=>cleanText(row?.question||row,220)).filter(Boolean).slice(0,300);
   const recentThemes=[...new Set(source.map(row=>cleanText(row?.theme,60)).filter(Boolean).slice(0,5))];
   return [
-    'Ты создаёшь «Вопрос дня» для пары Рустама и Дианы в приложении РуДи.',
+    'Ты создаёшь «Вопрос недели» для пары Рустама и Дианы в приложении РуДи.',
     'Сгенерируй ровно один новый вопрос на русском языке.',
-    'Он должен быть коротким, естественным, интересным для обоих и таким, чтобы каждый мог ответить самостоятельно.',
-    'Темы чередуй: мечты, планы, путешествия, еда, новые впечатления, совместный быт, забавные предпочтения, воспоминания, забота, досуг, желания, отношения и будущее.',
+    'Это не анкета и не упражнение по психологии. Вопрос должен помогать паре узнавать друг друга, обсуждать реальные желания и планы, вспоминать хорошие моменты. Обращайся на ты к одному человеку. Один смысл для обоих.',
+    'Чередуй темы: конкретные совместные планы, поездки, свидания, отношения, тёплые воспоминания, забота, мечты, совместные привычки, смешные ситуации, уют дома и будущее. Избегай случайных вопросов про запахи, цвета, вымышленные титулы и бессмысленные метафоры.',
     'Не превращай каждый вопрос в серьёзную психологию. Чередуй лёгкие, тёплые, смешные и более содержательные вопросы.',
     'Не задавай вопросы о сексе, здоровье, политике, деньгах, конфликтах, ревности, травмах или других чувствительных темах.',
     'Не спрашивай то, что требует обязательного правильного ответа или вынуждает критиковать партнёра.',
-    'Формулировка — одно предложение, обычно 7–22 слова. Без вступления, пояснений, Markdown и вариантов ответа.',
+    'Формулировка — один естественный вопрос, обычно 8–24 слова, заканчивается вопросительным знаком. Не используй вы, мы, я, со мной или наш: вопрос задаёт приложение, а не партнёр.',
+    'Используй только следующие маркеры рода: '+Object.keys(QUESTION_FORMS).map(key=>'{'+key+'}').join(', ')+'. Они автоматически склоняются для читающего и его партнёра. Не пиши эти слова без фигурных скобок. Для остальных глаголов используй нейтральное настоящее время или инфинитив, избегай форм прошедшего времени, кратких прилагательных и гендерных местоимений без маркеров.',
+    'Пример корректного формата: Куда бы ты {хотел} уехать с {ним} на несколько дней? Другой пример: Какой совместный момент тебе хочется повторить? Не копируй примеры.',
     'Новый вопрос не должен повторять прошлый вопрос ни дословно, ни по смыслу, ни простой перефразировкой.',
     retry?'Предыдущая попытка была слишком похожа на старый вопрос. Смени и тему, и саму идею вопроса.':'',
     recentThemes.length?'Не используй сейчас одну из последних тем: '+recentThemes.join(', ')+'.':'',
@@ -127,7 +245,8 @@ async function generateDailyQuestion(history=[],options={}){
       const question=cleanText(parsed?.question,220);
       const theme=cleanText(parsed?.theme,60);
       if(question.length<12)throw new Error('daily-question-ai-too-short');
-      if(prior.some(row=>similarQuestion(question,row.question)))throw new Error('daily-question-ai-repeat');
+      if(!validQuestionTemplate(question))throw new Error('daily-question-ai-grammar');
+      if(prior.some(row=>similarQuestion(renderQuestionForActor(question,'Рустам'),renderQuestionForActor(row.question,'Рустам'))))throw new Error('daily-question-ai-repeat');
       if(recentThemes.size&&recentThemes.has(normalized(theme)))throw new Error('daily-question-ai-theme-repeat');
       return {question,theme,model:DEFAULT_MODEL,provider:'groq'};
     }catch(error){
@@ -138,4 +257,4 @@ async function generateDailyQuestion(history=[],options={}){
   }
   throw lastError||new Error('daily-question-ai-no-unique-question');
 }
-module.exports={DEFAULT_MODEL,cleanText,normalized,tokens,charNgrams,jaccard,similarQuestion,prompt,generateDailyQuestion};
+module.exports={QUESTION_FORMS,renderQuestionForActor,validQuestionTemplate,DEFAULT_MODEL,cleanText,normalized,tokens,charNgrams,jaccard,similarQuestion,prompt,generateDailyQuestion};

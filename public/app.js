@@ -10655,8 +10655,8 @@
                 '<button id="settingsRewardNotificationsToggle" class="market-ticker-toggle" type="button" role="switch" aria-checked="true" aria-label="Уведомления о наградах"><span class="market-ticker-toggle-thumb" aria-hidden="true"></span></button>'+
               '</div>'+
               '<div class="home-settings-row">'+
-                '<div class="home-settings-copy"><strong>Ответ на вопрос дня</strong><small>Присылать push, когда партнёр ответил</small></div>'+
-                '<button id="settingsDailyQuestionNotificationToggle" class="market-ticker-toggle" type="button" role="switch" aria-checked="true" aria-label="Уведомления об ответе партнёра на вопрос дня"><span class="market-ticker-toggle-thumb" aria-hidden="true"></span></button>'+
+                '<div class="home-settings-copy"><strong>Ответ на вопрос недели</strong><small>Присылать push, когда партнёр ответил</small></div>'+
+                '<button id="settingsDailyQuestionNotificationToggle" class="market-ticker-toggle" type="button" role="switch" aria-checked="true" aria-label="Уведомления об ответе партнёра на вопрос недели"><span class="market-ticker-toggle-thumb" aria-hidden="true"></span></button>'+
               '</div>'+
               '<div class="home-settings-row">'+
                 '<div class="home-settings-copy"><strong>Гуляние с Лулу</strong><small>Push, когда партнёр отметил прогулку с Лулу</small></div>'+
@@ -19262,7 +19262,7 @@
         }catch(error){
           if(actor!==currentActor)return null;
           if(!cached){
-            if(loading){loading.hidden=false;loading.textContent='Не удалось загрузить вопрос дня. Попробуем при следующем обновлении.';}
+            if(loading){loading.hidden=false;loading.textContent='Не удалось загрузить вопрос недели. Попробуем при следующем обновлении.';}
             if(content)content.hidden=true;
           }else{
             const status=document.getElementById('dailyQuestionStatus');

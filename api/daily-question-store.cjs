@@ -1,5 +1,5 @@
 const { createStrictRuntimeCache } = require('./strict-runtime-cache.cjs');
-const { generateDailyQuestion } = require('./daily-question-ai.cjs');
+const { generateDailyQuestion, renderQuestionForActor } = require('./daily-question-ai.cjs');
 const { reserveDailyQuestion } = require('./daily-question-reserve.cjs');
 
 const NAMESPACE='rudi-daily-question-v1';
@@ -38,6 +38,10 @@ function shiftDateKey(key,days){
   const date=new Date(String(key)+'T12:00:00Z');
   date.setUTCDate(date.getUTCDate()+Number(days||0));
   return date.toISOString().slice(0,10);
+}
+function weekStart(key){
+  const date=new Date(key+'T12:00:00Z');
+  return shiftDateKey(key,-((date.getUTCDay()+6)%7));
 }
 function rowKey(date){return 'day:'+date}
 function cleanAnswer(value){
@@ -92,7 +96,7 @@ function questionView(row,actor){
   const revealed=Boolean(mine&&partnerAnswer);
   return {
     date:normalized.date,
-    question:normalized.question,
+    question:normalized.question?{...normalized.question,text:renderQuestionForActor(normalized.question.text,actor)}:null,
     actor,
     partner,
     mineAnswered:Boolean(mine),
@@ -123,7 +127,7 @@ async function waitForDailyQuestion(cache,date,options={}){
 function canRotate(row,today){
  if(!ACTORS.every(actor=>row.answers[actor]))return false;
  const completed=ACTORS.map(actor=>row.answers[actor].answeredAt).filter(value=>Number.isFinite(Date.parse(value))).map(value=>dateKey(value)).sort().at(-1);
- return Boolean(completed&&completed<today);
+ return Boolean(completed&&weekStart(completed)<weekStart(today));
 }
 async function currentQuestion(cache,today,options){
  const pointer=await cache.get(ACTIVE_KEY);
@@ -149,7 +153,7 @@ async function ensureDailyQuestion(options={}){
     const existing=normalizeRow(await cache.get(rowKey(date)),date);
     if(existing.question?.text)return pinCurrent(cache,existing);
 
-    const lockKey='generation-lock:'+date;
+    const lockKey='generation-lock:'+weekStart(date);
     if(typeof cache.setIfAbsent==='function'){
       const acquired=await cache.setIfAbsent(lockKey,{
         date,
@@ -266,7 +270,7 @@ async function answerDailyQuestion(actor,value,options={}){
 function resetMutationQueueForTests(){mutationTail=Promise.resolve()}
 module.exports={
   NAMESPACE,HISTORY_NAMESPACE,DAY_TTL_SECONDS,HISTORY_TTL_SECONDS,HISTORY_KEY,MAX_HISTORY,
-  dateKey,shiftDateKey,normalizeRow,normalizeHistory,questionView,
+  dateKey,shiftDateKey,weekStart,normalizeRow,normalizeHistory,questionView,
   ensureDailyQuestion,readDailyQuestion,readDailyQuestionCached,answerDailyQuestion,resetMutationQueueForTests,
 };
 

@@ -68,7 +68,7 @@ test('answers stay hidden until both answer and reset with next daily question',
     theme:'планы',model:'test',provider:'test',
   });
   const day1=Date.parse('2026-09-26T12:00:00Z');
-  const day2=Date.parse('2026-09-27T12:00:00Z');
+  const day2=Date.parse('2026-09-28T12:00:00Z');
   const common={dailyQuestionCache:cache,generateQuestion:generator};
 
   const initial=await readDailyQuestion('Рустам',{...common,now:day1});
@@ -168,3 +168,15 @@ test('queued answer is attached to its original question and replay is idempoten
   assert.equal((await readDailyQuestion('Рустам',{...common,now:second})).mineAnswered,true);
 });
 
+
+
+test('weekly question shares one identity and renders correct Russian gender',async()=>{
+ const {renderQuestionForActor,validQuestionTemplate}=require('../api/daily-question-ai.cjs');
+ const {weekStart,questionView}=require('../api/daily-question-store.cjs');
+ const template='Куда бы ты {хотел} уехать с {ним}?';
+ assert.ok(validQuestionTemplate(template));assert.equal(renderQuestionForActor(template,'Рустам'),'Куда бы ты хотел уехать с ней?');assert.equal(renderQuestionForActor(template,'Диана'),'Куда бы ты хотела уехать с ним?');
+ assert.equal(validQuestionTemplate('Куда бы ты хотел уехать с ним?'),false);assert.equal(validQuestionTemplate('Куда бы ты {unknown} уехать?'),false);
+ const row={date:'2026-12-04',question:{id:'shared',text:template},answers:{}};
+ const a=questionView(row,'Рустам'),b=questionView(row,'Диана');assert.equal(a.question.id,b.question.id);assert.notEqual(a.question.text,b.question.text);assert.equal(a.answers,null);
+ assert.equal(weekStart('2026-12-06'),'2026-11-30');assert.equal(weekStart('2026-12-07'),'2026-12-07');
+});

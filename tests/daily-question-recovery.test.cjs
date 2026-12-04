@@ -8,7 +8,7 @@ test('provider failure still creates one shared daily question and rotates witho
  assert.ok(first.question.text.length>=12);assert.equal((await readDailyQuestion('Диана',day1)).question.id,first.question.id);assert.equal(calls,1);
  await answerDailyQuestion('Рустам','Ответ за вчера',day1);
  await answerDailyQuestion('Диана','Мой ответ',day1);
- const next=await readDailyQuestion('Рустам',{...common,now:Date.parse('2026-11-06T05:00:00Z')});
+ const next=await readDailyQuestion('Рустам',{...common,now:Date.parse('2026-11-09T05:00:00Z')});
  assert.notEqual(next.question.text,first.question.text);assert.equal(next.mineAnswered,false);assert.equal((await common.dailyQuestionCache.get('day:2026-11-05')).answers['Рустам'].text,'Ответ за вчера');
 });
 test('generation failure while online does not claim the device is offline',async()=>{
