@@ -1,17 +1,16 @@
 {
-  "current": "v4.113",
-  "versionBranch": "release/rudi-4.113-telegram-actions",
+  "current": "v4.114",
+  "versionBranch": "release/rudi-4.114-telegram-cleanup",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.112",
+  "basedOnProduction": "v4.113",
   "notes": [
-    "Восемь быстрых кнопок Telegram и дополнительные текстовые команды.",
-    "Подключение в общих настройках RUDI, возможность подключить обоих партнёров.",
-    "Убираем отдельный список команд Telegram при подключении, без фоновых запросов."
+    "При следующей команде удаляются предыдущие команды и ответы RUDI в том же личном чате.",
+    "Сохраняются уведомления и остальные сообщения. Удаление выполняется одним вызовом Telegram API."
   ],
   "changes": [
-    "On-demand Telegram command dispatch, actor-scoped data and device access, reusable keyboard, settings relocation."
+    "Per-chat short-lived command message IDs, batched deletion after successful reply, safe handling of concurrent commands."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
