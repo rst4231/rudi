@@ -1,17 +1,19 @@
 {
   "current": "v4.107",
-  "versionBranch": "release/rudi-4.107-render-stability",
+  "versionBranch": "release/rudi-4.107-stability-notes-games",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
   "basedOnProduction": "v4.106",
   "notes": [
     "Плавная прокрутка и переходы без лишних пересчётов размеров и повторных анимаций.",
-    "Фоновые обновления распределены по времени; списки дел и календарь партнёра пропускают неизменившиеся данные."
+    "Фоновые обновления распределены по времени; списки дел и календарь партнёра пропускают неизменившиеся данные.",
+    "Кнопка заметок в верхней панели, три игры отдельным блоком под заметками, индикатор изменений общих заметок."
   ],
   "changes": [
     "Coalesced viewport measurements, immediate compositor-friendly iOS navigation, deduplicated motion and agenda rendering.",
-    "Interaction-aware staggered refresh and reduced weather particles; no new API requests."
+    "Interaction-aware staggered refresh and reduced weather particles; no new API requests.",
+    "Direct game launch with existing game status badge; shared note change metadata on existing home-get/list requests."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

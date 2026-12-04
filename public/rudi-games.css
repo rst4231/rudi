@@ -182,8 +182,8 @@ html[data-theme="dark"] .rudi-duel-finish{color:#ffa8be;border-color:rgba(252,13
 /* Home game status: nonnumeric dot, kept INSIDE the icon edge.
    A global .rudi-home-games span rule uses !important font-size,
    so the badge needs explicit isolation and no inherited type styles. */
-#rudiHomeGamesButton{position:relative!important;overflow:visible!important}
-#rudiHomeGamesButton > .rudi-games-alert{
+#rudiHomeBattleButton{position:relative!important;overflow:visible!important}
+#rudiHomeBattleButton > .rudi-games-alert{
  display:block!important;position:absolute!important;z-index:10!important;
  top:5px!important;right:5px!important;bottom:auto!important;left:auto!important;
  box-sizing:border-box!important;width:13px!important;height:13px!important;
@@ -197,7 +197,7 @@ html[data-theme="dark"] .rudi-duel-finish{color:#ffa8be;border-color:rgba(252,13
  box-shadow:0 0 0 1px rgba(238,52,83,.14)!important;
  transform:none!important;overflow:hidden!important;pointer-events:none!important;
 }
-#rudiHomeGamesButton > .rudi-games-alert[hidden]{display:none!important}
+#rudiHomeBattleButton > .rudi-games-alert[hidden]{display:none!important}
 .rudi-games-page .rudi-game-card{position:relative}
 .rudi-game-card .rudi-game-card-copy{display:grid;gap:5px;flex:1;min-width:0}
 .rudi-game-card .rudi-game-live-chip{
@@ -593,3 +593,19 @@ body:not(.rudi-games-open) .rudi-battle-vessel *::after{visibility:hidden!import
 .rudi-memory-key{min-height:51px;border:1px solid var(--game-border);border-radius:13px;background:var(--game-card);color:inherit;font-size:21px;font-weight:700;cursor:pointer;touch-action:manipulation}
 .rudi-memory-key:active{transform:scale(.97)}
 .rudi-memory-key[data-memory-key="Готово"]{font-size:13px;background:rgba(96,139,226,.24)}
+
+/* Home game shortcuts: independent card directly after the pinned note. */
+.rudi-home-game-block{box-sizing:border-box;width:100%;padding:12px;border:1px solid var(--line,rgba(128,128,128,.18));border-radius:18px;background:var(--surface-strong,var(--surface,#fff));color:var(--text);min-width:0}
+html[data-theme="dark"] .rudi-home-game-block{background:var(--surface-strong,var(--surface,#1c2029))}
+.rudi-home-game-block[hidden]{display:none!important}
+.rudi-home-game-block h2{font-size:15px;line-height:1.3;margin:0 0 11px;font-weight:700;color:inherit}
+.rudi-home-game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rudi-home-game-grid button{appearance:none;display:grid;justify-items:center;align-content:center;gap:7px;min-width:0;min-height:84px;border:1px solid var(--line,rgba(128,128,128,.16));border-radius:13px;padding:8px 3px;background:var(--surface,rgba(128,128,128,.06));color:inherit;cursor:pointer;touch-action:manipulation}
+.rudi-home-game-grid button strong{font:600 11px/1.2 system-ui;text-align:center;white-space:normal}
+.rudi-home-game-grid .rudi-game-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;font:700 26px/1 system-ui;color:#4264a6;background:#e6edff}
+.rudi-home-game-grid .thinking{color:#7854ab;background:#f0e7fc}
+.rudi-home-game-grid .battle{color:#227c83;background:#ddf2f1}
+html[data-theme="dark"] .rudi-home-game-grid .memory{color:#aec6ff;background:#2c3b59}
+html[data-theme="dark"] .rudi-home-game-grid .thinking{color:#d8b8ff;background:#423254}
+html[data-theme="dark"] .rudi-home-game-grid .battle{color:#94dbdc;background:#24464b}
+@media(prefers-reduced-motion:no-preference){.rudi-home-game-grid button{transition:transform 140ms ease,opacity 140ms ease}.rudi-home-game-grid button:active{transform:scale(.97)}}

@@ -155,23 +155,28 @@ function duelStart(){
  duelSession=window.crypto?.randomUUID?.()||('game'+Date.now()+'_'+Math.random().toString(36).slice(2));
  duelLastHeartbeat=0;duelRender();void duelPoll();
 }
-function open(){
+let directLaunch=false,homeScroll=0;
+function open(game='') {
  const active=document.body?.dataset?.rudiActor;
  if(!active)return;
  if(!page)ensurePage();
+ if(page.hidden)homeScroll=window.scrollY||0;
+ directLaunch=['memory','thinking','battleship'].includes(game);
  page.hidden=false;document.body.classList.add('rudi-games-open');
- window.scrollTo({top:0,behavior:'instant'});menu();haptic();
+ if(directLaunch){clearTimeout(memoryTimer);memoryTimer=null;stopDuel();window.RudiGameExtras?.stop?.();if(game==='memory'){level=1;memoryShow()}else window.RudiGameExtras?.openGame?.(game)}else menu();
+ haptic();
 }
 function close(){
  stopDuel();window.RudiGameExtras?.stop?.();if(!page)return;page.hidden=true;document.body.classList.remove('rudi-games-open');
- clearTimeout(memoryTimer);memoryTimer=null;mode='home';
+ clearTimeout(memoryTimer);memoryTimer=null;mode='home';directLaunch=false;
+ window.scrollTo({top:homeScroll,behavior:'instant'});
 }
 function ensurePage(){
  page=document.createElement('section');page.id='rudiGamesPage';page.className='rudi-games-page';page.hidden=true;
  page.setAttribute('aria-label','Игры и тренажёры');
  page.innerHTML='<header class="rudi-app-page-head rudi-games-head"><button id="rudiGamesBack" class="rudi-app-page-back" type="button" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div><h1 id="rudiGamesTitle">Игры и тренажёры</h1><small id="rudiGamesSubtitle"></small></div></header><div id="rudiGamesContent" class="rudi-games-content"></div>';
  document.body.appendChild(page);
- $('rudiGamesBack').addEventListener('click',()=>{if(mode==='home')close();else menu()});
+ $('rudiGamesBack').addEventListener('click',()=>{if(directLaunch||mode==='home')close();else menu()});
  page.addEventListener('click',e=>{
    const game=e.target.closest('[data-rudi-game]')?.dataset?.rudiGame;
    if(game==='memory'){level=1;memoryShow();return}
@@ -181,19 +186,37 @@ function ensurePage(){
    const duel=e.target.closest('[data-duel-action]');if(duel){void duelAction(duel.dataset.duelAction);return}
    if(window.RudiGameExtras?.onClick?.(e))return;
  });
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&page&&!page.hidden){if(mode==='home')close();else menu()}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&page&&!page.hidden){if(directLaunch||mode==='home')close();else menu()}});
  let edge=null;
  page.addEventListener('touchstart',e=>{const t=e.touches[0];edge=t&&t.clientX<55?{x:t.clientX,y:t.clientY}:null},{passive:true});
  page.addEventListener('touchend',e=>{
   const t=e.changedTouches[0];if(!edge||!t)return;const dx=t.clientX-edge.x,dy=t.clientY-edge.y;edge=null;
-  if(dx>90&&Math.abs(dy)<65){if(mode==='home')close();else menu()}
+  if(dx>90&&Math.abs(dy)<65){if(directLaunch||mode==='home')close();else menu()}
  },{passive:true});
 }
+function syncHomeBlock(){
+ const note=$('dynamicHomeNoteTile')||$('homeNoteTile');
+ if(!note?.parentElement)return;
+ let card=$('rudiHomeGamesBlock');
+ if(!card){
+  card=document.createElement('section');card.id='rudiHomeGamesBlock';card.className='rudi-home-game-block';
+  card.dataset.appTabSection='home';card.setAttribute('aria-label','Игры');
+  card.innerHTML='<h2>Игры</h2><div class="rudi-home-game-grid"><button type="button" data-home-game="memory"><span class="rudi-game-icon memory" aria-hidden="true">◎</span><strong>Память</strong></button><button type="button" data-home-game="thinking"><span class="rudi-game-icon thinking" aria-hidden="true">◈</span><strong>Мышление</strong></button><button type="button" id="rudiHomeBattleButton" data-home-game="battleship"><span class="rudi-game-icon battle" aria-hidden="true">⚓</span><strong>Морской бой</strong></button></div>';
+  card.addEventListener('click',event=>{const game=event.target.closest?.('[data-home-game]')?.dataset.homeGame;if(game)open(game)});
+ }
+ if(card.previousElementSibling!==note||card.parentElement!==note.parentElement)note.after(card);
+ const visible=['Рустам','Диана'].includes(actor())&&document.body.classList.contains('auth-ok')&&(!document.body.dataset.appTab||document.body.dataset.appTab==='home');
+ if(card.hidden===visible)card.hidden=!visible;
+ window.RudiGameExtras?.renderBadges?.();
+}
 function ensureShortcut(){
- // Games remain available in the top shortcut bar; remove the duplicate in Quick Access.
  $('rudiGamesHomeButton')?.remove();
  $('rudiGamesQuickButton')?.remove();
+ syncHomeBlock();
 }
+document.addEventListener('rudi:home-order-change',syncHomeBlock);
+window.addEventListener('rudi:app-tab-change',syncHomeBlock);
+window.addEventListener('rudi:auth-ready',syncHomeBlock);
 document.addEventListener('rudi:home-tiles-ready',()=>{ensureShortcut();openDuelDeepLink()});
 function openDuelDeepLink(){
  if(new URLSearchParams(window.location.search).get('game')!=='duel')return;
@@ -211,6 +234,6 @@ window.addEventListener('pagehide',()=>{if(mode==='duel')stopDuel()});
 window.addEventListener('online',()=>{if(mode==='duel')queueDuelPoll(150)});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{ensureShortcut();openDuelDeepLink()},{once:true});
 else{ensureShortcut();openDuelDeepLink()}
-window.RudiGames={open,close,menu,header,section,actor,safe,stats,save,
+window.RudiGames={open,close,menu,header,section,actor,safe,stats,save,syncHomeBlock,
  getPage:()=>page,getMode:()=>mode,setMode:value=>{mode=value}};
 })();

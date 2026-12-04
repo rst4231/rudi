@@ -23,14 +23,14 @@ function statusText(name){
  const x=status[name];return !x?.active?'':x.turn===actor()?'Твой ход':'Игра начата';
 }
 function renderBadges(){
- const btn=$('rudiHomeGamesButton');
+ const btn=$('rudiHomeBattleButton');
  if(btn){
   const total=sum(),mine=myTurns();
   btn.classList.toggle('rudi-games-has-badge',mine>0);
   let badge=btn.querySelector('.rudi-games-alert');
   if(!badge){badge=document.createElement('i');badge.className='rudi-games-alert';badge.setAttribute('aria-hidden','true');btn.append(badge)}
   badge.hidden=mine===0;badge.textContent='';
-  btn.title=mine?'Игры · твой ход':total?'Игры · партия начата':'Игры';
+  btn.title=mine?'Морской бой · твой ход':total?'Морской бой · партия начата':'Морской бой';
   btn.setAttribute('aria-label',btn.title);
  }
  if(g()?.getMode?.()==='home'){
