@@ -78,7 +78,7 @@
     if(key==='untimed'&&!rows.length)continue;
     const section=document.createElement('section');section.className='partner-calendar-period';section.dataset.period=key;
     const head=document.createElement('h4');head.textContent=label;section.append(head);
-    if(!rows.length){const empty=document.createElement('p');empty.className='partner-calendar-empty';empty.textContent=!loaded?'…':detail.sharedAvailable&&detail.privateAvailable?'Нет дел':'Нет доступных дел';section.append(empty)}
+    if(!rows.length){const empty=document.createElement('p');empty.className='partner-calendar-empty';empty.textContent=!loaded?'…':detail.sharedAvailable&&detail.privateAvailable?'—':'Нет доступных дел';if(loaded&&detail.sharedAvailable&&detail.privateAvailable)empty.setAttribute('aria-label','Нет дел');section.append(empty)}
     for(const task of rows){
      const row=document.createElement('div');row.className='partner-calendar-task';if(task.privateTask)row.classList.add('is-private');
      const name=document.createElement('span');name.textContent=task.title;row.append(name);

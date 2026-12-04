@@ -1,18 +1,16 @@
 {
-  "current": "v4.101",
-  "versionBranch": "release/rudi-4.101-partner-agenda",
+  "current": "v4.102",
+  "versionBranch": "release/rudi-4.102-compact-partner-agenda",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.100",
+  "basedOnProduction": "v4.101",
   "notes": [
-    "Календарь и дела партнёра объединены; личные дела передаются без названий. Лимит расходов перенесён под параметры партнёра, отдельные блоки энергии и финансов удалены. БАДы и цикл объединены в карточку «Здоровье»."
+    "Белая компактная область дел выбранного дня, тонкие разделители и прочерк в пустых периодах. Цветной календарь и конфиденциальность личных дел сохранены."
   ],
   "changes": [
-    "Selected-day agenda with morning/day/evening and untimed items.",
-    "Server-side private time-only projection, actor-authenticated month calendar.",
-    "Compact budget row below partner metrics; preserve live Home nodes and remove energy card from detail page.",
-    "Combine supplements and existing cycle section into one health card."
+    "Compact two-column selected-day agenda, white in light mode and theme-aware in dark mode.",
+    "Use a dash for confirmed empty periods; keep loading and unavailable states explicit."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

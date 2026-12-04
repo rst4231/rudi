@@ -721,18 +721,20 @@ html[data-theme="dark"] .partner-profile-page .partner-work-calendar{--calendar-
 .partner-profile-page .partner-calendar-day{appearance:none;-webkit-appearance:none;padding:0;cursor:pointer;touch-action:manipulation;position:relative;font-family:inherit}
 .partner-profile-page .partner-calendar-day.is-selected{outline:2px solid var(--pp-blue);outline-offset:-2px;box-shadow:0 0 0 1px var(--pp-blue)}
 .partner-profile-page .partner-calendar-day.has-tasks::after{content:'';position:absolute;bottom:3px;left:50%;width:4px;height:4px;border-radius:50%;background:currentColor;transform:translateX(-50%)}
-.partner-profile-page .partner-calendar-agenda{border-top:1px solid var(--pp-edge);padding:11px 0 3px;display:grid;gap:8px;min-width:0}
+.partner-profile-page .partner-calendar-agenda{border-top:1px solid var(--pp-edge);padding:9px 10px 5px;display:grid;gap:4px;min-width:0;background:var(--pp-panel);border-radius:0 0 12px 12px;box-sizing:border-box}
+html:not([data-theme="dark"]) .partner-profile-page .partner-calendar-agenda{background:#fff}
 .partner-profile-page .partner-calendar-selected{margin:0;font-size:14px;font-weight:700;text-transform:capitalize}
 .partner-profile-page .partner-calendar-shift,.partner-profile-page .partner-calendar-agenda-status{margin:0;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
-.partner-profile-page .partner-calendar-periods{display:grid;gap:7px;min-width:0}
-.partner-profile-page .partner-calendar-period{padding:9px 10px;border:1px solid var(--pp-edge);border-radius:11px;min-width:0}
-.partner-profile-page .partner-calendar-period h4{margin:0 0 5px;font-size:11px;font-weight:700;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
-.partner-profile-page .partner-calendar-task{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:5px 0;font-size:12px;line-height:1.4;min-width:0}
-.partner-profile-page .partner-calendar-task+.partner-calendar-task{border-top:1px solid var(--pp-edge)}
+.partner-profile-page .partner-calendar-periods{display:grid;gap:0;min-width:0}
+.partner-profile-page .partner-calendar-period{display:grid;grid-template-columns:52px minmax(0,1fr);column-gap:7px;align-items:start;padding:5px 0;border:0;border-radius:0;background:transparent;min-width:0}
+.partner-profile-page .partner-calendar-period+.partner-calendar-period{border-top:1px solid var(--pp-edge)}
+.partner-profile-page .partner-calendar-period h4{grid-column:1;grid-row:1;margin:0;padding:2px 0;font-size:11px;line-height:1.35;font-weight:650;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
+.partner-profile-page .partner-calendar-task{grid-column:2;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;padding:1px 0;font-size:12px;line-height:1.4;min-width:0}
+.partner-profile-page .partner-calendar-task+.partner-calendar-task{border-top:1px solid var(--pp-edge);margin-top:3px;padding-top:4px}
 .partner-profile-page .partner-calendar-task>span{min-width:0;overflow-wrap:anywhere}
 .partner-profile-page .partner-calendar-task time{flex:none;white-space:nowrap;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
 .partner-profile-page .partner-calendar-task.is-private>span,.partner-profile-page .partner-calendar-empty{color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
-.partner-profile-page .partner-calendar-empty{margin:0;font-size:12px}
+.partner-profile-page .partner-calendar-empty{grid-column:2;margin:0;padding:1px 0;font-size:12px;line-height:1.4}
 .partner-profile-page .partner-calendar-agenda [hidden]{display:none!important}
 .partner-profile-page:not(.pc-self-profile) .partner-profile-layout .rhythm-advice{display:none!important}
 .partner-profile-page .partner-finance-inline{min-width:0;width:100%;margin-top:5px!important}
