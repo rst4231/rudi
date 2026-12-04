@@ -1,18 +1,16 @@
 {
-  "current": "v4.111",
-  "versionBranch": "release/rudi-4.111-year-recap-dates",
+  "current": "v4.112",
+  "versionBranch": "release/rudi-4.112-telegram-light",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.110",
+  "basedOnProduction": "v4.111",
   "notes": [
-    "Расширенные персональные итоги по всем доступным журналам и разделам.",
-    "Один защищённый запрос при открытии; периоды хранения подписаны; выбор раздела.",
-    "Повторный показ итогов 30 и 31 декабря, актуальный пересчёт при открытии; скрытие 1 января по Москве."
+    "Управление светом через обычный текст и нижнее меню Telegram.",
+    "Однократный выбор устройств освещения в умном доме."
   ],
   "changes": [
-    "Server-side aggregate-only recap with per-actor access, independent source failures and group navigation.",
-    "Two campaign windows with scheduled visibility transitions and daily in-memory reset."
+    "Authenticated Telegram webhook, per-actor light allowlist, duplicate message protection and reply keyboard."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

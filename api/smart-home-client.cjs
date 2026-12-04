@@ -442,6 +442,8 @@ async function handleSmartHomeRequest(req, res) {
       })});
     }
 
+    if (operation === 'telegram-light-settings' || operation === 'telegram-light-enable') return require('./telegram-light.cjs').setup(req,res,session);
+
     if (operation === 'switch') {
       const result = await switchSmartHomeDevice(body.deviceId, body.deviceName, body.value, session.actor);
       return res.status(200).json({ok:true,...result});

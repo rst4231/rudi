@@ -710,3 +710,5 @@ body[data-app-tab="smart-home"]{padding-top:max(28px,env(safe-area-inset-top),va
 .smart-home-summary-status{font-size:11px;line-height:1.4;color:#ffb8ab}
 .smart-home-summary-status[hidden]{display:none!important}
 .smart-home-page-updated{display:block;margin:0 0 10px;color:var(--muted);font-size:11px}
+
+.smart-home-telegram-light{margin:12px 0;padding:12px;border:1px solid var(--border,rgba(128,128,128,.22));border-radius:16px;background:var(--card,transparent)}.smart-home-telegram-light summary{cursor:pointer;font-size:14px;font-weight:650}.smart-home-telegram-light-body{display:grid;gap:10px;margin-top:12px}.smart-home-telegram-light-body p{margin:0;font-size:12px;line-height:1.45;color:var(--muted,var(--text))}.smart-home-telegram-light-body label{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px}.smart-home-telegram-light-body input{width:18px;height:18px;accent-color:#6585f5}.smart-home-telegram-light-body button{min-height:44px;width:100%}

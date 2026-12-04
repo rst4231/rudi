@@ -223,6 +223,7 @@ async function handler(req, res) {
     if (req.query?.route === 'uni-mileage') return require('./car-uni-mileage.cjs').handleUniMileageRequest(req,res);
     if (req.query?.route === 'recommendations') return handleRecommendations(req, res);
     if (req.query?.route === 'telegram') {
+      if (await require('./telegram-light.cjs').handle(req,{token:resolveTelegramBotToken(process.env),fetchImpl:nativeFetch,env:process.env})) return res.status(200).json({ok:true,handled:'telegram-light'});
       if (await handleFeedbackCallback(req, { token: resolveTelegramBotToken(process.env), fetchImpl: nativeFetch, env: process.env })) {
         return res.status(200).json({ ok: true, handled: 'feedback' });
       }

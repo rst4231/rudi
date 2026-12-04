@@ -735,8 +735,31 @@
     }
   }
 
+  function candidates(devices,actor){const seen=new Set();return (Array.isArray(devices)?devices:[]).filter(d=>{const name=String(d?.name||'').toLowerCase().replace(/ё/g,'е'),type=String(d?.type||'');if(!/^[A-Za-z0-9_-]{8,100}$/.test(d?.id||'')||seen.has(d.id)||!name||!d.capabilities?.some(c=>c.type==='devices.capabilities.on_off'))return false;if(/камера|camera|наушник|колонка|обогрев|увлажнител|кондиционер|вентилятор|пылесос|чайник|холодильник|телевизор|сервер|роутер|стиральн|бойлер|утюг|печь|микроволнов|насос|аквариум/u.test(name)||actor==='Диана'&&name.trim()==='переключатель')return false;if(!/^devices\.types\.(?:light|switch|socket)(?:\.|$)/.test(type))return false;seen.add(d.id);return true})}
+  function suggested(d){return /^devices\.types\.light(?:\.|$)/.test(d.type)||/(?:^|[^а-яa-z])(?:свет|освещение|подсветка|торшер|люстра|лампа|лампочка|светильник|бра|ночник|лента)(?=$|[^а-яa-z])/u.test(d.name.toLowerCase().replace(/ё/g,'е'))}
+  function mountTelegramLightMenu(){
+    const anchor=document.getElementById('smartHomeStatus');if(!anchor||document.getElementById('smartHomeTelegramLight'))return;
+    const panel=document.createElement('details');panel.id='smartHomeTelegramLight';panel.className='smart-home-telegram-light';
+    const title=document.createElement('summary');title.textContent='💡 Меню света в Telegram';
+    const body=document.createElement('div');body.className='smart-home-telegram-light-body';panel.append(title,body);anchor.after(panel);
+    let epoch=0;
+    panel.addEventListener('toggle',async()=>{
+      const ticket=++epoch;if(!panel.open)return;const actor=String(document.body.dataset.rudiActor||'');body.textContent='Загружаю настройки…';
+      try{
+        const saved=await api('telegram-light-settings');if(ticket!==epoch||actor!==document.body.dataset.rudiActor)return;
+        body.replaceChildren();const tip=document.createElement('p');tip.textContent='Отметь только устройства освещения. Обычные розетки и переключатели не выбраны автоматически.';body.append(tip);
+        const rows=candidates(state.data?.devices,actor),chosen=new Set(Array.isArray(saved.ids)?saved.ids:rows.filter(suggested).map(x=>x.id));
+        for(const d of rows){const row=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=chosen.has(d.id);check.value=d.id;row.append(check,document.createTextNode(d.name));body.append(row)}
+        const status=document.createElement('p');status.setAttribute('role','status');const b=document.createElement('button');b.type='button';b.className='smart-home-scenario';b.textContent='Подключить меню в Telegram';b.disabled=!rows.length||controlsOffline();
+        b.onclick=async()=>{if(actor!==document.body.dataset.rudiActor)return;const ids=[...body.querySelectorAll('input:checked')].map(x=>x.value);if(!ids.length){status.textContent='Выбери устройства.';return}b.disabled=true;status.textContent='Подключаю…';try{await api('telegram-light-enable',{deviceIds:ids});if(ticket===epoch&&actor===document.body.dataset.rudiActor)status.textContent='Готово. Вернись в чат с RUDI.'}catch(e){if(ticket===epoch)status.textContent=String(e.message).includes('webhook-unknown')?'Нужно проверить адрес webhook бота.':'Не удалось подключить. Попробуй ещё раз.'}finally{b.disabled=controlsOffline()}};
+        body.append(b,status);if(!rows.length)status.textContent='Сначала обнови список устройств.';
+      }catch(_){if(ticket===epoch)body.textContent='Не удалось загрузить настройки меню.'}
+    });
+    new MutationObserver(()=>{epoch++;panel.open=false;body.replaceChildren()}).observe(document.body,{attributes:true,attributeFilter:['data-rudi-actor']});
+  }
   function start(){
     if(state.started)return;state.started=true;
+    mountTelegramLightMenu();
     document.getElementById('smartHomeRefresh')?.addEventListener('click',()=>loadHome({force:true}));
     document.getElementById('smartHomePageRefresh')?.addEventListener('click',()=>loadHome({force:true}));
     for(const id of ['smartHomePageOpen','smartHomeTitleOpen']){
