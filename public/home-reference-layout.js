@@ -260,12 +260,12 @@
      rail.setAttribute('aria-label','Быстрые действия');
      const inner=document.createElement('div');inner.className='rudi-home-shortcuts-inner';
      rail.append(inner);
-     const games=document.createElement('button');games.id='rudiHomeGamesButton';
-     games.className='rudi-home-games';games.type='button';
-     games.setAttribute('aria-label','Игры и тренажёры');games.title='Игры';
-     games.innerHTML='<span aria-hidden="true">🎮</span>';
-     games.addEventListener('click',()=>window.RudiGames?.open?.());
-     inner.append(games);
+     const notes=document.createElement('button');notes.id='rudiHomeNotesButton';
+     notes.className='rudi-home-games';notes.type='button';
+     notes.setAttribute('aria-label','Заметки');notes.title='Заметки';
+     notes.innerHTML='<span aria-hidden="true">📝</span>';
+     notes.addEventListener('click',()=>window.RudiNotesCenter?.open?.());
+     inner.append(notes);
      const cbt=document.createElement('button');cbt.id='rudiHomeCbtButton';
      cbt.className='rudi-home-games cbt-home-shortcut';cbt.type='button';
      cbt.setAttribute('aria-label','КПТ');cbt.title='Когнитивно-поведенческая терапия';
@@ -276,7 +276,8 @@
    const buttons=self.querySelector('.mood-self-buttons')||$('fastingProfileButton')?.closest('.mood-self-buttons')
        ||rail.querySelector('.mood-self-buttons');
    const inner=rail.querySelector('.rudi-home-shortcuts-inner');
-   if(buttons&&buttons.parentElement!==inner)inner.insertBefore(buttons,$('rudiHomeGamesButton'));
+   if(buttons&&buttons.parentElement!==inner)inner.insertBefore(buttons,$('rudiHomeNotesButton'));
+   window.RudiGames?.syncHomeBlock?.();
    restoreTrackerOutlines(rail);
    updateCbtProgress();
    if(!outlineObserver&&typeof MutationObserver==='function'){

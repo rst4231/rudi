@@ -1,17 +1,18 @@
 {
-  "current": "v4.107",
-  "versionBranch": "release/rudi-4.107-render-stability",
+  "current": "v4.108",
+  "versionBranch": "release/rudi-4.108-notes-games",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.106",
+  "basedOnProduction": "v4.107",
   "notes": [
-    "Уменьшены повторные перерисовки дел и календаря, пересчёты viewport на iOS и число декоративных частиц.",
-    "Фоновые обновления не запускаются во время активной прокрутки; переходы без снимков экрана на iOS."
+    "Заметки вместо игр в верхней панели; отдельный блок трёх игр сразу под заметками.",
+    "Красная точка при изменении общих заметок партнёром; сбрасывается при успешном открытии общего списка.",
+    "Устранение повторного рендера дел в календаре партнёра."
   ],
   "changes": [
-    "Guard identical background agenda renders, preserve expanded items, avoid redundant calendar layout and scroll restoration.",
-    "Frame-batched viewport, bounded collection animations, no forced layout for motion, lighter weather decoration."
+    "Direct game launch with existing game status badge; shared note change metadata on existing home-get/list requests.",
+    "Preserve production v4.107 render and viewport optimizations; deduplicate partner agenda updates."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

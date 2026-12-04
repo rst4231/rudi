@@ -46,3 +46,7 @@ html[data-theme=dark] .notes-check>input[type=checkbox]:not(:checked){background
 .notes-center .notes-card-footer .notes-footer-tools{grid-column:2;margin:0;align-self:end;gap:6px}
 .notes-center .notes-card-footer-personal{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:420px){.notes-center .notes-card-footer .notes-footer-tools button{width:32px;height:32px;padding:6px}.notes-center .notes-card-footer .notes-footer-tools svg{width:18px;height:18px}}
+
+/* Shared-note unread badge: same indicator on both shortcuts and Shared tab. */
+body[data-shared-notes-unread="1"] :is(#rudiHomeNotesButton,#dynamicHomeNoteTile .home-note-open,[data-notes-scope="shared"]){position:relative!important;overflow:visible!important}
+body[data-shared-notes-unread="1"] :is(#rudiHomeNotesButton,#dynamicHomeNoteTile .home-note-open,[data-notes-scope="shared"])::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;box-sizing:border-box;border:1.5px solid var(--surface-strong,#fff);border-radius:50%;background:#ef4054;pointer-events:none;z-index:5}

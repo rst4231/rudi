@@ -110,11 +110,15 @@
   const agenda=card.querySelector('.partner-calendar-periods'),selectedLabel=card.querySelector('.partner-calendar-selected'),agendaStatus=card.querySelector('.partner-calendar-agenda-status'),shift=card.querySelector('.partner-calendar-shift');
   const dateLabel=date=>new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
   let offset=0,data={},loaded=false,failed=false,stale=false,loadedDay='',revision=0,loading=false,selected=partnerCalendarMonth().today;
+  let agendaSignature='';
   function renderAgenda(){
-   selectedLabel.textContent=dateLabel(selected);
    const detail=partnerSelectedDay(data,selected);
    const work=data.work?.days?.find(day=>day.date===selected);
    const ranges=(work?.events||[]).filter(row=>!row.allDay&&/^\d{2}:\d{2}$/.test(row.startTime||'')&&/^\d{2}:\d{2}$/.test(row.endTime||'')).map(row=>row.startTime+'–'+row.endTime);
+   const signature=JSON.stringify([selected,detail,ranges,work?.working,loaded,failed,stale]);
+   if(signature===agendaSignature)return;
+   agendaSignature=signature;
+   selectedLabel.textContent=dateLabel(selected);
    shift.textContent=actor==='Диана'&&work?.working===true?(ranges.join(', ')||'Рабочий день'):'';
    shift.hidden=!shift.textContent;
    agendaStatus.textContent=!loaded?'Загружаю дела…':failed||!detail.sharedAvailable&&!detail.privateAvailable?'Не удалось загрузить дела':!detail.sharedAvailable?'Совместный календарь недоступен':!detail.privateAvailable?'Личный календарь недоступен':stale?'Сохранённые данные':'';
