@@ -45,6 +45,42 @@
       document.addEventListener('visibilitychange',paint);
     })();
   </script>
+  <style id="rudi-critical-startup">
+    /* Keep a theme-matched, private first paint even before external CSS arrives. */
+    html[data-theme="light"]{background:#f4f5f7;color-scheme:light}
+    html[data-theme="dark"]{background:#0b0d12;color-scheme:dark}
+    body.auth-pending{margin:0;min-height:100dvh;color:#15171c;background:radial-gradient(circle at 12% 8%,rgba(73,103,255,.15),transparent 34%),radial-gradient(circle at 88% 92%,rgba(145,89,255,.10),transparent 40%),#f4f5f7}
+    html[data-theme="dark"] body.auth-pending{color:#f5f7fb;background:radial-gradient(circle at 12% 8%,rgba(64,96,255,.18),transparent 34%),radial-gradient(circle at 88% 92%,rgba(143,70,255,.12),transparent 40%),#0b0d12}
+    body.auth-pending .shell{width:min(100%,570px);margin-inline:auto}
+    body.auth-pending .shell>[data-app-tab-section]{display:none!important}
+    #appStartupPreview{display:none;box-sizing:border-box;--startup-card:rgba(255,255,255,.76);--startup-line:rgba(25,31,42,.105);--startup-muted:#7b818c}
+    html[data-theme="dark"] #appStartupPreview{--startup-card:rgba(24,28,37,.94);--startup-line:rgba(255,255,255,.11);--startup-muted:#8c94a3}
+    body.auth-pending #appStartupPreview,body.auth-ok[data-rudi-launch="1"] #appStartupPreview{display:grid;align-content:start;gap:0;padding:0}
+    #appStartupPreview .app-startup-content{display:grid;gap:9px;box-sizing:border-box;width:min(100%,570px);margin-inline:auto}
+    #appStartupPreview .app-startup-card{box-sizing:border-box;border:0;border-radius:16px;background:var(--startup-card);padding:10px 12px;gap:8px;min-height:48px}
+    #appStartupPreview .app-startup-hero{min-height:94px;align-content:center;gap:8px}
+    #appStartupPreview .app-startup-heading{display:grid;gap:3px;padding:0}
+    #appStartupPreview .app-startup-heading strong{font:750 22px/1.1 system-ui;letter-spacing:-.7px;color:inherit}
+    #appStartupPreview .app-startup-heading span{font:500 11px/1.25 system-ui;color:var(--startup-muted)}
+    #appStartupPreview .app-startup-shortcuts{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;min-height:54px}
+    #appStartupPreview .app-startup-shortcuts i{width:min(100%,38px);aspect-ratio:1;border-radius:11px;background:var(--startup-line);justify-self:center}
+    #appStartupPreview .app-startup-card.person{grid-template-columns:34px minmax(0,1fr) 28%;align-items:center;min-height:48px}
+    #appStartupPreview .app-startup-card.person>div{display:grid;gap:5px}
+    #appStartupPreview .app-startup-avatar{width:34px;height:34px;border-radius:10px;background:var(--startup-line)}
+    #appStartupPreview .app-startup-line{display:block;width:45%;height:8px;border-radius:8px;background:var(--startup-line)}
+    #appStartupPreview .app-startup-line.wide{width:75%}
+    #appStartupPreview .app-startup-line.trailing{width:100%;height:10px}
+    #appStartupPreview .app-startup-agenda{min-height:96px;align-content:start}
+    #appStartupPreview .app-startup-label{font:700 15px/1.2 system-ui;margin:5px 3px 0}
+    @keyframes rudi106StartupPulse{0%,100%{opacity:1}50%{opacity:.62}}
+    @keyframes rudi106StartupExit{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden}}
+    @media(prefers-reduced-motion:no-preference){
+      body.auth-pending #appStartupPreview :is(.app-startup-line,.app-startup-avatar,.app-startup-shortcuts i){animation:rudi106StartupPulse 1.15s ease-in-out 4}
+      body.auth-ok[data-rudi-launch="1"] #appStartupPreview{position:fixed;inset:0;z-index:10;pointer-events:none;padding:max(28px,env(safe-area-inset-top),var(--tg-safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px)) 12px 0;background:radial-gradient(circle at 12% 8%,rgba(73,103,255,.15),transparent 34%),radial-gradient(circle at 88% 92%,rgba(145,89,255,.10),transparent 40%),#f4f5f7;color:#15171c;animation:rudi106StartupExit 240ms cubic-bezier(.2,.8,.2,1) forwards}
+      html[data-theme="dark"] body.auth-ok[data-rudi-launch="1"] #appStartupPreview{background:radial-gradient(circle at 12% 8%,rgba(64,96,255,.18),transparent 34%),radial-gradient(circle at 88% 92%,rgba(143,70,255,.12),transparent 40%),#0b0d12;color:#f5f7fb}
+    }
+    @media(prefers-reduced-motion:reduce){body.auth-ok[data-rudi-launch="1"] #appStartupPreview{display:none!important}}
+  </style>
   <link rel="stylesheet" href="/app.css?v=4.59">
   <link rel="stylesheet" href="/home-note.css?v=4.59">
   <link rel="stylesheet" href="/rudi-effects.css?v=4.59">
@@ -220,12 +256,36 @@
 
   <main class="shell">
     <section id="appStartupPreview" class="app-startup-preview" role="status" aria-label="Загрузка РуДи">
-      <div class="app-startup-heading"><strong>РуДи</strong><span>Открываю приложение…</span></div>
-      <div class="app-startup-card"><i class="app-startup-line wide"></i><i class="app-startup-line"></i></div>
-      <div class="app-startup-card person"><i class="app-startup-avatar"></i><div><i class="app-startup-line wide"></i><i class="app-startup-line"></i></div></div>
-      <div class="app-startup-card person"><i class="app-startup-avatar"></i><div><i class="app-startup-line wide"></i><i class="app-startup-line"></i></div></div>
-      <div class="app-startup-card"><i class="app-startup-line wide"></i><i class="app-startup-line"></i><i class="app-startup-line wide"></i></div>
+      <div class="app-startup-content">
+        <div class="app-startup-card app-startup-hero">
+          <div class="app-startup-heading"><strong>РуДи</strong><span>Открываю приложение…</span></div>
+          <i class="app-startup-line wide" aria-hidden="true"></i>
+        </div>
+        <div class="app-startup-card app-startup-shortcuts" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="app-startup-card person" aria-hidden="true"><i class="app-startup-avatar"></i><div><i class="app-startup-line wide"></i><i class="app-startup-line"></i></div><i class="app-startup-line trailing"></i></div>
+        <div class="app-startup-card person" aria-hidden="true"><i class="app-startup-avatar"></i><div><i class="app-startup-line wide"></i><i class="app-startup-line"></i></div><i class="app-startup-line trailing"></i></div>
+        <div class="app-startup-card person" aria-hidden="true"><i class="app-startup-avatar"></i><div><i class="app-startup-line wide"></i><i class="app-startup-line"></i></div><i class="app-startup-line trailing"></i></div>
+        <strong class="app-startup-label" aria-hidden="true">Дела</strong>
+        <div class="app-startup-card app-startup-agenda" aria-hidden="true"><i class="app-startup-line wide"></i><i class="app-startup-line"></i><i class="app-startup-line wide"></i></div>
+      </div>
     </section>
+    <script>
+      (() => {
+        const body=document.body,preview=document.getElementById('appStartupPreview');
+        if(!preview)return;
+        body.dataset.rudiLaunch='1';
+        const finish=()=>{delete body.dataset.rudiLaunch;preview.setAttribute('aria-hidden','true');observer.disconnect()};
+        const observer=new MutationObserver(()=>{
+          if(body.classList.contains('auth-pending'))return;
+          if(!body.classList.contains('auth-ok')||window.matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden){finish();return}
+          preview.setAttribute('aria-hidden','true');
+        });
+        observer.observe(body,{attributes:true,attributeFilter:['class']});
+        const finishAnimation=event=>{if(event.target===preview&&event.animationName==='rudi106StartupExit')finish()};
+        preview.addEventListener('animationend',finishAnimation);
+        preview.addEventListener('animationcancel',finishAnimation);
+      })();
+    </script>
 
     <section id="homeNoteTile" class="home-note" data-app-tab-section="home" data-home-tile="note" aria-label="Личная заметка">
       <div class="home-note-head">

@@ -11,6 +11,28 @@
    try{running.get(node)?.cancel();const animation=node.animate(frames,{duration:kind==='page'?260:kind==='progress'?320:180,easing:'cubic-bezier(.2,.8,.2,1)'});running.set(node,animation);animation.onfinish=animation.oncancel=()=>{if(running.get(node)===animation)running.delete(node)}}catch(_){}
  }
  window.RudiMotion={play:motion};
+ // Observe only the agenda's actual loading state; background rerenders must not replay motion.
+ function setupAgendaMotion(){
+   const panel=document.getElementById('ticktickPanel'),title=document.getElementById('ticktickTitle'),list=document.getElementById('ticktickTodayList');
+   if(!panel||!title||!list)return;
+   let wasLoading=false;
+   const sync=()=>{
+     const loading=!title.hidden&&/^Загружаю дела/.test(title.textContent.trim());
+     if(loading)panel.dataset.rudiAgendaLoading='1';
+     else delete panel.dataset.rudiAgendaLoading;
+     if(wasLoading&&!loading&&document.body.classList.contains('auth-ok')&&document.body.dataset.appTab==='home'){
+       const target=list.hidden?title:list;
+       motion(target);
+     }
+     wasLoading=loading;
+   };
+   const observer=new MutationObserver(sync);
+   observer.observe(title,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+   observer.observe(list,{attributes:true,attributeFilter:['hidden']});
+   sync();
+ }
+ setupAgendaMotion();
+
  // A native disclosure opens only in response to a real user action.
  document.addEventListener('toggle',event=>{
    const details=event.target;

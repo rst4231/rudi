@@ -1,17 +1,17 @@
 {
-  "current": "v4.105",
-  "versionBranch": "release/rudi-4.105-weekly-question-motion",
+  "current": "v4.106",
+  "versionBranch": "release/rudi-4.106-smooth-startup",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.104",
+  "basedOnProduction": "v4.105",
   "notes": [
-    "Вопрос недели с индивидуальным русским родом, живыми вопросами для пары и обновлением по понедельникам после обоих ответов.",
-    "Короткие локальные анимации открытия страниц, выбора даты, карточек, редакторов и индикаторов, с поддержкой уменьшения движения."
+    "Стартовый экран повторяет геометрию главной, плавно исчезает после проверки доступа, не задерживая загрузку.",
+    "Дела: мягкие заглушки и однократное появление загруженного содержимого; короткие переходы для элементов календаря, финансов, быстрых кнопок и редакторов."
   ],
   "changes": [
-    "Weekly question rotation, shared identity, gendered templates and 40 authored reserve questions.",
-    "Event-driven UI motion using transform and opacity, no new API calls or recurring timers."
+    "Theme-matched critical inline startup styling and a 240ms nonblocking crossfade.",
+    "Loading-state-only agenda motion, targeted controls and panels; no API calls, no recurring JS timers, reduced-motion support."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

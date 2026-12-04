@@ -470,3 +470,30 @@ body[data-app-tab="home"] .profile-person-card .profile-person-actions #partnerF
 @media(prefers-reduced-motion:reduce){
  .partner-profile-page :is(.partner-calendar-day,.partner-calendar-navigation button,.profile-supplement-intake-check),:is(.smart-home-power-icon,.smart-home-state-dot,.personal-habit-status-button,.personal-habit-row,.lulu-care-row-actions button,.lulu-care-add,.mood-history-day,.car-expense-month-head,.partner-cycle-more summary){transition:none!important}
 }
+
+/* v4.106: short, local motion for loading and controls missed by page transitions. */
+#ticktickPanel[data-rudi-agenda-loading="1"] #ticktickTitle{
+ display:grid;align-content:center;gap:8px;min-block-size:62px;
+}
+#ticktickPanel[data-rudi-agenda-loading="1"] #ticktickTitle::before,
+#ticktickPanel[data-rudi-agenda-loading="1"] #ticktickTitle::after{
+ content:"";height:7px;border-radius:7px;background:var(--line);width:72%;
+}
+#ticktickPanel[data-rudi-agenda-loading="1"] #ticktickTitle::after{width:45%}
+@keyframes rudi106AgendaPulse{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes rudi106PanelIn{from{opacity:.7;transform:translate3d(0,6px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@media(prefers-reduced-motion:no-preference){
+ #ticktickPanel[data-rudi-agenda-loading="1"] #ticktickTitle::before,
+ #ticktickPanel[data-rudi-agenda-loading="1"] #ticktickTitle::after{animation:rudi106AgendaPulse 1.15s ease-in-out 4}
+ :is(.home-agenda-scopes button,.shared-agenda-tabs button,.work-range-button,.calendar-day-cell,.fasting-calendar-day,.fasting-calendar-nav,.partner-wish-toggle,.rudi-center__rhythm-tabs button){
+  transition:background-color 160ms ease,color 160ms ease,border-color 160ms ease,opacity 160ms ease,transform 140ms cubic-bezier(.2,.8,.2,1);
+ }
+ :is(.home-agenda-scopes button,.shared-agenda-tabs button,.work-range-button,.calendar-day-cell,.fasting-calendar-day,.fasting-calendar-nav,.partner-wish-toggle,.rudi-center__rhythm-tabs button):not(:disabled):active{transform:scale(.97)}
+ :is(.finance-category-history-page,.finance-ledger-page,.car-wash-guide-page):not([hidden]){animation:rudi106PanelIn 220ms cubic-bezier(.2,.8,.2,1) backwards}
+ #calendarConnectionsModal:not([hidden]) .calendar-connections-modal-sheet{animation:rudi105SheetIn 220ms cubic-bezier(.2,.8,.2,1) backwards}
+ .rudi-home-shortcuts :is(.profile-tool-button,.fasting-profile-button,.meditation-profile-button,.rudi-home-games){transition:transform 140ms cubic-bezier(.2,.8,.2,1),opacity 160ms ease}
+ .rudi-home-shortcuts :is(.profile-tool-button,.fasting-profile-button,.meditation-profile-button,.rudi-home-games):not(:disabled):active{transform:scale(.95)}
+}
+@media(prefers-reduced-motion:reduce){
+ :is(.home-agenda-scopes button,.shared-agenda-tabs button,.work-range-button,.calendar-day-cell,.fasting-calendar-day,.fasting-calendar-nav,.partner-wish-toggle,.rudi-center__rhythm-tabs button){transition:none!important}
+}
