@@ -380,22 +380,29 @@
 })();
 
 ;(()=>{'use strict';
-function campaignActive(now){return now>=Date.parse('2026-12-04T21:14:00+03:00')&&now<Date.parse('2026-12-07T21:14:00+03:00')}
+function campaignWindow(now){const windows=[['2026-12-04T21:14:00+03:00','2026-12-07T21:14:00+03:00'],['2026-12-30T00:00:00+03:00','2027-01-01T00:00:00+03:00']];return windows.map(([s,e])=>({start:Date.parse(s),end:Date.parse(e)})).find(w=>now>=w.start&&now<w.end)||null}
+function campaignActive(now){return !!campaignWindow(now)}
+function nextBoundary(now){return ['2026-12-04T21:14:00+03:00','2026-12-07T21:14:00+03:00','2026-12-30T00:00:00+03:00','2026-12-31T00:00:00+03:00','2027-01-01T00:00:00+03:00'].map(Date.parse).find(t=>t>now)||0}
 function mountRecap(){
- const id='rudiYearRecap2026',end=Date.parse('2026-12-07T21:14:00+03:00');
- let actor='',root=null,metrics=null,pending=false,open=false,index=0,epoch=0,timer=0,partial=false;
+ const id='rudiYearRecap2026';
+ let actor='',root=null,metrics=null,pending=false,open=false,index=0,epoch=0,timer=0,timerAt=0,day='',partial=false;
  const who=()=>document.body.dataset.rudiActor||'';
  const valid=()=>['Рустам','Диана'].includes(who())&&document.body.classList.contains('auth-ok')&&campaignActive(Date.now());
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
- function clear(){epoch++;root?.remove();root=null;actor='';metrics=null;partial=false;pending=open=false;index=0}
+ function clear(){epoch++;root?.remove();root=null;actor='';day='';metrics=null;partial=false;pending=open=false;index=0}
  function sync(){
+  const now=Date.now(),next=nextBoundary(now);
+  if(next!==timerAt){clearTimeout(timer);timerAt=next;timer=next?setTimeout(()=>{timer=0;timerAt=0;sync()},Math.min(2147483647,Math.max(1,next-now))):0}
   if(!valid()){if(root)clear();return}
   const host=document.getElementById('homeTileHost');if(!host)return;
   if(actor!==who()){clear();actor=who()}
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
+  if(day&&day!==today){epoch++;metrics=null;pending=false;partial=false;index=0;open=false;if(root)paint()}
+  day=today;
   if(!root){root=el('section','rudi-year-recap');root.id=id;root.dataset.appTabSection='home';root.setAttribute('aria-label','Персональные итоги 2026');paint()}
   if(host.firstElementChild!==root)host.prepend(root);
   root.hidden=Boolean(document.body.dataset.appTab&&document.body.dataset.appTab!=='home');
-  if(!timer)timer=setTimeout(()=>{timer=0;sync()},Math.max(1,end-Date.now()));
+
  }
  async function load(){
   if(pending||!valid())return;pending=true;paint();
@@ -406,7 +413,7 @@ function mountRecap(){
    if(ticket!==epoch||owner!==who()||!valid())return;
    metrics=Array.isArray(data.metrics)?data.metrics:[];partial=!!data.partial;
    try{const t=JSON.parse(localStorage.getItem('rudi-game-v4242:'+owner+':thinking-record')||'null');if(t?.plays>0)metrics.push({group:'Игры',icon:'◈',title:'Тренировок мышления',value:String(t.plays),detail:'На этом устройстве за всё время · лучший результат: '+Number(t.best||0)+' / 10'});const m=window.RudiGames?.stats?.();if(m?.memory>0)metrics.push({group:'Игры',icon:'◈',title:'Рекорд тренировки памяти',value:String(m.memory),detail:'На этом устройстве за всё время'})}catch(_){}
-   const groups=[...new Set(metrics.map(x=>x.group))];if(metrics.length)metrics.unshift({group:'Обзор',icon:'✦',title:'Твой год в RUDI',value:String(groups.length)+' разделов',detail:metrics.length+' показателей · на 4 декабря 2026 и позднее, до завершения показа'});
+   const groups=[...new Set(metrics.map(x=>x.group))];if(metrics.length)metrics.unshift({group:'Обзор',icon:'✦',title:'Твой год в RUDI',value:String(groups.length)+' разделов',detail:metrics.length+' показателей · на '+new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric'}).format(new Date())});
    index=0;
   }catch(_){if(ticket===epoch&&owner===who()){partial=true;if(!metrics)metrics=[]}}
   finally{clearTimeout(timeout);if(ticket===epoch&&owner===who()){pending=false;paint()}}

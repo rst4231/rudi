@@ -75,7 +75,8 @@ function allMetrics(d,actor,now){
  if(d.album&&Number.isFinite(d.album.totalCount))add('Отношения','▧','Фото в общем альбоме',fmt(d.album.totalCount),'Последнее сохранённое состояние альбома');
  return cards;
 }
-function campaignActive(now){return now>=Date.parse('2026-12-04T21:14:00+03:00')&&now<Date.parse('2026-12-07T21:14:00+03:00')}
+function campaignWindow(now){const windows=[['2026-12-04T21:14:00+03:00','2026-12-07T21:14:00+03:00'],['2026-12-30T00:00:00+03:00','2027-01-01T00:00:00+03:00']];return windows.map(([s,e])=>({start:Date.parse(s),end:Date.parse(e)})).find(w=>now>=w.start&&now<w.end)||null}
+function campaignActive(now){return !!campaignWindow(now)}
 async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('Vary','Cookie');
  if(req.method!=='POST')return res.status(405).json({ok:false,error:'method-not-allowed'});
