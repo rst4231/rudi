@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <style>html,body{background:#0b0d12;color:#f5f7fb}html{min-height:100%;color-scheme:dark}html body.auth-pending #appGate{display:none!important}html body.auth-pending .shell{opacity:1!important;visibility:visible!important;pointer-events:none!important}</style>
+  <style>html,body{background:#0b0d12;color:#f5f7fb}html{min-height:100%;color-scheme:dark}html[data-theme="light"],html[data-theme="light"] body{background:#f4f5f7;color:#20242d}html body.auth-pending #appGate{display:none!important}html body.auth-pending .shell{opacity:1!important;visibility:visible!important;pointer-events:none!important}body.auth-pending [data-app-tab-section],body.auth-pending .footer{display:none!important}.app-startup-preview{display:none}body.auth-pending .app-startup-preview{display:grid;gap:14px;align-content:start;padding:20px 0}.app-startup-heading{display:grid;gap:5px;padding:4px 4px 8px}.app-startup-heading strong{font-size:28px;letter-spacing:-1px}.app-startup-heading span{font-size:14px;opacity:.65}.app-startup-card{display:grid;gap:13px;padding:22px;border:1px solid rgba(128,128,128,.16);border-radius:24px;background:rgba(128,128,128,.08)}.app-startup-line{display:block;width:45%;height:11px;border-radius:8px;background:rgba(128,128,128,.22)}.app-startup-line.wide{width:72%}.app-startup-card.person{grid-template-columns:48px minmax(0,1fr);align-items:center}.app-startup-card.person>div{display:grid;gap:12px}.app-startup-avatar{width:48px;height:48px;border-radius:50%;background:rgba(128,128,128,.22)}</style>
   <meta name="theme-color" content="#0b0d12">
   <meta name="rudi-version" content="v4.59">
   <meta name="color-scheme" content="dark light">
@@ -350,7 +350,7 @@
         </div>
       </div>
       <div class="priority-grid">
-        <article id="ticktickPanel" class="panel ticktick-panel" aria-label="Дела на сегодня">
+        <article id="ticktickPanel" class="panel ticktick-panel" data-agenda-loading="1" aria-label="Дела на сегодня">
         <div id="taskCompletionConfetti" class="task-completion-confetti" aria-hidden="true"></div>
         <div id="homeAgendaScopes" class="home-agenda-scopes" role="group" aria-label="Какие дела показать">
           <button type="button" data-home-agenda-scope="personal" aria-pressed="false">Личные</button>

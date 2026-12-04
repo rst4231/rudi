@@ -12626,6 +12626,11 @@
         document.body.classList.remove('auth-pending','auth-denied','auth-login');
         document.body.classList.add('auth-ok');
         if(isProtectedIphoneAccount())scheduleIphoneFaceIdExpiry();
+        if(!wasAuthenticated&&!document.hidden&&!rudiMotionReduced()){
+          const body=document.body;
+          body.classList.add('rudi-startup-reveal');
+          setTimeout(()=>body.classList.remove('rudi-startup-reveal'),320);
+        }
         if(!wasAuthenticated&&document.body.dataset.rudiActor===currentActor&&document.body.dataset.profileSplitReady==='1')try{window.dispatchEvent(new Event('rudi:auth-ready'))}catch(_){}
         return true;
       }
@@ -15315,6 +15320,12 @@
         const connect=document.getElementById('ticktickConnect');
         const panel=document.getElementById('ticktickPanel');
         const previousOpenTaskId=preserveExpanded?String(panel.dataset.openTaskId||''):'';
+        const wasLoading=panel.dataset.agendaLoading==='1';
+        const isLoading=Boolean(payload?.agendaLoading);
+        panel.dataset.agendaLoading=isLoading?'1':'0';
+        if(wasLoading&&!isLoading&&!panel.closest('[hidden]')&&!document.hidden){
+          restartRudiMotion(panel,'rudi-agenda-reveal',240);
+        }
         sharedAgendaLatestPayload=payload;
         if(!payload?.agendaLoading)sharedAgendaPayloads.set(currentActor+'|'+sharedAgendaScope,payload);
         syncSharedAgendaTabs();
