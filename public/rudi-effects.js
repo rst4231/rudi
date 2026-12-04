@@ -46,7 +46,7 @@ function particles(type){
  const host=document.createElement('div');host.id='rudi-effect-'+type;host.className='rudi-effect rudi-effect-'+type;
  host.setAttribute('aria-hidden','true');
  const compact=compactScreen();
- const count=type==='rain'?(compact?24:32):type==='snow'?(compact?18:24):type==='balloons'?(compact?12:16):7;
+ const count=type==='rain'?(compact?12:24):type==='snow'?(compact?10:18):type==='balloons'?(compact?8:12):7;
  const colors=['#fe719e','#ffd175','#7dccef','#a994fa','#a1e1b0','#ffa982'];
  for(let i=0;i<count;i++){
   const el=document.createElement('span');el.className='rudi-particle';

@@ -8,7 +8,8 @@
  function motion(node,kind='content'){
    if(!node?.isConnected||document.hidden||document.documentElement.dataset.rudiResuming==='1'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||typeof node.animate!=='function')return;
    const frames=kind==='page'?[{opacity:.55,transform:'translate3d(14px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}]:kind==='back'?[{opacity:.8,transform:'translate3d(-6px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}]:kind==='progress'?[{transform:'scaleX(0)'},{transform:'scaleX(1)'}]:[{opacity:.65,transform:'translate3d(0,4px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}];
-   try{running.get(node)?.cancel();const animation=node.animate(frames,{duration:kind==='page'?260:kind==='progress'?320:180,easing:'cubic-bezier(.2,.8,.2,1)'});running.set(node,animation);animation.onfinish=animation.oncancel=()=>{if(running.get(node)===animation)running.delete(node)}}catch(_){}
+   if(running.has(node)||node.closest?.('[hidden]'))return;
+   try{const animation=node.animate(frames,{duration:kind==='page'?260:kind==='progress'?320:180,easing:'cubic-bezier(.2,.8,.2,1)'});running.set(node,animation);animation.onfinish=animation.oncancel=()=>{if(running.get(node)===animation)running.delete(node)}}catch(_){}
  }
  window.RudiMotion={play:motion};
  // Observe only the agenda's actual loading state; background rerenders must not replay motion.
@@ -36,7 +37,7 @@
  // A native disclosure opens only in response to a real user action.
  document.addEventListener('toggle',event=>{
    const details=event.target;
-   if(details?.tagName==='DETAILS'&&details.open&&details.matches('.partner-cycle-more,.car-repair-archive,.car-expense-month,.lulu-care-block'))motion(details.querySelector(':scope > :not(summary)'));
+   if(details?.tagName==='DETAILS'&&details.open&&details.matches('.car-repair-archive'))motion(details.querySelector(':scope > :not(summary)'));
  },true);
  function scrollTabToTop(tab){
    const section=document.querySelector('[data-app-tab-section="'+tab+'"]:not([hidden])');

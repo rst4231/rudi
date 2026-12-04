@@ -497,3 +497,9 @@ body[data-app-tab="home"] .profile-person-card .profile-person-actions #partnerF
 @media(prefers-reduced-motion:reduce){
  :is(.home-agenda-scopes button,.shared-agenda-tabs button,.work-range-button,.calendar-day-cell,.fasting-calendar-day,.fasting-calendar-nav,.partner-wish-toggle,.rudi-center__rhythm-tabs button){transition:none!important}
 }
+
+/* v4.107: avoid animated layout and full-page snapshots on iOS. */
+@media (prefers-reduced-motion:no-preference){
+ .rudi-route-enter{animation-duration:240ms!important;animation-delay:0ms!important}
+ .rudi-list-enter{animation-duration:180ms!important}
+}

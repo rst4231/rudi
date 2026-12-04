@@ -2127,6 +2127,7 @@
       // Timers belong to a particular animation, not just its CSS class.
       const rudiMotionTimers=new WeakMap();
       const rudiCollectionRevisions=new WeakMap();
+      const rudiCollectionSignatures=new WeakMap();
       function cancelRudiMotion(element,className){
         const timers=rudiMotionTimers.get(element);
         const previous=timers?.get(className);
@@ -2147,17 +2148,21 @@
       }
       function restartRudiMotion(element,className='rudi-data-refresh',duration=420){
         if(!element)return;
-        cancelRudiMotion(element,className);
-        if(rudiMotionReduced())return;
-        void element.offsetWidth;
+        if(rudiMotionReduced()||element.closest?.('[hidden]')||element.classList.contains(className))return;
+        if(className==='rudi-data-refresh')return; // Data changes should not fade or move the entire card.
         element.classList.add(className);
         scheduleRudiMotionEnd(element,className,Math.max(180,Number(duration)||420));
       }
 
       function animateRudiCollection(root,selector=':scope > *',limit=16){
-        if(!root||rudiMotionReduced()||root.closest?.('[hidden]')) return;
-        const nodes=[...root.querySelectorAll(selector)].slice(0,Math.max(0,Number(limit)||0));
+        if(!root||rudiMotionReduced()||root.closest?.('[hidden]')||appViewTransitionActive||window.RudiInteraction?.busy?.()) return;
+        const nodes=[...root.querySelectorAll(selector)].slice(0,Math.min(5,Math.max(0,Number(limit)||0)));
         if(!nodes.length) return;
+        const signature=JSON.stringify(nodes.map(node=>node.textContent));
+        let signatures=rudiCollectionSignatures.get(root);
+        if(!signatures){signatures=new Map();rudiCollectionSignatures.set(root,signatures)}
+        if(signatures.get(selector)===signature)return;
+        signatures.set(selector,signature);
         let revisions=rudiCollectionRevisions.get(root);
         if(!revisions){revisions=new Map();rudiCollectionRevisions.set(root,revisions);}
         const revision={};
@@ -2172,8 +2177,7 @@
             cancelRudiMotion(node,'rudi-list-enter');
             node.style.setProperty('--rudi-motion-delay',delay+'ms');
           });
-          // One layout read per collection instead of a forced layout per item.
-          if(live.length)void root.offsetWidth;
+          // Newly created rows do not need a forced synchronous layout.
           live.forEach((node,index)=>{
             const delay=Math.min(index,10)*22;
             node.classList.add('rudi-list-enter');
@@ -2188,7 +2192,6 @@
         cancelRudiMotion(section,'rudi-internal-view-enter');
         if(section.hidden||rudiMotionReduced())return;
         const className=INTERNAL_ANIMATED_TABS.has(currentAppTab)?'rudi-internal-view-enter':'rudi-view-enter';
-        void section.offsetWidth;
         section.classList.add(className);
         scheduleRudiMotionEnd(section,className,560);
       }
@@ -6637,6 +6640,7 @@
         try{
           return Boolean(
             document.startViewTransition
+            && !(/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
             && document.body.classList.contains('auth-ok')
             && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
           );
@@ -6668,44 +6672,32 @@
         delete document.body.dataset.rudiFallbackDirection;
       }
 
-      function runFallbackAppTransition(update,{kind='page',direction='forward',from=''}={}){
-        if(typeof update!=='function') return null;
+      function runFallbackAppTransition(update,{kind='page',direction='forward'}={}){
+        if(typeof update!=='function')return null;
         const revision=++appTransitionRevision;
-        if(rudiMotionReduced()){
-          update();
-          return null;
-        }
-        const oldSections=[...document.querySelectorAll('[data-app-tab-section="'+String(from||currentAppTab)+'"]:not([hidden])')];
+        if(rudiMotionReduced()){update();return null}
         appViewTransitionActive=true;
         document.body.dataset.rudiFallbackTransition=kind;
         document.body.dataset.rudiFallbackDirection=direction;
-        oldSections.forEach(section=>{
-          section.classList.remove('rudi-route-enter','rudi-route-leave');
-          section.classList.add('rudi-route-leave');
-        });
-        setTimeout(()=>{
-          if(revision!==appTransitionRevision)return;
-          oldSections.forEach(section=>section.classList.remove('rudi-route-leave'));
+        try{
           update();
-          const newSections=[...document.querySelectorAll('[data-app-tab-section="'+currentAppTab+'"]:not([hidden])')];
-          requestAnimationFrame(()=>{
-            if(revision!==appTransitionRevision)return;
-            if(!appViewTransitionActive||rudiMotionReduced())return;
-            newSections.forEach(section=>{
-              if(section.hidden||!section.isConnected)return;
-              section.classList.remove('rudi-route-enter');
-              void section.offsetWidth;
-              section.classList.add('rudi-route-enter');
-            });
-          });
+          const sections=[...document.querySelectorAll('[data-app-tab-section="'+currentAppTab+'"]:not([hidden])')];
+          for(const section of sections){
+            section.classList.remove('rudi-route-leave');
+            section.classList.add('rudi-route-enter');
+          }
           setTimeout(()=>{
             if(revision!==appTransitionRevision)return;
-            newSections.forEach(section=>section.classList.remove('rudi-route-enter'));
+            sections.forEach(section=>section.classList.remove('rudi-route-enter'));
             appViewTransitionActive=false;
             clearAppTransitionState();
             restorePrimaryTabBar();
-          },430);
-        },150);
+          },300);
+        }catch(error){
+          appViewTransitionActive=false;
+          clearAppTransitionState();
+          throw error;
+        }
         return null;
       }
 
@@ -15304,7 +15296,8 @@
         syncSharedAgendaTabs();
       }
 
-      function renderTickTickTodayState(payload,{preserveExpanded=false}={}){
+      let agendaRenderSignature='';
+      function renderTickTickTodayState(payload,{preserveExpanded=false,skipUnchanged=false}={}){
         ensureHomeAgendaActor();
         if(payload?.agendaActor&&payload.agendaActor!==currentActor||payload?.agendaScope&&payload.agendaScope!==sharedAgendaScope)return;
         const title=document.getElementById('ticktickTitle');
@@ -15315,8 +15308,12 @@
         const connect=document.getElementById('ticktickConnect');
         const panel=document.getElementById('ticktickPanel');
         const previousOpenTaskId=preserveExpanded?String(panel.dataset.openTaskId||''):'';
+        const tasksForSignature=[...(Array.isArray(payload?.tasks)?payload.tasks:[]),...(Array.isArray(payload?.tomorrowTasks)?payload.tomorrowTasks:[])];
+        const signature=JSON.stringify([currentActor,sharedAgendaScope,sharedAgendaSelectedDay,todayState().key,payload,tasksForSignature.map(task=>[tickTickTaskRecentlyCompleted(task?.id),tickTickTaskRecentlyCompleted(task?.id+'|'+String(task?.date||payload?.date||'')),taskCompletionIsFuture(task)])]);
         sharedAgendaLatestPayload=payload;
         if(!payload?.agendaLoading)sharedAgendaPayloads.set(currentActor+'|'+sharedAgendaScope,payload);
+        if(skipUnchanged&&!payload?.agendaLoading&&signature===agendaRenderSignature)return;
+        agendaRenderSignature=signature;
         syncSharedAgendaTabs();
         panel.classList.remove('is-list-visible');
 
@@ -15683,7 +15680,7 @@
         });
       }
 
-      async function loadTickTickNext({preserveExpanded=false,force=false,retryOnAbort=true}={}){
+      async function loadTickTickNext({preserveExpanded=false,force=false,retryOnAbort=true,skipUnchanged=false}={}){
         if(!currentActor) return;
         ensureHomeAgendaActor();
         const agendaActor=currentActor,agendaScope=sharedAgendaScope;
@@ -15728,8 +15725,7 @@
             payload=mergeHomeAgendas(available[0],available[1],agendaActor);
           }else payload=await fetchScope(agendaScope);
           if(!stillCurrent())return;
-          if(!stillCurrent())return;
-          renderTickTickTodayState({...payload,agendaActor,agendaScope},{preserveExpanded});
+          renderTickTickTodayState({...payload,agendaActor,agendaScope},{preserveExpanded,skipUnchanged:skipUnchanged&&!force});
         }catch(error){
           if(!stillCurrent())return;
           const local=await cachedHomeAgenda(agendaActor,agendaScope).catch(()=>null);
@@ -15753,6 +15749,7 @@
           }
           const title=document.getElementById('ticktickTitle');
           const list=document.getElementById('ticktickTodayList');
+          agendaRenderSignature='';
           title.hidden=false;title.textContent='Не удалось обновить дела.';
           list.hidden=true;list.replaceChildren();
           const badge=document.getElementById('ticktickBadge');
@@ -17053,7 +17050,7 @@
         const date=currentSelectedWorkDate||calendarDateCursor||todayState().key;
         const keep=document.body.dataset.appTab==='schedule'&&calendarDisplayMode==='week'&&viewport&&agenda.dataset.calendarDate===date&&
           agenda.dataset.calendarScope===calendarScope&&agenda.dataset.calendarActor===currentActor;
-        if(!keep)return renderWorkCalendarContent(payload,options);
+        if(!keep||(!options.force&&workCalendarRenderSignature(payload)===currentWorkCalendarRenderSignature))return renderWorkCalendarContent(payload,options);
         const timelineScroll=viewport.scrollTop,pageX=window.scrollX,pageY=window.scrollY;
         const minHeight=selected.style.minHeight;
         selected.style.minHeight=selected.getBoundingClientRect().height+'px';
@@ -17637,7 +17634,7 @@
           if(disk){
             offlineSnapshot=await offlineStore.materialize(currentActor,calendarActiveMonth(),disk,calendarScope).catch(()=>null);
             if(offlineSnapshot&&epoch===calendarLoadEpoch&&key===calendarCacheKey()){
-              renderWorkCalendar(offlineSnapshot,{force:true});
+              renderWorkCalendar(offlineSnapshot,{force});
             }
           }
         }
@@ -23258,7 +23255,7 @@
         {
           key:'ticktick',everyMs:10*60*1000,offsetMs:15*1000,
           shouldRun:()=>Boolean(currentActor&&autoRefreshEnabled()&&appVisibleForRefresh()&&currentAppTab==='home'),
-          run:()=>loadTickTickNext()
+          run:()=>loadTickTickNext({preserveExpanded:true,skipUnchanged:true})
         },
         {
           key:'ui-preferences',everyMs:15*60*1000,offsetMs:30*1000,
@@ -23307,11 +23304,14 @@
 
       function runBackgroundRefreshScheduler(){
         const now=Date.now();
+        if(document.hidden||appViewTransitionActive||window.RudiInteraction?.busy?.())return;
+        // At most one optional refresh per tick; keep other due work pending.
         for(const task of backgroundRefreshTasks){
-          if(now<task.nextAt) continue;
-          while(task.nextAt<=now) task.nextAt+=task.everyMs;
-          if(!task.shouldRun()) continue;
+          if(now<task.nextAt)continue;
+          while(task.nextAt<=now)task.nextAt+=task.everyMs;
+          if(!task.shouldRun())continue;
           Promise.resolve().then(task.run).catch(()=>{});
+          break;
         }
       }
       setInterval(runBackgroundRefreshScheduler,15*1000);
@@ -23486,6 +23486,11 @@
   const visible=el=>Boolean(el?.isConnected&&!el.hidden&&el.getClientRects().length);
   const motions=new WeakMap();
   let calendarIntent=0,financeIntent=0,rewardIntent=0;
+  const consumedIntents=new WeakMap();
+  const once=(el,intent,windowMs)=>{
+    if(!intent||performance.now()-intent>=windowMs||consumedIntents.get(el)===intent)return false;
+    consumedIntents.set(el,intent);return true;
+  };
   const animate=(el,frames,duration=180)=>{
     if(motionOff()||!visible(el)||typeof el.animate!=='function')return;
     try{
@@ -23517,11 +23522,11 @@
       if(button?.closest('#scoreModal')&&button.matches('[data-score-tab],.score-reward-button,.score-active-button'))rewardIntent=performance.now();
     },true);
     for(const id of ['#workCalendarDays','#workCalendarSelected']){
-      watch(id,el=>{if(performance.now()-calendarIntent<2300)enter(el)});
+      watch(id,el=>{if(once(el,calendarIntent,2300))enter(el)});
     }
     for(const id of ['#financeWalletList','#financeCategoryList','#financeCategoryHistoryList','#financeExpenseHistoryPage','#financeIncomeHistoryPage']){
       watch(id,el=>{
-        if(performance.now()-financeIntent<2400&&!el.classList.contains('is-editing'))enter(el);
+        if(!el.classList.contains('is-editing')&&once(el,financeIntent,2400))enter(el);
       });
     }
     const bindScore=()=>{
