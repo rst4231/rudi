@@ -122,6 +122,7 @@ async function runHealthWithoutCouple(req, res) {
 
 async function handler(req, res) {
   try {
+    if (req.query?.route === 'year-recap') return require('./year-recap.cjs')(req,res);
     if (req.query?.route === 'cbt') return require('./cbt-handler.cjs')(req,res);
     if (req.query?.route === 'shared-notes') return require('./shared-notes.cjs')(req,res);
     if (req.query?.route === 'home-note') return handleHomeNote(req, res);

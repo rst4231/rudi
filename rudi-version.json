@@ -1,16 +1,16 @@
 {
-  "current": "v4.109",
-  "versionBranch": "release/rudi-4.109-year-recap",
+  "current": "v4.110",
+  "versionBranch": "release/rudi-4.110-full-year-recap",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.108",
+  "basedOnProduction": "v4.109",
   "notes": [
-    "Персональные итоги 2026 года в самом верху главной на 72 часа.",
-    "История расходов, архив CoinKeeper и доступная история настроения; запросы только при открытии."
+    "Расширенные персональные итоги по всем доступным журналам и разделам.",
+    "Один защищённый запрос при открытии; периоды хранения подписаны; выбор раздела."
   ],
   "changes": [
-    "Temporary actor-isolated year recap with accessible slide navigation and reduced-motion support."
+    "Server-side aggregate-only recap with per-actor access, independent source failures and group navigation."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
