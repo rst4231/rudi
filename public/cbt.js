@@ -136,7 +136,7 @@ function updateViewport(){
  })
 }
 window.visualViewport?.addEventListener('resize',updateViewport);window.visualViewport?.addEventListener('scroll',updateViewport);window.addEventListener('resize',updateViewport);
-function navTo(s){screen=s;notice='';render();if(scroller())scroller().scrollTop=0;$('#cbtView h1')?.focus({preventScroll:true})}
+function navTo(s){const changed=screen!==s;screen=s;notice='';render();if(changed)window.RudiMotion?.play($('#cbtView'));if(scroller())scroller().scrollTop=0;$('#cbtView h1')?.focus({preventScroll:true})}
 function upgradeCalendar(){const r=C.active(snapshot());if(r&&!r.calendar)enqueue({type:'schedule',cycleId:r.id,timeZone:localZone()})}
 function open(){const a=document.body.dataset.rudiActor;if(!['Рустам','Диана'].includes(a)||!document.body.classList.contains('auth-ok'))return;lastFocus=document.activeElement;if(!ctx||ctx.actor!==a){analysisBusy=false;analysisMessage='';ctx=load(a);recordFilters={query:'',emotion:'',from:'',to:''};exportSelection.clear()}ensure();page.hidden=false;lockScroll();updateViewport();screen='home';backupIndex=-1;selected=C.active(snapshot())?.id||'';upgradeCalendar();render();if(location.hash!=='#cbt')history.pushState({rudiCbt:true},'','#cbt');void sync();}
 function close(fromHistory=false){if(!page||page.hidden)return;for(const id of ['cbtDeleteDialog','cbtFinishDialog']){const dialog=$('#'+id);if(dialog?.open)dialog.close()}deleteTarget=null;finishTarget=null;if(page.contains(document.activeElement))document.activeElement.blur();page.hidden=true;unlockScroll();clearTimeout(revealTimer);clearTimeout(chromeTimer);if(!fromHistory&&history.state?.rudiCbt)history.back();lastFocus?.focus?.();if(ctx?.queue.length)schedule(0)}

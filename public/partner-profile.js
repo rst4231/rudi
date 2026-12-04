@@ -136,9 +136,11 @@
    }
   }
   function select(date){
+   const changed=selected!==date;
    selected=date;
    for(const cell of grid.querySelectorAll('button[data-date]')){const on=cell.dataset.date===selected;cell.classList.toggle('is-selected',on);cell.setAttribute('aria-pressed',String(on))}
    renderAgenda();
+   if(changed)window.RudiMotion?.play(agenda);
   }
   function renderCalendar(){
    const {today,month}=partnerCalendarMonth(new Date(),offset),days=partnerCalendarDays(actor,data,month);
@@ -162,8 +164,8 @@
    status.textContent=actor==='Рустам'?'График 5/2':!loaded?'Обновляю график…':missing?(failed?'Не удалось обновить график':days.every(day=>day.working===null)?'График на этот месяц недоступен':'Часть графика недоступна'):data.work?.staleMonths?.includes(month)?'Сохранённый график · не удалось обновить':'';
    status.hidden=!status.textContent;select(selected);
   }
-  prev.addEventListener('click',()=>{if(offset>0){offset--;renderCalendar()}});
-  nextMonth.addEventListener('click',()=>{if(offset<1){offset++;renderCalendar()}});
+  prev.addEventListener('click',()=>{if(offset>0){offset--;renderCalendar();window.RudiMotion?.play(grid);window.RudiMotion?.play(agenda)}});
+  nextMonth.addEventListener('click',()=>{if(offset<1){offset++;renderCalendar();window.RudiMotion?.play(grid);window.RudiMotion?.play(agenda)}});
   function renderPlanData(snapshot){
    data=snapshot?.data||{};loaded=true;failed=false;stale=snapshot?.stale===true;renderCalendar();
    const next=selectPartnerPlans(actor,data);
@@ -360,6 +362,7 @@
    const number=document.createElement('span');number.className='partner-finance-percent';number.textContent=percent+'%';
    const track=document.createElement('div');track.className='partner-finance-track';track.dataset.level=exhausted?'full':ratio>=75?'mid':'low';track.setAttribute('role','progressbar');track.setAttribute('aria-label','Использовано от лимита');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(Math.min(100,percent)));
    const fill=document.createElement('i');fill.style.width=Math.min(100,ratio)+'%';track.append(fill);head.append(icon,track,number);limitStatus.append(head);
+   if(!card.dataset.motionShown){card.dataset.motionShown='1';window.RudiMotion?.play(fill,'progress')}
    if(exhausted){const title=document.createElement('strong');title.className='partner-finance-exhausted';title.textContent='Лимит исчерпан';limitStatus.append(title)}
   }
  }
@@ -471,6 +474,7 @@
   saved.tile.hidden=saved.hidden;
   saved.details.hidden=true;
   saved.page.remove();
+  if(!fromHistory)window.RudiMotion?.play(saved.tile,'back');
   saved.unmountPresence?.();
   document.body.classList.remove('partner-profile-open');
   window.scrollTo({top:saved.scroll,left:0,behavior:'instant'});
@@ -517,6 +521,7 @@
 
    page.querySelector('.partner-profile-layout').append(...slots.map(slot=>slot.node));
    document.body.append(page);
+   window.RudiMotion?.play(page,'page');
    active.wishesReady=addWishes(page,actor,loadWishes,openWish);
    active.updateBirthday=addBirthday(page,actor);
    active.birthdayTimer=setInterval(()=>{active?.updateBirthday?.();if(active?.page===page&&!page.hidden&&!document.hidden)active.refreshPlans?.(true)},60000);

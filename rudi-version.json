@@ -1,18 +1,17 @@
 {
-  "current": "v4.104",
-  "versionBranch": "release/rudi-4.104-native-calendar-style",
+  "current": "v4.105",
+  "versionBranch": "release/rudi-4.105-weekly-question-motion",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.103",
+  "basedOnProduction": "v4.104",
   "notes": [
-    "Нейтральное оформление календаря партнёра в стиле Apple Calendar: без фиолетового градиента, с круглыми датами, красным акцентом и компактным списком дел.",
-    "Оформление здоровья в мягкой мятной палитре с иконкой сердца и пульса, карточками БАДов и отдельным розовым акцентом для цикла."
+    "Вопрос недели с индивидуальным русским родом, живыми вопросами для пары и обновлением по понедельникам после обоих ответов.",
+    "Короткие локальные анимации открытия страниц, выбора даты, карточек, редакторов и индикаторов, с поддержкой уменьшения движения."
   ],
   "changes": [
-    "Neutral calendar surface and restrained circular dates, distinct work/off states, red current/selected date and task dots.",
-    "Light and dark calendar palettes, unified compact agenda; no JavaScript or backend changes.",
-    "Health-themed light/dark palette, heartbeat icon, compact supplement entries and distinct cycle panel. Preserve existing visibility and privacy."
+    "Weekly question rotation, shared identity, gendered templates and 40 authored reserve questions.",
+    "Event-driven UI motion using transform and opacity, no new API calls or recurring timers."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

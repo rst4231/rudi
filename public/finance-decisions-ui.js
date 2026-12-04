@@ -249,7 +249,7 @@
       parts+='<p>'+html(r.explanation)+'</p>';
     }
     if(r.warning&&activeMode!=='purchase')parts+='<p class="rudi-decision-warning">'+html(r.warning)+'</p>';
-    host.innerHTML=parts;host.hidden=false;
+    host.innerHTML=parts;host.hidden=false;window.RudiMotion?.play(host);
   }
   function syncScenarioCurrency(){
     const next=currencyContext(),from=scenarioCurrency||'RUB';

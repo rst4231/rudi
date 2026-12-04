@@ -352,7 +352,7 @@ function render(data){
     const day=document.createElement('strong');day.textContent=new Intl.DateTimeFormat('ru-RU',{timeZone:TZ,day:'2-digit'}).format(date);
     const emoji=document.createElement('b');emoji.textContent=META[row?.averageMood||row?.mood]?.emoji||'';
     el.append(weekday,day,emoji);el.disabled=!row;
-    if(row)el.addEventListener('click',()=>{selectedDate=selectedDate===key?'':key;renderDayDetail(selectedDate?row:null);page.querySelectorAll('.mood-history-day').forEach(item=>item.classList.toggle('is-selected',item===el&&Boolean(selectedDate)))});
+    if(row)el.addEventListener('click',()=>{selectedDate=selectedDate===key?'':key;renderDayDetail(selectedDate?row:null);if(selectedDate)window.RudiMotion?.play(page.querySelector('#moodDayDetail'));page.querySelectorAll('.mood-history-day').forEach(item=>item.classList.toggle('is-selected',item===el&&Boolean(selectedDate)))});
     strip.append(el);
   }
   if(selectedDate)renderDayDetail(map.get(selectedDate)||history.find(row=>row.date===selectedDate)||null);else renderDayDetail(null);
