@@ -6,11 +6,13 @@
   "createdAt": "2026-12-04",
   "basedOnProduction": "v4.103",
   "notes": [
-    "Нейтральное оформление календаря партнёра в стиле Apple Calendar: без фиолетового градиента, с круглыми датами, красным акцентом и компактным списком дел."
+    "Нейтральное оформление календаря партнёра в стиле Apple Calendar: без фиолетового градиента, с круглыми датами, красным акцентом и компактным списком дел.",
+    "Оформление здоровья в мягкой мятной палитре с иконкой сердца и пульса, карточками БАДов и отдельным розовым акцентом для цикла."
   ],
   "changes": [
     "Neutral calendar surface and restrained circular dates, distinct work/off states, red current/selected date and task dots.",
-    "Light and dark calendar palettes, unified compact agenda; no JavaScript or backend changes."
+    "Light and dark calendar palettes, unified compact agenda; no JavaScript or backend changes.",
+    "Health-themed light/dark palette, heartbeat icon, compact supplement entries and distinct cycle panel. Preserve existing visibility and privacy."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
