@@ -1,18 +1,16 @@
 {
-  "current": "v4.108",
-  "versionBranch": "release/rudi-4.108-notes-games",
+  "current": "v4.109",
+  "versionBranch": "release/rudi-4.109-year-recap",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.107",
+  "basedOnProduction": "v4.108",
   "notes": [
-    "Заметки вместо игр в верхней панели; отдельный блок трёх игр сразу под заметками.",
-    "Красная точка при изменении общих заметок партнёром; сбрасывается при успешном открытии общего списка.",
-    "Устранение повторного рендера дел в календаре партнёра."
+    "Персональные итоги 2026 года в самом верху главной на 72 часа.",
+    "История расходов, архив CoinKeeper и доступная история настроения; запросы только при открытии."
   ],
   "changes": [
-    "Direct game launch with existing game status badge; shared note change metadata on existing home-get/list requests.",
-    "Preserve production v4.107 render and viewport optimizations; deduplicate partner agenda updates."
+    "Temporary actor-isolated year recap with accessible slide navigation and reduced-motion support."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

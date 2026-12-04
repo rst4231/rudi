@@ -378,3 +378,83 @@
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});
  else schedule();
 })();
+
+;(()=>{'use strict';
+function recapMetrics(fin,archive,mood,now){
+ const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
+ const key=x=>{const d=new Date(x);return Number.isFinite(d.getTime())?fmt.format(d):''};
+ const today=key(now),year='2026',inYear=d=>typeof d==='string'&&d.startsWith(year+'-')&&d<=today;
+ const num=x=>Number.isFinite(Number(x))?Number(x):0;
+ const cats=new Map(),add=(id,n)=>cats.set(id,num(cats.get(id))+n);
+ const names=new Map([...(fin?.categories||[]),...(fin?.archivedCategories||[])].map(x=>[x.id,x.name]));
+ const result=[];const money=x=>Math.round(x).toLocaleString('ru-RU')+' ₽';
+ if(fin&&archive!==false){
+  let spent=0,count=0,unknown=0,big=0;
+  for(const x of fin.personalExpenses||[]){if(x.manualAdjustment||!inYear(key(x.occurredAt||x.createdAt)))continue;let n=num(x.rubAmount??x.amount);spent+=n;count++;big=Math.max(big,n);add(x.categoryId,n)}
+  for(const [d,x] of Object.entries(archive?.days||{})){if(!inYear(d))continue;spent+=num(x.total);count+=num(x.count);unknown+=num(x.unknownRub);for(const [id,v] of Object.entries(x.categories||{}))add(id,num(v.total))}
+  if(count){result.push({icon:'₽',title:'Твои расходы',value:money(spent),detail:'С 1 января по '+today.split('-').reverse().join('.')+(unknown?' · без '+unknown+' операций без курса':'')});result.push({icon:'↗',title:'Записано расходов',value:count.toLocaleString('ru-RU'),detail:'Количество расходных операций'});const top=[...cats].filter(([id,n])=>names.get(id)&&n>0).sort((a,b)=>b[1]-a[1])[0];if(top)result.push({icon:'✦',title:'Главная категория расходов',value:names.get(top[0]),detail:money(top[1])})}
+ }
+ const rows=(Array.isArray(mood?.history)?mood.history:[]).filter(x=>inYear(x.date));
+ if(rows.length){const counts=new Map(),labels={joy:'Радость',love:'Любовь',neutral:'Спокойное / нейтральное',fatigue:'Усталость',sadness:'Грусть',boredom:'Скука',anger:'Гнев',anxiety:'Тревога'};let marks=0;for(const x of rows){const m=x.averageMood||x.mood;if(labels[m])counts.set(m,(counts.get(m)||0)+1);marks+=Math.max(1,num(x.sampleCount??x.samples?.length))}
+  const period=rows.map(x=>x.date).sort(),detail='Доступная история: '+period[0].split('-').reverse().join('.')+' – '+period[period.length-1].split('-').reverse().join('.');
+  result.push({icon:'♡',title:'Отметки настроения',value:marks.toLocaleString('ru-RU'),detail});const best=[...counts].sort((a,b)=>b[1]-a[1])[0];if(best)result.push({icon:'☀',title:'Чаще всего отмечалось',value:labels[best[0]],detail:detail+' · по дням'});
+ }
+ return result;
+}
+function campaignActive(now){return now>=Date.parse('2026-12-04T21:14:00+03:00')&&now<Date.parse('2026-12-07T21:14:00+03:00')}
+function mountRecap(){
+ const id='rudiYearRecap2026',end=Date.parse('2026-12-07T21:14:00+03:00');
+ let actor='',root=null,metrics=null,pending=false,open=false,index=0,epoch=0,timer=0,finance=null,archive=null,mood=null;
+ const who=()=>document.body.dataset.rudiActor||'';
+ const valid=()=>['Рустам','Диана'].includes(who())&&document.body.classList.contains('auth-ok')&&campaignActive(Date.now());
+ const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
+ function clear(){epoch++;root?.remove();root=null;actor='';metrics=null;finance=archive=mood=null;pending=open=false;index=0}
+ function sync(){
+  if(!valid()){if(root)clear();return}
+  const host=document.getElementById('homeTileHost');if(!host)return;
+  if(actor!==who()){clear();actor=who()}
+  if(!root){root=el('section','rudi-year-recap');root.id=id;root.dataset.appTabSection='home';root.setAttribute('aria-label','Персональные итоги 2026');paint()}
+  if(host.firstElementChild!==root)host.prepend(root);
+  root.hidden=Boolean(document.body.dataset.appTab&&document.body.dataset.appTab!=='home');
+  if(!timer)timer=setTimeout(()=>{timer=0;sync()},Math.max(1,end-Date.now()));
+ }
+ async function request(url,operation,extra={}){
+  const initData=String(window.Telegram?.WebApp?.initData||'');
+  let backupToken='';try{backupToken=String(window.RUDI_STATE_BACKUP?.getToken?.()||'')}catch(_){}
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  try{const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({operation,initData,...extra,...(url==='/api/mood'?{backupToken}:{})}),signal:controller.signal});const d=await r.json();if(!r.ok||!d.ok)throw Error('unavailable');return d}finally{clearTimeout(timeout)}
+ }
+ async function load(){
+  if(pending||!valid())return;pending=true;paint();
+  const ticket=epoch,owner=actor;
+  const results=await Promise.allSettled([finance?Promise.resolve(finance):request('/api/finances','list'),owner==='Рустам'?(archive?Promise.resolve(archive):request('/api/finances','ck-overview')):Promise.resolve(null),mood?Promise.resolve(mood):request('/api/mood','history',{windowDays:90})]);
+  if(ticket!==epoch||owner!==who()||!valid())return;
+  finance=results[0].status==='fulfilled'?results[0].value:null;
+  archive=results[1].status==='fulfilled'?results[1].value:null;
+  mood=results[2].status==='fulfilled'?results[2].value:null;
+  metrics=recapMetrics(finance,owner==='Рустам'&&!archive?false:archive,mood,Date.now());
+  pending=false;index=0;paint();
+ }
+ function paint(){
+  if(!root)return;
+  const top=el('button','rudi-recap-header');top.type='button';top.setAttribute('aria-expanded',String(open));top.setAttribute('aria-controls','rudiYearRecapContent');
+  const copy=el('span','rudi-recap-copy');copy.append(el('small','','RUDI · ИТОГИ ГОДА'),el('strong','','Твой 2026'),el('span','',open?'Твоя история в цифрах':'Вспомни, каким был этот год'));
+  top.append(copy,el('span','rudi-recap-orb',open?'⌃':'↗'));
+  top.onclick=()=>{open=!open;paint();root?.querySelector('.rudi-recap-header')?.focus({preventScroll:true});if(open&&!metrics&&!pending)void load()};
+  root.replaceChildren(top);if(!open)return;
+  const content=el('div','rudi-recap-content');content.id='rudiYearRecapContent';
+  if(pending){const status=el('p','','Собираю твои итоги…');status.setAttribute('role','status');content.append(status)}
+  else if(metrics?.length){
+   const item=metrics[index],slide=el('div','rudi-recap-slide');slide.setAttribute('aria-live','polite');slide.append(el('span','rudi-recap-icon',item.icon),el('small','',item.title),el('strong','',item.value),el('p','',item.detail));
+   const nav=el('div','rudi-recap-nav'),prev=el('button','','‹'),next=el('button','','›');prev.type=next.type='button';prev.disabled=index===0;next.disabled=index===metrics.length-1;prev.setAttribute('aria-label','Предыдущий итог');next.setAttribute('aria-label','Следующий итог');prev.onclick=()=>{index--;paint();root.querySelector('.rudi-recap-nav button:first-child')?.focus({preventScroll:true})};next.onclick=()=>{index++;paint();root.querySelector('.rudi-recap-nav button:last-child')?.focus({preventScroll:true})};nav.append(prev,el('span','',(index+1)+' / '+metrics.length),next);content.append(slide,nav);
+  }else if(metrics)content.append(el('p','','Пока недостаточно сохранённых данных для итогов.'));
+  if(metrics&&(!finance||!mood||(actor==='Рустам'&&!archive))){const retry=el('button','rudi-recap-retry','Обновить недоступные данные');retry.type='button';retry.onclick=()=>void load();content.append(retry)}
+  root.append(content);
+ }
+ const schedule=()=>sync();
+ for(const event of ['rudi:auth-ready','rudi:profile-ready','rudi:app-tab-change','pageshow'])window.addEventListener(event,schedule);
+ document.addEventListener('rudi:home-order-change',schedule);document.addEventListener('rudi:home-tiles-ready',schedule);document.addEventListener('visibilitychange',schedule);
+ new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class','data-rudi-actor','data-app-tab']});sync();
+}
+mountRecap();
+})();
