@@ -359,13 +359,13 @@ html:not([data-theme="dark"]) .partner-profile-page .partner-today .profile-supp
 }
 /* A lavender timetable breaks the repeated white-card appearance. */
 html:not([data-theme="dark"]) .partner-profile-page .partner-plans {
-  background:linear-gradient(145deg,#eaeefe,#f1f3ff 64%,#f7f5ff)!important;
-  border:0!important;border-radius:20px!important;
-  box-shadow:0 6px 18px rgba(80,91,159,.055)!important;
+  background:#fff!important;
+  border:1px solid #e5e5ea!important;border-radius:20px!important;
+  box-shadow:none!important;
   padding:15px!important;
 }
 html:not([data-theme="dark"]) .partner-profile-page .partner-plans>h2 {
-  color:#40477d!important;-webkit-text-fill-color:#40477d!important;
+  color:#1c1c1e!important;-webkit-text-fill-color:#1c1c1e!important;
   margin-bottom:10px!important;font-weight:780;
 }
 html:not([data-theme="dark"]) .partner-profile-page .partner-plan-row {
@@ -377,13 +377,13 @@ html:not([data-theme="dark"]) .partner-profile-page .partner-plan-row+.partner-p
   border-top:0!important;
 }
 html:not([data-theme="dark"]) .partner-profile-page .partner-plan-icon {
-  background:#e7edfc!important;color:#5363ab!important;border-radius:11px!important;
+  background:#fff0ee!important;color:#bf302a!important;-webkit-text-fill-color:#bf302a!important;border-radius:11px!important;
 }
 html:not([data-theme="dark"]) .partner-profile-page .partner-plan-row:nth-of-type(2) .partner-plan-icon {
-  background:#fbeaf2!important;color:#a44e7d!important;
+  background:#fff0ee!important;color:#bf302a!important;-webkit-text-fill-color:#bf302a!important;
 }
 html:not([data-theme="dark"]) .partner-profile-page .partner-plans :is(.partner-day-off,.partner-next-event) {
-  color:#303c57!important;-webkit-text-fill-color:#303c57!important;
+  color:#1c1c1e!important;-webkit-text-fill-color:#1c1c1e!important;
 }
 /* Wellbeing and gifts gain a different visual temperature from Today's list. */
 html:not([data-theme="dark"]) .partner-profile-page .partner-profile-layout>.profile-person-details>.home-cycle-summary {
@@ -575,7 +575,7 @@ html:not([data-theme="dark"]) .partner-profile-page .partner-energy-card{
 }
 html:not([data-theme="dark"]) .partner-profile-page .partner-energy-card>.rhythm-advice{color:#164a3f!important;-webkit-text-fill-color:#164a3f!important;border-top-color:#97cebb!important}
 html:not([data-theme="dark"]) .partner-profile-page .partner-plans{
- background:linear-gradient(140deg,#dfe3fc,#eae7fc)!important;border:1px solid #bac2e8!important;box-shadow:none!important;
+ background:#fff!important;border:1px solid #e5e5ea!important;box-shadow:none!important;
 }
 html:not([data-theme="dark"]) .partner-profile-page .partner-plan-row{background:#fff!important}
 html:not([data-theme="dark"]) .partner-profile-page .partner-plan-row h3{color:#4d5972}
@@ -708,7 +708,7 @@ html[data-theme="dark"] .partner-profile-page .partner-work-calendar{--calendar-
 .partner-profile-page .partner-work-calendar [data-kind="work"]{--calendar-cell-bg:var(--calendar-work-bg);--calendar-cell-text:var(--calendar-work-text)}
 .partner-profile-page .partner-calendar-day[data-kind="unknown"]{border:1px dashed var(--pp-edge);color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted);background:transparent;font-weight:400}
 .partner-profile-page .partner-calendar-day:is([data-kind="off"],[data-kind="work"]){background:var(--calendar-cell-bg);color:var(--calendar-cell-text);-webkit-text-fill-color:var(--calendar-cell-text)}
-.partner-profile-page .partner-calendar-day.is-today{outline:2px solid var(--pp-blue);outline-offset:-2px}
+.partner-profile-page .partner-calendar-day.is-today{font-weight:750;color:var(--calendar-accent);-webkit-text-fill-color:var(--calendar-accent)}
 .partner-profile-page .partner-calendar-legend{display:flex;flex-wrap:wrap;gap:7px 12px;font-size:11px;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
 .partner-profile-page .partner-calendar-legend span{display:inline-flex;align-items:center;gap:5px}
 .partner-profile-page .partner-calendar-legend span::before{content:'';width:10px;height:10px;border-radius:3px;background:var(--calendar-cell-bg,transparent);border:1px solid var(--pp-edge)}
@@ -719,7 +719,7 @@ html[data-theme="dark"] .partner-profile-page .partner-work-calendar{--calendar-
 
 /* Selected-date agenda and inline partner budget. */
 .partner-profile-page .partner-calendar-day{appearance:none;-webkit-appearance:none;padding:0;cursor:pointer;touch-action:manipulation;position:relative;font-family:inherit}
-.partner-profile-page .partner-calendar-day.is-selected{outline:2px solid var(--pp-blue);outline-offset:-2px;box-shadow:0 0 0 1px var(--pp-blue)}
+.partner-profile-page .partner-calendar-day.is-selected{outline:2px solid var(--calendar-accent);outline-offset:-2px;box-shadow:none}
 .partner-profile-page .partner-calendar-day.has-tasks::after{content:'';position:absolute;bottom:3px;left:50%;width:4px;height:4px;border-radius:50%;background:currentColor;transform:translateX(-50%)}
 .partner-profile-page .partner-calendar-agenda{border-top:1px solid var(--pp-edge);padding:9px 10px 5px;display:grid;gap:4px;min-width:0;background:var(--pp-panel);border-radius:0 0 12px 12px;box-sizing:border-box}
 html:not([data-theme="dark"]) .partner-profile-page .partner-calendar-agenda{background:#fff}
@@ -751,3 +751,36 @@ html:not([data-theme="dark"]) .partner-profile-page .partner-calendar-agenda{bac
 .partner-profile-page .partner-today>.partner-health-subtitle+.profile-supplement-intakes{border-top:0!important;padding-top:5px!important}
 .partner-profile-page .partner-today>.home-cycle-summary{padding:10px 0!important;background:none!important;border-radius:0!important;box-shadow:none!important;border-top:1px solid var(--pp-edge)!important}
 .partner-profile-page .partner-today>.home-cycle-summary[hidden]{display:none!important}
+
+/* Native calendar styling: one neutral surface, restrained date accents. */
+.partner-profile-page .partner-plans{
+ --calendar-surface:#fff;--calendar-ink:#1c1c1e;--calendar-muted:#636366;--calendar-line:#e5e5ea;--calendar-accent:#c82b27;--calendar-on-accent:#fff;--calendar-off-bg:#eaf5ee;--calendar-off-text:#25663f;--calendar-work-bg:#f2f2f7;--calendar-work-text:#303034;
+ background:var(--calendar-surface)!important;border:1px solid var(--calendar-line)!important;box-shadow:none!important
+}
+html[data-theme="dark"] .partner-profile-page .partner-plans{
+ --calendar-surface:#1c1c1e;--calendar-ink:#f5f5f7;--calendar-muted:#aeaeb2;--calendar-line:#38383a;--calendar-accent:#ff6961;--calendar-on-accent:#1c1c1e;--calendar-off-bg:#203d2c;--calendar-off-text:#a7dfb9;--calendar-work-bg:#2c2c2e;--calendar-work-text:#e5e5ea
+}
+.partner-profile-page .partner-plans :is(.partner-work-calendar,.partner-calendar-agenda){background:transparent!important;--calendar-cell-bg:transparent}
+.partner-profile-page .partner-work-calendar{--calendar-off-bg:inherit;--calendar-off-text:inherit;--calendar-work-bg:inherit;--calendar-work-text:inherit;gap:7px;margin-bottom:10px}
+html[data-theme="dark"] .partner-profile-page .partner-work-calendar{--calendar-off-bg:inherit;--calendar-off-text:inherit;--calendar-work-bg:inherit;--calendar-work-text:inherit}
+.partner-profile-page .partner-calendar-navigation{grid-template-columns:36px minmax(0,1fr) 36px}
+.partner-profile-page .partner-calendar-navigation button{border:0;background:transparent;color:var(--calendar-accent);-webkit-text-fill-color:var(--calendar-accent);font-size:26px}
+.partner-profile-page .partner-calendar-month{font-size:16px;font-weight:700;color:var(--calendar-ink);-webkit-text-fill-color:var(--calendar-ink)}
+.partner-profile-page :is(.partner-calendar-weekdays,.partner-calendar-legend,.partner-calendar-status,.partner-calendar-shift,.partner-calendar-agenda-status,.partner-calendar-period h4,.partner-calendar-task time,.partner-calendar-task.is-private>span,.partner-calendar-empty){color:var(--calendar-muted);-webkit-text-fill-color:var(--calendar-muted)}
+.partner-profile-page .partner-calendar-weekdays{font-size:10px;font-weight:650;text-transform:uppercase}
+.partner-profile-page .partner-calendar-day{font-size:14px;font-weight:550;border-radius:50%;aspect-ratio:1;min-height:32px;max-width:44px;width:100%;justify-self:center;line-height:1;padding-bottom:2px}
+.partner-profile-page .partner-calendar-day[data-kind="unknown"]{border:1px dashed var(--calendar-line)}
+.partner-profile-page .partner-calendar-day[data-kind="work"]:not(.is-selected):not(.is-today){background:var(--calendar-work-bg);color:var(--calendar-work-text);-webkit-text-fill-color:var(--calendar-work-text)}
+.partner-profile-page .partner-calendar-day[data-kind="off"]:not(.is-selected):not(.is-today){background:var(--calendar-off-bg);color:var(--calendar-off-text);-webkit-text-fill-color:var(--calendar-off-text)}
+.partner-profile-page .partner-calendar-day.is-today:not(.is-selected){color:var(--calendar-accent);-webkit-text-fill-color:var(--calendar-accent);font-weight:750}
+.partner-profile-page .partner-calendar-day.is-selected{background:var(--calendar-accent);color:var(--calendar-on-accent);-webkit-text-fill-color:var(--calendar-on-accent);outline:0;box-shadow:none;border:1px solid transparent;font-weight:750}
+.partner-profile-page .partner-calendar-day.is-selected:is([data-kind="work"],[data-kind="off"],[data-kind="unknown"]){background:var(--calendar-accent);color:var(--calendar-on-accent);-webkit-text-fill-color:var(--calendar-on-accent)}
+.partner-profile-page .partner-calendar-day.has-tasks::after{bottom:4px;width:4px;height:4px}
+.partner-profile-page :is(.partner-calendar-day,.partner-calendar-navigation button):focus-visible{outline:2px solid var(--calendar-accent);outline-offset:2px}
+.partner-profile-page .partner-calendar-legend span::before{border-color:var(--calendar-line);border-radius:50%}
+.partner-profile-page .partner-calendar-agenda{border-top:1px solid var(--calendar-line);border-radius:0;padding:10px 0 4px;gap:4px}
+.partner-profile-page .partner-calendar-selected{color:var(--calendar-ink);-webkit-text-fill-color:var(--calendar-ink)}
+.partner-profile-page .partner-calendar-period+.partner-calendar-period,.partner-profile-page .partner-calendar-task+.partner-calendar-task{border-color:var(--calendar-line)}
+.partner-profile-page .partner-plans .partner-plan-row{background:transparent!important;border:0!important;border-top:1px solid var(--calendar-line)!important;border-radius:0!important;padding:12px 0 2px!important;margin-top:8px!important}
+html[data-theme="dark"] .partner-profile-page .partner-plans .partner-plan-icon{background:#402622;color:#ff948c;-webkit-text-fill-color:#ff948c}
+@media(max-width:350px){.partner-profile-page .partner-calendar-day{min-height:27px;font-size:12px}.partner-profile-page .partner-calendar-day.has-tasks::after{bottom:3px}}

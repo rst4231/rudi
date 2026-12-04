@@ -1,16 +1,16 @@
 {
-  "current": "v4.103",
-  "versionBranch": "release/rudi-4.103-partner-calendar-cache",
+  "current": "v4.104",
+  "versionBranch": "release/rudi-4.104-native-calendar-style",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.102",
+  "basedOnProduction": "v4.103",
   "notes": [
-    "Кэш календаря партнёра на пять минут, мгновенное открытие из памяти/сессии, сохранение доступных данных при сетевой ошибке, обновление после изменения задач без постоянного опроса."
+    "Нейтральное оформление календаря партнёра в стиле Apple Calendar: без фиолетового градиента, с круглыми датами, красным акцентом и компактным списком дел."
   ],
   "changes": [
-    "Cache the authorized partner agenda for five minutes in a scoped session; keep a last-good snapshot for up to 30 minutes.",
-    "Invalidate on task changes and cache clear; preserve private time-only data; avoid background polling."
+    "Neutral calendar surface and restrained circular dates, distinct work/off states, red current/selected date and task dots.",
+    "Light and dark calendar palettes, unified compact agenda; no JavaScript or backend changes."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
