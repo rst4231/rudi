@@ -1,16 +1,17 @@
 {
-  "current": "v4.112",
-  "versionBranch": "release/rudi-4.112-telegram-light",
+  "current": "v4.113",
+  "versionBranch": "release/rudi-4.113-telegram-actions",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-04",
-  "basedOnProduction": "v4.111",
+  "basedOnProduction": "v4.112",
   "notes": [
-    "Управление светом через обычный текст и нижнее меню Telegram.",
-    "Однократный выбор устройств освещения в умном доме."
+    "Восемь быстрых кнопок Telegram и дополнительные текстовые команды.",
+    "Подключение в общих настройках RUDI, возможность подключить обоих партнёров.",
+    "Убираем отдельный список команд Telegram при подключении, без фоновых запросов."
   ],
   "changes": [
-    "Authenticated Telegram webhook, per-actor light allowlist, duplicate message protection and reply keyboard."
+    "On-demand Telegram command dispatch, actor-scoped data and device access, reusable keyboard, settings relocation."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

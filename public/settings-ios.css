@@ -88,3 +88,5 @@ body[data-rudi-portrait-blocked="1"] #rudiPortraitGuard{
 #rudiPortraitGuard>small{font-size:14px;line-height:1.4;color:#636366}
 html[data-theme="dark"] #rudiPortraitGuard{background:#000;color:#f2f2f7}
 html[data-theme="dark"] #rudiPortraitGuard>small{color:#aeaeb2}
+
+#homeSettingsPanel .rudi-telegram-settings summary{font-size:16px;cursor:pointer;color:var(--ios-settings-text)}#homeSettingsPanel .rudi-telegram-settings .smart-home-telegram-light-body{display:grid;gap:12px;margin-top:12px}#homeSettingsPanel .rudi-telegram-settings p{font-size:13px;color:var(--ios-settings-secondary);margin:0;line-height:1.45}#homeSettingsPanel .rudi-telegram-settings label{display:flex;align-items:center;gap:10px;font-size:15px}#homeSettingsPanel .rudi-telegram-settings input{width:18px;height:18px;accent-color:var(--ios-settings-blue)}#homeSettingsPanel .rudi-telegram-connect{min-height:44px;border:0;border-radius:12px;background:var(--ios-settings-blue);color:#fff;font-size:15px;font-weight:600}#homeSettingsPanel .rudi-telegram-connect:disabled{opacity:.5}
