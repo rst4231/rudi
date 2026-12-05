@@ -83,8 +83,8 @@ async function run(op,actor,input={},options={}){
  if(op==='note-read'){
  const result=await notesCall(actor||'Рустам',{operation:'list'},now),rows=result.notes||[];
  if(!rows.length)return {message:'Общих заметок пока нет.'};
- const selected=rows.slice(0,5),notes=await Promise.all(selected.map(r=>notesCall(actor||'Рустам',{operation:'get',id:r.id},now).then(x=>x.note)));
- return {message:'Последние общие заметки: '+notes.map(n=>n.title+'. '+String(n.text||'').slice(0,130)).join('; ')+(rows.length>5?'. Всего заметок '+rows.length+'.':'')};
+ const selected=rows.slice(0,5);
+ return {message:'Последние общие заметки: '+selected.map(n=>{const title=String(n.title||'Заметка'),preview=String(n.preview||'').slice(0,130);return preview&&preview!==title?(preview.startsWith(title)?preview:title+'. '+preview):title;}).join('; ')+(rows.length>5?'. Всего заметок '+rows.length+'.':'')+'. Полный текст в RUDI.'};
  }
  throw Error('alice-operation-invalid');
 }
