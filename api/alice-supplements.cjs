@@ -7,6 +7,7 @@ const {runAliceFasting}=require('./alice-fasting.cjs');
 const {workIntent,workFollowup,runAliceWork}=require('./alice-work.cjs');
 const {taskIntent,findTasks,finishTask}=require('./alice-shared-tasks.cjs');
 const Extra=require('./alice-extra-actions.cjs');
+const VoiceAI=require('./alice-ai-intent.cjs');
 function walkIntent(text){
   const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
   if(/^(?:кто|когда|где|сколько|зачем|почему|была|был|будет|нужно|надо|пора|не|купи|купить|удали|убери)(?: |$)/u.test(s))return false;
@@ -441,7 +442,7 @@ function queuedCommands(value){
 function blocksQueue(p){return !!p&&p.phase!=='work_context';}
 async function handleAliceSupplement(req,options={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
-  const raw=String(req.body.request.original_utterance||req.body.request.command||'').trim();
+  let raw=String(req.body.request.original_utterance||req.body.request.command||'').trim();
   const now=options.now??Date.now(),key=sessionKey(req),number=req.body?.session?.message_id;
   if(!raw){
     if(req.body?.session?.new!==true)return null;
@@ -460,6 +461,24 @@ async function handleAliceSupplement(req,options={}){
   }
   const client=req.body.session.new===true?{}:(req.body?.state?.session||{});
   if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
+  let aiApproved=false,aiAttempted=false;
+  if(state.aiProposal){
+    const proposal=state.aiProposal,t=norm(raw);
+    state={...state,aiProposal:null};dirty=true;
+    const valid=proposal.actor===state.speaker&&Number.isFinite(proposal.at)&&now>=proposal.at&&now-proposal.at<=120000?VoiceAI.renderIntent(proposal.data,state.speaker):null;
+    if(yesAnswer(t)||noAnswer(t)){
+      if(yesAnswer(t)&&valid?.write){
+        raw=valid.command;aiApproved=true;
+        const aliases=Array.isArray(state.aiAliases)?state.aiAliases.slice(-7):[];
+        state.aiAliases=[...aliases,{actor:state.speaker,phrase:proposal.phrase,data:proposal.data}];
+      }else{
+        const response=reply(req,noAnswer(t)?'Отменил. Ничего не изменил.':'Подтверждение устарело. Повтори просьбу.',null);
+        if(isActor(state.speaker))response.session_state.rudiSpeaker=state.speaker;
+        try{await cache.set(key,{...state,pending:null,queue:[],messageId:number,response},{ttl:TTL});}catch{}
+        return response;
+      }
+    }
+  }
   const existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw))||(['voice_confirm','extra_confirm'].includes(existing?.phase)&&noAnswer(norm(raw)));
   let queue=cancel?[]:queuedCommands(state.queue);
   const dictating=existing?.phase==='extra_input'&&['note-add','message-add'].includes(existing.extra?.op);
@@ -488,6 +507,27 @@ async function handleAliceSupplement(req,options={}){
         else answer=await options.shoppingAction(subReq,{chain:pieces.length>1||queue.length>0||step>0,actor:state.speaker,lastAction:actionStack(state).at(-1)||null,now});
       }
     }
+    const unrecognized=!result||String(result.response?.text||'').startsWith('Не понял вопрос. Скажи дату');
+    if(!answer&&unrecognized&&!aiApproved&&!aiAttempted&&options.shoppingAction&&isActor(state.speaker)&&(!existing||existing.phase==='work_context')&&!state.confirmation&&pieces.length===1&&step===0&&!yesAnswer(norm(next))&&!noAnswer(norm(next))){
+      aiAttempted=true;
+      const phrase=norm(next);
+      const learned=Array.isArray(state.aiAliases)?state.aiAliases.findLast(a=>a.actor===state.speaker&&a.phrase===phrase):null;
+      const cached=learned&&VoiceAI.renderIntent(learned.data,state.speaker);
+      let found=cached?{data:learned.data,intent:cached}:null;
+      if(!found){
+        try{found=await (options.aiClassify||VoiceAI.classify)(next,{speaker:state.speaker,context:state.lastQuery?.op||(existing?.phase==='work_context'?'work':''),env:options.env||process.env});}catch{}
+      }
+      const intent=found&&VoiceAI.renderIntent(found.data,state.speaker);
+      if(intent&&intent.write){
+        state={...state,pending:null,aiProposal:{actor:state.speaker,data:found.data,phrase,at:now}};dirty=true;queue=[];
+        result=reply(req,'Правильно понял: '+intent.command+'? Скажи да или нет.',null);
+      }else if(intent&&!intent.write&&chainKnown(intent.command,now)){
+        const rewritten={...subReq,body:{...subReq.body,request:{...subReq.body.request,command:intent.command,original_utterance:intent.command}}};
+        state={...state,pending:null};dirty=true;
+        result=await handleSingle(rewritten,{...options,now,dialogCache:bridge});
+        if(!result&&intent.op==='shopping_list')answer=await options.shoppingAction(rewritten,{actor:state.speaker,lastAction:actionStack(state).at(-1)||null,now});
+      }
+    }
     if(answer){
       result=answer.response||answer;
       const stack=actionStack(state),action=answer.mutation?(answer.undo||{type:'unsupported',actor:state.speaker}):null;
@@ -497,7 +537,7 @@ async function handleAliceSupplement(req,options={}){
     }
     if(!result){
       if(!reports.length&&!dirty&&!queue.length&&!options.shoppingAction)return null;
-      result=reply(req,'Не понял команду. Скажи ее отдельно.',null);queue=[];state={...state,pending:null};dirty=true;
+      result=reply(req,'Не смог определить, что именно нужно сделать. Уточни просьбу, ничего не изменил.',null);queue=[];state={...state,pending:null};dirty=true;
     }
     reports.push(result.response?.text||'');
     step++;

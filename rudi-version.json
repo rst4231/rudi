@@ -1,22 +1,20 @@
 {
-  "current": "v4.119",
+  "current": "v5.0",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v4.118",
+  "basedOnProduction": "v4.119",
   "notes": [
-    "Общие выходные, заработанные сегодня звезды и последнее взвешивание.",
-    "Голосовые послания партнеру с диктовкой и подтверждением.",
-    "Исправление голосовых покупок, синонимы и до пяти отмен в текущем разговоре.",
-    "Защита от ошибочных записей и подтверждение удаления, очистки и нескольких отмен.",
-    "Обновлены обе инструкции: приложение и Telegram."
+    "Руди 5.0: распознавание свободных голосовых фраз через Groq после существующего алгоритма.",
+    "Подтверждение всех записей, предложенных ИИ; запоминание подтвержденных фраз в текущем сеансе.",
+    "Подготовлен резерв Workers AI с отдельной конфигурацией, без фоновых запросов.",
+    "Обновлены обе инструкции."
   ],
   "changes": [
-    "Reuse existing work calendar, score, weight and partner message stores.",
-    "Guard shopping mutations by exact IDs and record snapshots.",
-    "No new cron or polling; existing voice dialogue cache.",
-    "Versioned PWA assets."
+    "Typed allowlisted voice intent fallback; existing command handlers remain in control.",
+    "Groq primary, optional Cloudflare Workers AI fallback, bounded deadline.",
+    "No new cron or polling; existing voice dialogue cache."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
