@@ -1572,6 +1572,22 @@ function tickTickTaskSnapshot(task, meta = null) {
   };
 }
 
+async function onNativeSharedTaskCompleted(result,who,options={}){
+
+          try{
+            await sendTaskCompletedNotificationToPartner(who,result.title,options);
+            await recordActivity({type:'task-complete',actor:who,text:who+' выполнил(а) задачу: '+result.title,icon:'✅',targetTab:'schedule'},options);
+          }catch(error){console.warn('RUDI_SHARED_TASK_NOTIFY_WARN',String(error?.message||error))}
+          if(result.noStars===true)return;
+          for(const recipient of (result.responsible?[result.responsible]:['Рустам','Диана'])){
+            try{const award=await awardScore(recipient,10,{label:'Общая задача',detail:result.title,icon:'✅',
+              dedupeKey:'score:task:'+result.taskId+':'+result.scoreDate+':'+recipient},options);
+              scheduleShopUnlockNotification(recipient,award?.unlockedRewards,options);
+            }catch(error){console.warn('RUDI_SHARED_TASK_SCORE_WARN',String(error?.message||error))}
+          }
+        
+}
+
 async function handleTickTick(req, res, action, options = {}) {
 
   // Shared tasks now persist in RUDI; personal TickTick remains unchanged.
@@ -1599,19 +1615,7 @@ async function handleTickTick(req, res, action, options = {}) {
       if(imported?.complete)return await native.handle(req,res,action,actor,options,{
         seal:state=>sealSnapshot({...state,version:2},options),
         open:token=>openSnapshot(String(token||''),options),
-        onCompleted:async(result,who)=>{
-          try{
-            await sendTaskCompletedNotificationToPartner(who,result.title,options);
-            await recordActivity({type:'task-complete',actor:who,text:who+' выполнил(а) задачу: '+result.title,icon:'✅',targetTab:'schedule'},options);
-          }catch(error){console.warn('RUDI_SHARED_TASK_NOTIFY_WARN',String(error?.message||error))}
-          if(result.noStars===true)return;
-          for(const recipient of (result.responsible?[result.responsible]:['Рустам','Диана'])){
-            try{const award=await awardScore(recipient,10,{label:'Общая задача',detail:result.title,icon:'✅',
-              dedupeKey:'score:task:'+result.taskId+':'+result.scoreDate+':'+recipient},options);
-              scheduleShopUnlockNotification(recipient,award?.unlockedRewards,options);
-            }catch(error){console.warn('RUDI_SHARED_TASK_SCORE_WARN',String(error?.message||error))}
-          }
-        },
+        onCompleted:(result,who)=>onNativeSharedTaskCompleted(result,who,options),
         onUndo:async(task,date)=>{
           const id=task.repeatFlag?task.id+'__'+date:task.id;
           for(const recipient of (task.responsible?[task.responsible]:['Рустам','Диана']))
@@ -5154,6 +5158,7 @@ module.exports.luluWalkStatusLabel = luluWalkStatusLabel;
 module.exports.luluWalkNotificationText = luluWalkNotificationText;
 module.exports.sendLuluWalkNotificationToPartner = sendLuluWalkNotificationToPartner;
 module.exports.recordLuluWalk = recordLuluWalk;
+module.exports.onNativeSharedTaskCompleted = onNativeSharedTaskCompleted;
 module.exports.activityItemsForActor = activityItemsForActor;
 module.exports.feedPreviewBaseUrl = feedPreviewBaseUrl;
 module.exports.refreshFeedFromPreviewIfNeeded = refreshFeedFromPreviewIfNeeded;
