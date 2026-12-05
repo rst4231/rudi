@@ -86,7 +86,7 @@ function secure(req,env){
 }
 const TTL=900;
 const isActor=a=>a==='Рустам'||a==='Диана';
-const readOps=new Set(['stars','fasting-status','supplements-left']);
+const readOps=new Set(['stars','fasting-status','supplements-left','mood-read']);
 const otherActor=a=>a==='Рустам'?'Диана':a==='Диана'?'Рустам':'';
 function partnerFollowup(text,speaker,subject){
   const t=norm(text);
@@ -100,9 +100,9 @@ function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
 function validPending(p){
-  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet','task_choice','task_actor','extra_actor','extra_input'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
+  if(!p||typeof p!=='object'||!['speaker_intro','actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet','task_choice','task_actor','extra_actor','extra_input'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
-  if(['extra_actor','extra_input'].includes(p.phase)&&(!p.extra||!['mood','weight','stars','fasting-status','supplements-left','note-add'].includes(p.extra.op)||typeof p.extra.text==='string'&&p.extra.text.length>500||p.extra.kg!=null&&(!Number.isFinite(p.extra.kg)||p.extra.kg<25||p.extra.kg>400)||p.extra.mood&&!['joy','sadness','neutral','fatigue','anger','anxiety','love','boredom'].includes(p.extra.mood)))return null;
+  if(['extra_actor','extra_input'].includes(p.phase)&&(!p.extra||!['mood','mood-read','weight','stars','fasting-status','supplements-left','note-add'].includes(p.extra.op)||typeof p.extra.text==='string'&&p.extra.text.length>500||p.extra.kg!=null&&(!Number.isFinite(p.extra.kg)||p.extra.kg<25||p.extra.kg>400)||p.extra.mood&&!['joy','sadness','neutral','fatigue','anger','anxiety','love','boredom'].includes(p.extra.mood)))return null;
   if(p.phase==='walk_toilet'&&!p.actor)return null;
   if(['task_choice','task_actor'].includes(p.phase)&&(!Array.isArray(p.candidates)||p.candidates.length<1||p.candidates.length>12||p.candidates.some(t=>!t||typeof t.id!=='string'||t.id.length>200||typeof t.title!=='string'||t.title.length>500||!/^20\d{2}-\d{2}-\d{2}$/.test(t.date)||!['','Рустам','Диана'].includes(t.actor))))return null;
   if(p.phase==='fasting_actor'&&!['start','stop'].includes(p.operation))return null;
@@ -179,7 +179,13 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   }
   if(intro&&secure(req,env)){
     speaker=intro;
-    if(!pending||pending.phase==='work_context')return finish('Привет, '+speaker+'! Запомнила тебя на этот разговор.');
+    if(!pending||pending.phase==='work_context')return finish('Привет, '+speaker+'! Запомнила тебя на этот разговор. Что хочешь сделать или узнать?');
+  }
+  if(pending?.phase==='speaker_intro'){
+    const identified=introActor(text)||(actorAnswer(text)?actorOf(text):'');
+    if(!identified)return finish('Сначала скажи, кто со мной говорит: Рустам или Диана?',pending);
+    speaker=identified;lastQuery=null;
+    return finish('Привет, '+speaker+'! Я запомнила тебя. Что хочешь сделать или узнать?');
   }
   if(!fresh&&!noteDictation&&shoppingCommand(text)&&!contextual){
     if(key&&cache&&req.body?.session?.new!==true){
@@ -387,8 +393,14 @@ function blocksQueue(p){return !!p&&p.phase!=='work_context';}
 async function handleAliceSupplement(req,options={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').trim();
-  if(!raw)return null;
   const now=options.now??Date.now(),key=sessionKey(req),number=req.body?.session?.message_id;
+  if(!raw){
+    if(req.body?.session?.new!==true)return null;
+    if(!secure(req,options.env||process.env))return reply(req,'Эта команда пока недоступна на этом устройстве.',null);
+    const pending={phase:'speaker_intro',actor:'',target:''},response=reply(req,'Привет! Кто со мной говорит, Рустам или Диана?',pending);
+    if(key){const cache=options.dialogCache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});try{await cache.set(key,{pending,speaker:'',lastQuery:null,lastAction:null,queue:[],messageId:number,response},{ttl:TTL});}catch(e){console.warn('RUDI_ALICE_INTRO_WRITE',String(e?.message||'error').slice(0,100));}}
+    return response;
+  }
   if(!secure(req,options.env||process.env))return reply(req,'Эта команда пока недоступна на этом устройстве.',null);
   if(!key||!Number.isSafeInteger(number)||number<0)return handleSingle(req,options);
   const cache=options.dialogCache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});
