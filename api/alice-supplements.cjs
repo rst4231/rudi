@@ -3,6 +3,7 @@ const Store=require('./supplements-store.cjs');
 const {createHash}=require('node:crypto');
 const {createStrictRuntimeCache}=require('./strict-runtime-cache.cjs');
 const Course=require('../public/supplement-course.js');
+const {runAliceFasting}=require('./alice-fasting.cjs');
 
 function norm(value){
   return String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gu,' ').trim().replace(/\s+/g,' ');
@@ -62,8 +63,9 @@ function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
 function validPending(p){
-  if(!p||typeof p!=='object'||!['actor','name','slot'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
+  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
+  if(p.phase==='fasting_actor'&&!['start','stop'].includes(p.operation))return null;
   if(p.slot!==undefined&&(!Number.isInteger(p.slot)||p.slot<0||p.slot>11))return null;
   if(p.remaining!==undefined&&(!Array.isArray(p.remaining)||p.remaining.length>12||p.remaining.some(t=>typeof t!=='string'||t.length>160)))return null;
   if(p.reports!==undefined&&(!Array.isArray(p.reports)||p.reports.length>24||p.reports.some(t=>typeof t!=='string'||t.length>220)))return null;
@@ -78,18 +80,24 @@ function sessionKey(req){
 function splitTargets(text){
   return String(text||'').split(/\s*(?:[,;]+|\s+(?:и|плюс)\s+)\s*/u).map(targetOf).filter(Boolean).slice(0,12);
 }
+function fastingCommand(text){
+  const s=stripActor(text).replace(/^(?:пожалуйста |алиса |руди )+/u,'').replace(/^(?:я )/u,'').trim();
+  if(/^(?:начни|начать|начинаю|начинаем|начинает|запусти|запустить|старт|стартуй|включи)(?: |$)/u.test(s)&&/(?:^| )голодани[ея](?: |$)/u.test(s))return 'start';
+  if(/^(?:заверши|завершить|завершаю|закончи|закончить|заканчиваю|останови|остановить|прекрати|прекратить|выключи)(?: |$)/u.test(s)&&/(?:^| )голодани[ея](?: |$)/u.test(s))return 'stop';
+  return '';
+}
 function shoppingCommand(text){
   return /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить|удали|убери|очисти|что купить|что нужно купить|что в списке|покажи список|прочитай список|назови список)(?: |$)/u.test(text);
 }
 function actorAnswer(text){
   return Boolean(actorOf(text))&&!stripActor(text).replace(/(?:^| )(?:мне|для|это|я|у|отметь|пожалуйста)(?= |$)/gu,' ').trim();
 }
-async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache}={}){
+async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting}={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(req.body.request.command||raw).slice(0,240);
   if(!text)return null;
-  const fresh=commandOf(text);
+  const fasting=fastingCommand(text),fresh=Boolean(fasting)||commandOf(text);
   const key=sessionKey(req);
   let cache=dialogCache, pending=null, persisted=null;
   const messageId=req.body?.session?.message_id;
@@ -98,7 +106,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     cache=cache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});
     // A session-bound fallback survives cold starts and missing Yandex state.
     // Avoid reading storage on explicit unrelated shopping commands.
-    if(!fresh&&!shoppingCommand(text)&&req.body?.session?.new!==true){
+    if(!shoppingCommand(text)&&req.body?.session?.new!==true){
       try{persisted=await cache.get(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_READ',String(e?.message||'error').slice(0,100))}
     }
   }
@@ -129,6 +137,19 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   }
   if(!secure(req,env))return finish('Отметка БАДов пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
+  if(fasting||(!fresh&&pending?.phase==='fasting_actor')){
+    const operation=fasting||pending.operation;
+    const actor=actorOf(text);
+    if(!actor)return finish(operation==='start'?'Кто начинает голодание, Рустам или Диана?':'Кому завершить голодание, Рустаму или Диане?',{phase:'fasting_actor',operation,actor:'',target:''});
+    try{
+      const activeId=key&&number!==null?'alice-'+key.slice(0,40)+'-'+number:undefined;
+      const message=await fastingAction(actor,operation,{now,activeId});
+      return finish(message);
+    }catch(e){
+      console.error('RUDI_ALICE_FASTING_ERROR',String(e?.message||'unknown').slice(0,120));
+      return finish('Не удалось изменить таймер голодания. Проверь приложение или попробуй еще раз.');
+    }
+  }
   let actor=fresh?actorOf(text):pending.actor||actorOf(text);
   let target=fresh?targetOf(text):pending.target;
   let slot=fresh?slotOf(text):pending.slot;
@@ -190,4 +211,4 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     return finish([...reports,'Не удалось сохранить отметку. Попробуй еще раз.'].join(' '));
   }
 }
-module.exports={handleAliceSupplement,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey};
+module.exports={handleAliceSupplement,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand};
