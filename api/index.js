@@ -121,6 +121,34 @@ async function runHealthWithoutCouple(req, res) {
 }
 
 
+// Shared shopping path for Alice's single commands and multi-command dialogue.
+async function runAliceShoppingCommand(req,{chain=false,actor='Алиса'}={}){
+  if(isAliceProductListQuery(req)||/^(?:что нужно купить)[.!?]*$/iu.test(String(req.body?.request?.command||'').trim())){
+    return {response:buildAliceProductListResponse(req,await readSharedProductList()),mutation:false};
+  }
+  if(isAliceClearIntent(req)){
+    if(chain)return {response:{response:{text:'Очистку списка нужно попросить отдельной командой.',tts:'Очистку списка нужно попросить отдельной командой.',end_session:false}},mutation:false};
+    await clearSharedProducts();
+    return {response:{response:{text:'Список продуктов очищен.',tts:'Список продуктов очищен.',end_session:false}},mutation:true};
+  }
+  if(req.body?.request?.type!=='SimpleUtterance')return null;
+  const deletion=getAliceProductDeleteTarget(req);
+  if(deletion){
+    const target=deletion.replace(/\s+из (?:общего )?списка(?: продуктов)?$/iu,'').trim();
+    if(!target)return null;
+    const result=await removeSharedProductByText(target);
+    return {response:buildAliceProductDeletedResponse(req,result.deleted?result:{deleted:false,text:target}),mutation:!!result.deleted};
+  }
+  const command=String(req.body?.request?.command||req.body?.request?.original_utterance||'').toLowerCase().replace(/ё/g,'е').trim().replace(/^(?:(?:руди|алиса|пожалуйста)[,.:;\s-]+)+/u,'');
+  const explicitAdd=/^(?:добавь|добавить|купи|купить)(?:\s+|$)/u.test(command);
+  if(!explicitAdd||/^(?:добавь|добавить|купи|купить)(?:\s+(?:продукты|в список(?: продуктов)?))?[.!?]*$/u.test(command)||/\bhttps?:\/\//iu.test(command))return null;
+  if(/^(?:добавь|добавить|купи|купить)\s+(?:задачу|дело|заметку|расход|доход|заправку|вес|настроение|голодание|прогулку|выгул|в заметки|в вишлист|в календарь|в финансы|в кошелек)(?:\s|$)/iu.test(command))return null;
+  const items=splitAliceProductItems(req);
+  if(!items.length||!cleanAliceProductText(req))return null;
+  await addSharedProducts(items,actor);
+  return {response:buildAliceProductAddedResponse(req),mutation:true};
+}
+
 async function handler(req, res) {
   try {
     if (req.query?.route === 'year-recap') return require('./year-recap.cjs')(req,res);
@@ -239,7 +267,7 @@ async function handler(req, res) {
     }
 
     if (req.query?.route === 'alice-shopping') {
-      const supplementResponse = await handleAliceSupplement(req);
+      const supplementResponse = await handleAliceSupplement(req,{shoppingAction:runAliceShoppingCommand});
       if (supplementResponse) return res.status(200).json(supplementResponse);
       if (isEmptyAliceShoppingRequest(req)) return res.status(200).json(buildAliceShoppingLaunchResponse(req));
       if (isAliceShoppingLaunch(req)) return res.status(200).json(buildAliceShoppingLaunchResponse(req));
