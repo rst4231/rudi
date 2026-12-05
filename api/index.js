@@ -122,31 +122,63 @@ async function runHealthWithoutCouple(req, res) {
 
 
 // Shared shopping path for Alice's single commands and multi-command dialogue.
-async function runAliceShoppingCommand(req,{chain=false,actor='Алиса'}={}){
-  if(isAliceProductListQuery(req)||/^(?:что нужно купить)[.!?]*$/iu.test(String(req.body?.request?.command||'').trim())){
+async function runAliceShoppingCommand(req,{chain=false,actor='Руди',lastAction=null,confirmation=null,confirmed=false,now=Date.now()}={}){
+  const store=require('./product-list-store.cjs');
+  const raw=String(req.body?.request?.command||req.body?.request?.original_utterance||'').trim();
+  const cmd=raw.toLowerCase().replace(/ё/g,'е').replace(/^(?:(?:руди|алиса|пожалуйста)[,.:;\s-]+)+/u,'').trim();
+  const say=(text,rest={})=>({response:{response:{text,tts:text,end_session:false}},mutation:false,...rest});
+  const key=x=>store.keyOf(x).replace(/ё/g,'е');
+  const validProduct=x=>typeof x==='string'&&x.length<=100&&/[\p{L}]/u.test(x)&&!/[?!.;:]/u.test(x)&&!/https?:|(?:^|\s)(?:не|когда|почему|зачем|кто|где|сколько|какой|какая|какие|какое|скажи|расскажи|проверь|забудь|отмена|добавь|запиши|удали|отметь|вопрос|настроение|голодание|прогулку|послание|сообщение|задачу|дело|расход|доход|заправку|заметку|вес|вишлист|календарь)(?:\s|$)/iu.test(x);
+  async function apply(op,data){
+    const result=await store.voiceProductChange(op,data,{now});
+    if(result.conflict)return say('Список изменился. Ничего не менял. Повтори команду.');
+    if(!result.changed)return say('Новых изменений нет.');
+    const undo=result.removed.length+result.added.length<=20?{type:'products',actor,added:result.added,removed:result.removed}:{type:'unsupported',actor};
+    const msg=op==='clear'?'Очистил список покупок.':op==='delete'?'Удалил: '+result.removed.map(x=>x.text).join(', ')+'.':op==='correct'?'Исправил: '+result.added[0].text+'.':'Добавил: '+result.added.map(x=>x.text).join(', ')+'.';
+    return say(msg,{mutation:true,undo});
+  }
+  if(confirmed&&confirmation){
+    if(confirmation.actor!==actor)return say('Собеседник изменился. Операцию отменил.');
+    if(confirmation.op==='clear'){
+      const state=await readSharedProductList();
+      if(state.version!==confirmation.version||state.items.length!==confirmation.count)return say('Список изменился. Ничего не удалил.');
+      return apply('clear',{expected:state.items});
+    }
+    if(confirmation.op==='delete')return apply('delete',{expected:[confirmation.expected]});
+    if(confirmation.op==='correct')return apply('correct',{expected:confirmation.expected,text:confirmation.text});
+    if(confirmation.op==='add')return apply('add',{actor,items:confirmation.items});
+    return say('Подтверждение устарело.');
+  }
+  if(isAliceProductListQuery(req)||/^(?:что (?:нужно|надо) купить|что у нас в списке|какие продукты купить|прочитай покупки)[.!?]*$/iu.test(cmd))
     return {response:buildAliceProductListResponse(req,await readSharedProductList()),mutation:false};
+  if(isAliceClearIntent(req)||/^(?:очисти|удали|убери) (?:весь )?список(?: продуктов| покупок)?[.!]?$/u.test(cmd)){
+    const state=await readSharedProductList();
+    if(!state.items.length)return say('Список уже пуст.');
+    return say('Очистить весь список покупок? Позиций: '+state.items.length+'. Скажи да или нет.',{confirmation:{op:'clear',actor,version:state.version,count:state.items.length}});
   }
-  if(isAliceClearIntent(req)){
-    if(chain)return {response:{response:{text:'Очистку списка нужно попросить отдельной командой.',tts:'Очистку списка нужно попросить отдельной командой.',end_session:false}},mutation:false};
-    await clearSharedProducts();
-    return {response:{response:{text:'Список продуктов очищен.',tts:'Список продуктов очищен.',end_session:false}},mutation:true};
+  const correction=cmd.match(/^(?:нет[, ]+)?не (.+?)[, ]+а (.+?)[.!]?$/u)||cmd.match(/^(?:замени|исправь) (.+?) на (.+?)[.!]?$/u);
+  if(correction){
+    const from=correction[1].trim(),to=correction[2].trim();
+    if(!validProduct(to)||lastAction?.type!=='products'||lastAction.actor!==actor)return say('Могу исправить только недавно добавленный голосом продукт. Ничего не изменил.');
+    const matches=(lastAction.added||[]).filter(x=>key(x.text)===key(from));
+    if(matches.length!==1)return say('Не нашёл такую позицию в последнем голосовом изменении. Ничего не изменил.');
+    return say('Заменить '+matches[0].text+' на '+to+'? Скажи да или нет.',{confirmation:{op:'correct',actor,expected:matches[0],text:to}});
   }
-  if(req.body?.request?.type!=='SimpleUtterance')return null;
-  const deletion=getAliceProductDeleteTarget(req);
+  const deletion=getAliceProductDeleteTarget(req)||cmd.match(/^(?:вычеркни|убери|удали) (.+)$/u)?.[1];
   if(deletion){
-    const target=deletion.replace(/\s+из (?:общего )?списка(?: продуктов)?$/iu,'').trim();
-    if(!target)return null;
-    const result=await removeSharedProductByText(target);
-    return {response:buildAliceProductDeletedResponse(req,result.deleted?result:{deleted:false,text:target}),mutation:!!result.deleted};
+    const target=String(deletion).replace(/\s+из (?:общего )?списка(?: продуктов| покупок)?$/iu,'').trim().replace(/[.!]$/u,'');
+    if(!target||!validProduct(target))return say('Назови точное название продукта, который нужно удалить.');
+    const state=await readSharedProductList(),exact=state.items.filter(x=>key(x.text)===key(target));
+    if(exact.length!==1)return say('Не нашёл одну точную позицию «'+target+'». Назови ее как в списке.');
+    return say('Удалить '+exact[0].text+' из покупок? Скажи да или нет.',{confirmation:{op:'delete',actor,expected:exact[0]}});
   }
-  const command=String(req.body?.request?.command||req.body?.request?.original_utterance||'').toLowerCase().replace(/ё/g,'е').trim().replace(/^(?:(?:руди|алиса|пожалуйста)[,.:;\s-]+)+/u,'');
-  const explicitAdd=/^(?:добавь|добавить|купи|купить)(?:\s+|$)/u.test(command);
-  if(!explicitAdd||/^(?:добавь|добавить|купи|купить)(?:\s+(?:продукты|в список(?: продуктов)?))?[.!?]*$/u.test(command)||/\bhttps?:\/\//iu.test(command))return null;
-  if(/^(?:добавь|добавить|купи|купить)\s+(?:задачу|дело|заметку|расход|доход|заправку|вес|настроение|голодание|прогулку|выгул|в заметки|в вишлист|в календарь|в финансы|в кошелек)(?:\s|$)/iu.test(command))return null;
+  const explicitAdd=/^(?:добавь|добавить|купи|купить)(?:\s+|$)/u.test(cmd);
+  if(!explicitAdd)return null;
+  if(/[?]/u.test(raw)||/^(?:добавь|добавить|купи|купить)(?:\s+(?:продукты|в список(?: продуктов)?))?[.!?]*$/u.test(cmd))return say('Назови продукт, который нужно добавить.');
   const items=splitAliceProductItems(req);
-  if(!items.length||!cleanAliceProductText(req))return null;
-  await addSharedProducts(items,actor);
-  return {response:buildAliceProductAddedResponse(req),mutation:true};
+  if(!items.length||items.length>12||!items.every(validProduct)||!cleanAliceProductText(req))return say('Не уверен, что это продукты. Назови их отдельно. Ничего не добавил.');
+  if(items.some(x=>store.categorizeProduct(x)==='Другое'))return say('Добавить в покупки: '+items.join(', ')+'? Скажи да или нет.',{confirmation:{op:'add',actor,items}});
+  return apply('add',{actor,items});
 }
 
 async function handler(req, res) {
@@ -269,35 +301,9 @@ async function handler(req, res) {
     if (req.query?.route === 'alice-shopping') {
       const supplementResponse = await handleAliceSupplement(req,{shoppingAction:runAliceShoppingCommand});
       if (supplementResponse) return res.status(200).json(supplementResponse);
-      if (isEmptyAliceShoppingRequest(req)) return res.status(200).json(buildAliceShoppingLaunchResponse(req));
-      if (isAliceShoppingLaunch(req)) return res.status(200).json(buildAliceShoppingLaunchResponse(req));
-      if (isAliceProductListQuery(req)) {
-        const sharedList = await readSharedProductList();
-        return res.status(200).json(buildAliceProductListResponse(req, sharedList));
-      }
-      if (isAliceClearIntent(req)) {
-        await clearSharedProducts();
-        const text = 'Список продуктов очищен.';
-        return res.status(200).json({ response: { text, tts: text, end_session: false }, version: req?.body?.version || '1.0' });
-      }
-      if (req.body?.request?.type !== 'SimpleUtterance') return res.status(200).json(buildAliceShoppingLaunchResponse(req));
-
-      const deleteTarget = getAliceProductDeleteTarget(req);
-      if (deleteTarget) {
-        const sharedDeletion = await removeSharedProductByText(deleteTarget);
-        return res.status(200).json(buildAliceProductDeletedResponse(req, sharedDeletion.deleted ? sharedDeletion : { deleted: false, text: deleteTarget }));
-      }
-
-      const command = String(req.body?.request?.command || req.body?.request?.original_utterance || '')
-        .toLowerCase().replace(/ё/g, 'е').trim().replace(/^(?:(?:руди|алиса|пожалуйста)[,.:;\s-]+)+/u, '');
-      const explicitAdd = /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить)(?:\s+|$)/u.test(command);
-      const items = explicitAdd ? splitAliceProductItems(req) : [];
-      if (!explicitAdd || !items.length || !cleanAliceProductText(req) || /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить)(?:\s+(?:продукты|в список(?: продуктов)?))?[.!?]*$/u.test(command)) {
-        const text = 'Не понял команду. Чтобы добавить продукт, скажи, например, добавь молоко. Для графика назови имя и день.';
-        return res.status(200).json({response:{text,tts:text,end_session:false},version:req.body?.version||'1.0'});
-      }
-      await addSharedProducts(items, 'Алиса');
-      return res.status(200).json(buildAliceProductAddedResponse(req));
+      if (isEmptyAliceShoppingRequest(req)||isAliceShoppingLaunch(req)||req.body?.request?.type!=='SimpleUtterance') return res.status(200).json(buildAliceShoppingLaunchResponse(req));
+      const text='Не понял команду. Назови действие, например добавь молоко.';
+      return res.status(200).json({response:{text,tts:text,end_session:false},version:req.body?.version||'1.0'});
     }
 
     if (req.query?.route === 'daily') {
