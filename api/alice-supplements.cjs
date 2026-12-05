@@ -4,7 +4,7 @@ const {createHash}=require('node:crypto');
 const {createStrictRuntimeCache}=require('./strict-runtime-cache.cjs');
 const Course=require('../public/supplement-course.js');
 const {runAliceFasting}=require('./alice-fasting.cjs');
-const {workIntent,runAliceWork}=require('./alice-work.cjs');
+const {workIntent,workFollowup,runAliceWork}=require('./alice-work.cjs');
 
 function norm(value){
   return String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gu,' ').trim().replace(/\s+/g,' ');
@@ -64,10 +64,10 @@ function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
 function validPending(p){
-  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
+  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
   if(p.phase==='fasting_actor'&&!['start','stop'].includes(p.operation))return null;
-  if(p.phase==='work_actor'&&(!p.work||![0,1,2].includes(p.work.day)||typeof p.work.nearest!=='boolean'))return null;
+  if(['work_actor','work_context'].includes(p.phase)&&(!p.work||!Number.isInteger(p.work.day)||p.work.day< -1||p.work.day>366||typeof p.work.nearest!=='boolean'||(p.phase==='work_context'&&!p.actor)))return null;
   if(p.slot!==undefined&&(!Number.isInteger(p.slot)||p.slot<0||p.slot>11))return null;
   if(p.remaining!==undefined&&(!Array.isArray(p.remaining)||p.remaining.length>12||p.remaining.some(t=>typeof t!=='string'||t.length>160)))return null;
   if(p.reports!==undefined&&(!Array.isArray(p.reports)||p.reports.length>24||p.reports.some(t=>typeof t!=='string'||t.length>220)))return null;
@@ -99,7 +99,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(req.body.request.command||raw).slice(0,240);
   if(!text)return null;
-  const fasting=fastingCommand(text),work=workIntent(text),fresh=Boolean(fasting||work)||commandOf(text);
+  const fasting=fastingCommand(text),work=workIntent(text,now),fresh=Boolean(fasting||work)||commandOf(text);
   const key=sessionKey(req);
   let cache=dialogCache, pending=null, persisted=null;
   const messageId=req.body?.session?.message_id;
@@ -122,7 +122,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     if(key&&cache){
       try{await cache.set(key,{pending:next,messageId:number,response},{ttl:TTL})}
       catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100));
-        if(next&&!req.body?.state)return reply(req,message+' Если не получится, назови БАД и имя одной фразой.',next);
+        if(next&&!req.body?.state)return reply(req,message,next);
       }
     }
     return response;
@@ -139,13 +139,19 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
-  if(work||(!fresh&&pending?.phase==='work_actor')){
-    const intent=work||pending.work;
-    const actor=actorOf(text)||(/(?:^| )(?:она|у нее|ее)(?: |$)/u.test(text)?'Диана':/(?:^| )(?:он|у него|его)(?: |$)/u.test(text)?'Рустам':'');
+  const workContext=['work_actor','work_context'].includes(pending?.phase);
+  const followup=!fresh&&workContext?workFollowup(text,now):null;
+  const actorOnly=!fresh&&workContext&&actorAnswer(text.replace(/^(?:а |и )+/u,''));
+  if(work||followup||actorOnly||(!fresh&&pending?.phase==='work_actor')){
+    const intent=work||followup||pending.work;
+    const named=actorOf(text)||actorOf(raw)||(/(?:^| )(?:она|у нее|ее)(?: |$)/u.test(text)?'Диана':/(?:^| )(?:он|у него|его)(?: |$)/u.test(text)?'Рустам':'');
+    const actor=named||(workContext?pending.actor:'');
     if(!actor)return finish('Чей график проверить, Рустама или Дианы?',{phase:'work_actor',work:intent,actor:'',target:''});
-    try{return finish(await workAction(actor,intent,{now}));}
-    catch(e){console.warn('RUDI_ALICE_WORK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось загрузить рабочий график. Попробуй еще раз.');}
+    const next={phase:'work_context',work:intent,actor,target:''};
+    try{return finish(await workAction(actor,intent,{now}),next);}
+    catch(e){console.warn('RUDI_ALICE_WORK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось загрузить рабочий график. Попробуй еще раз.',next);}
   }
+  if(!fresh&&pending?.phase==='work_context')return finish('Не поняла вопрос. Скажи дату, например послезавтра, или новую команду.',pending);
   if(fasting||(!fresh&&pending?.phase==='fasting_actor')){
     const operation=fasting||pending.operation;
     const actor=actorOf(text);
