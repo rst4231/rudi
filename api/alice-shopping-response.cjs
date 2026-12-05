@@ -26,8 +26,8 @@ function isAliceShoppingLaunch(req) {
 function buildAliceShoppingLaunchResponse(req) {
   return {
     response: {
-      text: NEW_PROMPT,
-      tts: NEW_PROMPT,
+      text: 'Что нужно сделать?',
+      tts: 'Что нужно сделать?',
       end_session: false,
     },
     version: req?.body?.version || '1.0',
