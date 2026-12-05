@@ -33,13 +33,15 @@ async function findTasks(query,{now=Date.now(),store=require('./shared-native-ta
   const current=today.slice(0,7);
   const old=new Date(today+'T12:00:00Z');old.setUTCDate(1);old.setUTCMonth(old.getUTCMonth()-1);
   const previous=old.toISOString().slice(0,7);
-  const filter=rows=>rows.filter(t=>!t.personal&&!t.completed&&t.date<=today&&matchTask(query,t.title));
-  let rows=filter(await store.occurrences(current,'Рустам',{now}));
-  const todays=rows.filter(t=>t.date===today);
-  if(todays.length)rows=todays;
-  if(!rows.length)rows=filter(await store.occurrences(previous,'Рустам',{now}));
+  const matches=rows=>rows.filter(t=>!t.personal&&t.date<=today&&matchTask(query,t.title));
+  const month=matches(await store.occurrences(current,'Рустам',{now,includeCompleted:true}));
+  const todays=month.filter(t=>t.date===today);
+  // A repeated completion must not silently close an older occurrence.
+  if(todays.length&&todays.every(t=>t.completed))return [];
+  let rows=todays.length?todays.filter(t=>!t.completed):month.filter(t=>!t.completed);
+  if(!rows.length)rows=matches(await store.occurrences(previous,'Рустам',{now})).filter(t=>!t.completed);
   return rows.sort((a,b)=>b.date.localeCompare(a.date)||a.title.localeCompare(b.title,'ru')).slice(0,12)
-    .map(t=>({id:t.id,title:String(t.title||'').slice(0,160),date:t.date,actor:t.responsible||''}));
+    .map(t=>({id:t.id,title:String(t.title||'').slice(0,500),date:t.date,actor:t.responsible||''}));
 }
 async function finishTask(candidate,actor,{now=Date.now(),store=require('./shared-native-tasks.cjs'),completedHook}={}){
   const actual=(await store.occurrences(candidate.date.slice(0,7),actor,{now})).find(t=>t.id===candidate.id&&!t.personal&&!t.completed&&t.date===candidate.date);
