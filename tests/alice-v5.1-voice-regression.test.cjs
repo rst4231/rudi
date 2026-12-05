@@ -26,8 +26,16 @@ async function regress({handleAliceSupplement,Extra,VoiceAI,assert}){
    return r?.response?.text||'';
  }
  try{
+  assert.match(await say('Что ты умеешь?'),/Я Руди/);
   assert.match(await say('Я Рустам'),/Запомнил/i);
+  assert.match(await say('Чем ты можешь помочь?'),/покупки/);
+  assert.match(await say('Какие у тебя возможности?'),/общих выходных/);
+  assert.match(await say('Какие команды ты понимаешь?'),/голоданием/);
+  assert.match(await say('Руди, расскажи, что ты умеешь'),/послания партнеру/);
+  assert.equal(aiCalls,0,'help must not call AI');
+  assert.equal(mutations,0,'help must not write user data');
   assert.match(await say('Сколько у меня звёзд?'),/stars Рустам/);
+  assert.match(await say('Что ты умеешь?'),/семейный помощник/);
   assert.match(await say('А у Дианы?'),/stars Диана/);
   assert.match(await say('Когда Лулу последний раз гуляла?'),/lulu-last/);
   assert.match(await say('Когда мы с Дианой сможем провести целый день вместе?'),/общий выходной/);
@@ -38,6 +46,9 @@ async function regress({handleAliceSupplement,Extra,VoiceAI,assert}){
   assert.equal(aiCalls,0,'precise queries must not call AI');
   assert.match(await say('Молоко закончилось, надо купить'),/Скажи да или нет/);
   assert.equal(mutations,0);
+  assert.match(await say('Что ты умеешь?'),/Незавершенную операцию не менял/);
+  assert.equal(mutations,0);
+  assert.equal(aiCalls,1);
   assert.match(await say('Да'),/Добавил: молоко/);
   assert.equal(items.length,1);
   assert.match(await say('Я ошибся, верни как было'),/Отменить последнее действие.*молоко/);
@@ -50,6 +61,8 @@ async function regress({handleAliceSupplement,Extra,VoiceAI,assert}){
   assert.equal(mutations,2);
   assert.match(await say('Добавь хлеб'),/Добавил: хлеб/);
   assert.match(await say('Удали весь список покупок'),/Скажи да или нет/);
+  assert.match(await say('Что ты умеешь?'),/Незавершенную операцию не менял/);
+  assert.equal(items.length,1);
   assert.match(await say('Нет'),/Отменил/);
   assert.equal(items.length,1);
   assert.match(await say('Расскажи, как устроена Вселенная'),/Ничего не изменил/);

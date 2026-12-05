@@ -1,22 +1,19 @@
 {
-  "current": "v5.1",
+  "current": "v5.2",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v5.0",
+  "basedOnProduction": "v5.1",
   "notes": [
-    "Исправлены свободные вопросы об общих выходных и покупках.",
-    "Отмена свободной фразой с понятным подтверждением; безопасная отмена при отсутствии изменений.",
-    "Защита от ложных отметок будущих прогулок и непринятых БАДов.",
-    "Диагностика ошибок Groq без записи фраз и ключей; лимит ожидания 2,1 секунды.",
-    "Регрессионные сценарии и обновленные инструкции."
+    "Добавлена голосовая справка «Что ты умеешь?» и синонимы без обращения к ИИ.",
+    "Справка сохраняет контекст и незавершенные подтверждения.",
+    "Обновлены обе инструкции и регрессионные тесты."
   ],
   "changes": [
-    "Local semantic aliases and non-action safeguards",
-    "Guarded undo and explicit no-op barrier",
-    "Bounded AI diagnostic logging",
-    "Regression tests"
+    "Read-only local voice help, preserved dialog state",
+    "In-app and Telegram instructions",
+    "Regression coverage"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

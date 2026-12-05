@@ -107,6 +107,12 @@ function nonActionSpeech(t,raw=''){
  if(/^(?:я |мы )?(?:еще |пока )*не (?:выполнил[аи]?|сделал[аи]?|закончил[аи]?)(?: |$)/u.test(t))return 'Понял, дело еще не выполнено. Ничего не отметил.';
  return '';
 }
+// Public, read-only voice help. No provider request or personal-data lookup.
+function capabilitiesQuestion(value){
+ const t=norm(canonicalSpeech(value)).replace(/ пожалуйста$/u,'');
+ return /^(?:(?:а )?что (?:ты|руди) (?:еще )?(?:умеешь|умеет|можешь|может)(?: делать)?|что (?:еще )?умеешь|(?:какие|каковы) (?:у тебя |твои )?(?:возможности|функции|команды)(?: у тебя)?|(?:расскажи|расскажи мне|скажи|скажи мне|объясни) (?:что ты (?:умеешь|можешь)|о своих возможностях|свои возможности|список команд)|чем (?:ты )?можешь помочь(?: мне)?|чем ты (?:можешь быть полезен|полезен)|как ты можешь помочь|(?:покажи|назови|перечисли|озвучь|прочитай) (?:все |свои |доступные )?команды|что я могу (?:у тебя )?спросить|какие команды ты понимаешь|помощь|список команд)$/u.test(t);
+}
+const CAPABILITIES='Я Руди, ваш семейный помощник. Умею добавлять, читать, исправлять и удалять покупки. Могу отметить совместные дела, рассказать о рабочем графике и общих выходных, записать прогулку Лулу и сказать, когда с ней гуляли. Помогаю следить за настроением, весом, приемом БАДов и голоданием. Скажу, сколько звезд заработал каждый из вас. Умею читать и добавлять общие заметки, оставлять послания партнеру и отменять поддерживаемые голосовые действия. Запоминаю, с кем разговариваю, и понимаю разные формулировки. Если не уверен в важном действии, попрошу подтверждение. Просто скажи, что хочешь сделать или узнать.';
 function correctionSpeech(t){return /^(?:(?:нет )?не .+ а .+|(?:замени|исправь) .+ на .+)$/u.test(t);}
 
 const otherActor=a=>a==='Рустам'?'Диана':a==='Диана'?'Рустам':'';
@@ -487,6 +493,20 @@ async function handleAliceSupplement(req,options={}){
   }
   const client=req.body.session.new===true?{}:(req.body?.state?.session||{});
   if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
+  const helpPending=validPending(state.pending);
+  const helpDictation=helpPending?.phase==='extra_input'&&['note-add','message-add'].includes(helpPending.extra?.op);
+  if(!helpDictation&&capabilitiesQuestion(raw)){
+    let tail='';
+    if(state.aiProposal||state.confirmation||['voice_confirm','extra_confirm'].includes(helpPending?.phase))tail=' Незавершенную операцию не менял. Ответь да или нет.';
+    else if(helpPending?.phase==='speaker_intro'||!isActor(state.speaker))tail=' Для личных команд представься.';
+    else if(blocksQueue(helpPending))tail=' Можешь продолжить предыдущую команду или сказать отмена.';
+    const response=reply(req,CAPABILITIES+tail,helpPending);
+    if(helpPending?.phase==='extra_confirm')response.session_state.rudiSupplement={phase:'speaker_intro',actor:'',target:''};
+    if(isActor(state.speaker))response.session_state.rudiSpeaker=state.speaker;
+    if(queryContext(state.lastQuery))response.session_state.rudiQuery=state.lastQuery;
+    try{await cache.set(key,{...state,messageId:number,response},{ttl:TTL})}catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100))}
+    return response;
+  }
   let aiApproved=false,aiAttempted=false;
   if(state.aiProposal){
     const proposal=state.aiProposal,t=norm(raw);
@@ -587,4 +607,4 @@ async function handleAliceSupplement(req,options={}){
   return combined;
 }
 
-module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech};
+module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion};
