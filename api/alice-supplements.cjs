@@ -1,5 +1,4 @@
 'use strict';
-const {timingSafeEqual}=require('node:crypto');
 const Store=require('./supplements-store.cjs');
 const Course=require('../public/supplement-course.js');
 
@@ -48,13 +47,12 @@ function matchItems(items,query){
     return tokens.every(t=>words.some(w=>w===t||(/^[db]$/u.test(t)&&new RegExp('^'+t+'[0-9]+$').test(w))));
   });
 }
+// Use the existing shopping webhook without a separate key or account link.
+// Optional device allowlist remains available if explicitly configured later.
 function secure(req,env){
-  const key=String(env.RUDI_ALICE_SUPPLEMENT_KEY||'');
-  const given=typeof req.query?.alice_key==='string'?req.query.alice_key:'';
-  if(key.length<32||Buffer.byteLength(key)!==Buffer.byteLength(given)||!timingSafeEqual(Buffer.from(key),Buffer.from(given)))return false;
   const allowed=String(env.RUDI_ALICE_ALLOWED_APPLICATIONS||'').split(',').map(s=>s.trim()).filter(Boolean);
   const app=req.body?.session?.application?.application_id;
-  return allowed.length?typeof app==='string'&&allowed.includes(app):env.RUDI_ALICE_PRIVATE_SKILL==='true';
+  return !allowed.length||(typeof app==='string'&&allowed.includes(app));
 }
 function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text,tts:text,end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
