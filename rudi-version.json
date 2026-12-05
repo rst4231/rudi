@@ -1,18 +1,20 @@
 {
-  "current": "v4.117",
+  "current": "v4.118",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v4.116",
+  "basedOnProduction": "v4.117",
   "notes": [
-    "Память собеседника и контекст партнера в текущем диалоге Алисы.",
-    "До четырех команд подряд с продолжением после уточнения.",
-    "Постоянный доступ к обновленной инструкции в настройках и Telegram."
+    "Руди спрашивает имя при запуске навыка и запоминает собеседника.",
+    "Чтение последней отметки настроения и контекст партнера.",
+    "Мужской род ответов голосового помощника.",
+    "Обновленная инструкция и разовое уведомление о ней."
   ],
   "changes": [
-    "Reuse existing dialogue cache and shopping storage without background polling.",
-    "Versioned static assets and PWA cache refresh."
+    "Reuse existing dialogue cache and mood journal.",
+    "One-time authenticated bootstrap announcement; no new cron.",
+    "Versioned PWA assets."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
