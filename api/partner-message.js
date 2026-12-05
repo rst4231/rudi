@@ -3770,6 +3770,7 @@ async function handleRudiAction(req, res, action, options = {}) {
     try {
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
       const { actor } = authorizeRequest(req, body.initData, options);
+      scheduleAliceGuideAnnouncement(options);
       const home = await buildHomeBootstrap(actor, null, options);
       const delta=buildHomeDelta(home,body.knownHomeHashes);
       return res.status(200).json({ ok:true, actor, ...delta });
@@ -3783,6 +3784,7 @@ async function handleRudiAction(req, res, action, options = {}) {
     try {
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
       const { actor, user } = authorizeRequest(req, body.initData, options);
+      scheduleAliceGuideAnnouncement(options);
       const backupSnapshot = backupSnapshotFromToken(body.backupToken, options);
       const handoffSnapshot = backupSnapshotFromToken(body.ticktickHandoff, options);
       const previousSnapshot = mergeBackupSnapshots(backupSnapshot, handoffSnapshot);
@@ -5075,6 +5077,30 @@ async function buildSystemHealth(actor,options={}){
     ?'error'
     :checks.some(row=>row.status==='warning')?'warning':'ok';
   return {ok:true,overall,generatedAt:now.toISOString(),checks};
+}
+
+// Fixed, one-time release announcement; no public send endpoint or new schedule.
+async function announceAliceGuideOnce(actor, options = {}) {
+  const client=options.announcementClient||createRudiStateClient(options);
+  const namespace='rudi-release-announcements-v1', key='alice-guide-v4.118:'+actor;
+  const now=Number(options.now||Date.now());
+  if(!['Рустам','Диана'].includes(actor)||now>=Date.parse('2026-12-12T00:00:00+03:00'))return null;
+  const send=options.sendPushNotificationImpl||sendPushNotification;
+  if(!await client.setIfAbsent(namespace,key,{status:'claimed',at:new Date(now).toISOString()}))return null;
+  try{
+    const result=await send(actor,{id:'alice-guide-v4.118-'+(actor==='Рустам'?'rustam':'diana'),title:'Алиса стала умнее!',body:'Управляй RUDI голосом. Новые команды, память собеседника и несколько действий подряд. Нажми, чтобы посмотреть инструкцию.',tag:'rudi-alice-guide',url:'/?tab=alice-guide',icon:'/icon-192-rudi-v460.png',badge:'/icon-192-rudi-v460.png'},{...options,ttlSeconds:86400});
+    const summary={status:result?.sent?'sent':'not-delivered',delivered:Number(result?.delivered||0),reason:String(result?.reason||''),at:new Date(now).toISOString()};
+    await client.set(namespace,key,summary);
+    console.info('RUDI_ALICE_GUIDE_ANNOUNCEMENT',JSON.stringify({actor,...summary}));
+    return summary;
+  }catch(error){console.warn('RUDI_ALICE_GUIDE_ANNOUNCEMENT_ERROR',actor,String(error?.message||error).slice(0,120));return null;}
+}
+let aliceGuideAnnouncementStarted=false;
+function scheduleAliceGuideAnnouncement(options={}) {
+  if(aliceGuideAnnouncementStarted||Number(options.now||Date.now())>=Date.parse('2026-12-12T00:00:00+03:00'))return;
+  aliceGuideAnnouncementStarted=true;
+  const task=Promise.allSettled(['Рустам','Диана'].map(actor=>announceAliceGuideOnce(actor,options)));
+  try{waitUntil(task)}catch(_){task.catch(()=>{})}
 }
 
 async function handler(req, res, options = {}) {
