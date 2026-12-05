@@ -260,8 +260,14 @@ async function handler(req, res) {
         return res.status(200).json(buildAliceProductDeletedResponse(req, sharedDeletion.deleted ? sharedDeletion : { deleted: false, text: deleteTarget }));
       }
 
-      const items = splitAliceProductItems(req);
-      if (!cleanAliceProductText(req) || !items.length) return res.status(200).json(buildAliceShoppingLaunchResponse(req));
+      const command = String(req.body?.request?.command || req.body?.request?.original_utterance || '')
+        .toLowerCase().replace(/ё/g, 'е').trim().replace(/^(?:(?:руди|алиса|пожалуйста)[,.:;\s-]+)+/u, '');
+      const explicitAdd = /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить)(?:\s+|$)/u.test(command);
+      const items = explicitAdd ? splitAliceProductItems(req) : [];
+      if (!explicitAdd || !items.length || !cleanAliceProductText(req) || /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить)(?:\s+(?:продукты|в список(?: продуктов)?))?[.!?]*$/u.test(command)) {
+        const text = 'Не поняла команду. Чтобы добавить продукт, скажи, например, добавь молоко. Для графика назови имя и день.';
+        return res.status(200).json({response:{text,tts:text,end_session:false},version:req.body?.version||'1.0'});
+      }
       await addSharedProducts(items, 'Алиса');
       return res.status(200).json(buildAliceProductAddedResponse(req));
     }
