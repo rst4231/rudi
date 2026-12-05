@@ -11,12 +11,12 @@ function norm(value){
 }
 function actorOf(text){
   const words=norm(text).split(' ');
-  const rustam=words.some(w=>/^рустам(?:а|у|ом|е)?$/.test(w));
-  const diana=words.some(w=>/^диан(?:а|е|у|ы|ой|ою)?$/.test(w));
+  const rustam=words.some(w=>/^(?:рустам(?:а|у|ом|е)?|rustam)$/.test(w));
+  const diana=words.some(w=>/^(?:диан(?:а|е|у|ы|ой|ою)?|diana)$/.test(w));
   return rustam===diana?'':rustam?'Рустам':'Диана';
 }
 function stripActor(text){
-  return norm(text).split(' ').filter(w=>!/^рустам(?:а|у|ом|е)?$|^диан(?:а|е|у|ы|ой|ою)?$/.test(w)).join(' ');
+  return norm(text).split(' ').filter(w=>!/^(?:рустам(?:а|у|ом|е)?|rustam|диан(?:а|е|у|ы|ой|ою)?|diana)$/.test(w)).join(' ');
 }
 const ORD=['перв','втор','трет','четверт','пят','шест','седьм','восьм','девят','десят','одиннадцат','двенадцат'];
 function slotOf(text,alone=false){
@@ -67,7 +67,7 @@ function validPending(p){
   if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
   if(p.phase==='fasting_actor'&&!['start','stop'].includes(p.operation))return null;
-  if(['work_actor','work_context'].includes(p.phase)&&(!p.work||!Number.isInteger(p.work.day)||p.work.day< -1||p.work.day>366||typeof p.work.nearest!=='boolean'||(p.phase==='work_context'&&!p.actor)))return null;
+  if(['work_actor','work_context'].includes(p.phase)&&(!p.work||!Number.isInteger(p.work.day)||p.work.day< -1||p.work.day>366||typeof p.work.nearest!=='boolean'||(p.work.mode!==undefined&&!['status','location'].includes(p.work.mode))||(p.phase==='work_context'&&!p.actor)))return null;
   if(p.slot!==undefined&&(!Number.isInteger(p.slot)||p.slot<0||p.slot>11))return null;
   if(p.remaining!==undefined&&(!Array.isArray(p.remaining)||p.remaining.length>12||p.remaining.some(t=>typeof t!=='string'||t.length>160)))return null;
   if(p.reports!==undefined&&(!Array.isArray(p.reports)||p.reports.length>24||p.reports.some(t=>typeof t!=='string'||t.length>220)))return null;
@@ -140,7 +140,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
   const workContext=['work_actor','work_context'].includes(pending?.phase);
-  const followup=!fresh&&workContext?workFollowup(text,now):null;
+  const followup=!fresh&&workContext?workFollowup(text,now,pending.work):null;
   const actorOnly=!fresh&&workContext&&actorAnswer(text.replace(/^(?:а |и )+/u,''));
   if(work||followup||actorOnly||(!fresh&&pending?.phase==='work_actor')){
     const intent=work||followup||pending.work;
