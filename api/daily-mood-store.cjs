@@ -61,3 +61,12 @@ async function saveMoodAnalysis(actor,date,value,options={}){const journals=awai
 async function clearMoodAnalyses(actor,options={}){const journals=await ensureJournals(options);if(!ACTORS.includes(actor))throw new Error('mood-actor-invalid');if(!Object.keys(journals[actor].analyses||{}).length)return journals[actor];journals[actor]=await writeActorJournal(actor,{...journals[actor],analyses:{}},options);return journals[actor]}
 function moodView(row,actor){const partner=actor==='Рустам'?'Диана':'Рустам';return{date:row.date,actor,partner,mine:row.moods?.[actor]||null,partnerMood:row.moods?.[partner]||null}}
 module.exports={NAMESPACE,STATE_KEY,APP_STATE_KEY,TTL_SECONDS,SNAPSHOT_TTL_SECONDS,MAX_SNAPSHOT_DAYS,MAX_HISTORY_DAYS,ALLOWED_REASONS,readDailyMood,setDailyMood,setDailyMoodReason,moodView,normalizeMoodEntry,normalizeRow,normalizeMoodState,mergeMoodStates,readDailyMoodState,writeDailyMoodState,restoreDailyMoodState,readMoodHistory,readMoodAnalysis,saveMoodAnalysis,clearMoodAnalyses,moodAverage};
+
+async function undoAliceMood(actor,date,at,before,options={}){
+ if(!ACTORS.includes(actor)||!validDate(date))throw Error('mood-undo-invalid');
+ const journals=await ensureJournals(options),current=journals[actor].days?.[date];
+ if(!current||current.updatedAt!==at)throw Error('mood-undo-conflict');
+ const days={...journals[actor].days};if(before)days[date]=before;else delete days[date];
+ await writeActorJournal(actor,{...journals[actor],days},options);
+}
+module.exports.undoAliceMood=undoAliceMood;
