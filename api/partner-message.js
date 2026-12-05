@@ -693,6 +693,7 @@ async function buildHomeBootstrap(actor, backupSnapshot, options = {}) {
   return {
     partnerMessage: partnerMessage || backupSnapshot?.partnerMessage || null,
     ...(activity ? { activity } : {}),
+    ...(score ? {rewardObligations:{actor,version:score.version,activeRewards:(score.activeRewards||[]).filter(row=>row.buyerActor===partnerActor).map(({id,label,icon,buyerActor,status})=>({id,label,icon,buyerActor,status}))}} : {}),
     ...(moodRow ? { mood: { ok:true, ...moodView(moodRow, actor) } } : {}),
     ...(dailyQuestion ? { dailyQuestion: { ok:true, operation:'get', ...dailyQuestion } } : {}),
     cycle: { configured: Boolean(cycle), cycle: cycle || null },

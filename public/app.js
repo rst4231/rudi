@@ -146,10 +146,10 @@
         partnerFinance:null,
         personalPush:[]
       };
-      const HOME_TILE_DEFAULT_ORDER = ['dashboard','rustam','diana','lulu','priority','recommendations','note','smart-home','nearest','car','habits','supplements','new','partner','daily-question','markets'];
+      const HOME_TILE_DEFAULT_ORDER = ['dashboard','rustam','diana','lulu','priority','recommendations','note','smart-home','partner','car','habits','supplements','new','daily-question','markets'];
       function preferredHomeDefaultOrder(){
         const people=currentActor==='Диана'?['diana','rustam']:['rustam','diana'];
-        return ['dashboard',...people,'lulu','priority','recommendations','note','smart-home','nearest','car','habits','supplements','new','partner','daily-question','markets'];
+        return ['dashboard',...people,'lulu','priority','recommendations','note','smart-home','partner','car','habits','supplements','new','daily-question','markets'];
       }
       function homePrimaryBlocksMigrationKey(){
         const actor=currentActor==='Диана'?'diana':'rustam';
@@ -160,7 +160,7 @@
         const source=Array.isArray(order)?order.map(String):[];
         if(!source.length) return source;
         try{if(localStorage.getItem(homePrimaryBlocksMigrationKey())==='1') return source}catch(_){}
-        const moving=['priority','smart-home','nearest','car'];
+        const moving=['priority','smart-home','partner','car'];
         const next=source.filter(id=>!moving.includes(id));
         const luluIndex=next.indexOf('lulu');
         const insertAt=luluIndex>=0?luluIndex+1:next.length;
@@ -246,8 +246,8 @@
           if(localStorage.getItem(homeTopOrderMigrationKey())==='1') return source;
         }catch(_){}
         const top=currentActor==='Диана'
-          ?['diana','rustam','lulu','nearest']
-          :['rustam','diana','lulu','nearest'];
+          ?['diana','rustam','lulu']
+          :['rustam','diana','lulu'];
         const middle=source.filter(id=>id!=='dashboard'&&id!=='activity'&&!top.includes(id));
         const next=['dashboard',...top,...middle];
         try{localStorage.setItem(homeTopOrderMigrationKey(),'1')}catch(_){}
@@ -1681,6 +1681,16 @@
           if(oldIndex>=0)valid.splice(oldIndex,1);
           const smartHomeIndex=valid.indexOf('smart-home');
           valid.splice(smartHomeIndex>=0?smartHomeIndex:valid.length,0,'note');
+        }
+        const messageOrderKey='rudi-home-message-between-v4115:'+currentActor;
+        let migrated=false;try{migrated=localStorage.getItem(messageOrderKey)==='1'}catch(_){}
+        if(!migrated){
+          const move=['partner','car'];
+          const rest=valid.filter(id=>!move.includes(id));
+          const smartIndex=rest.indexOf('smart-home');
+          rest.splice(smartIndex>=0?smartIndex+1:rest.length,0,...move.filter(id=>valid.includes(id)));
+          valid.splice(0,valid.length,...rest);
+          try{localStorage.setItem(messageOrderKey,'1')}catch(_){}
         }
         return valid;
       }
@@ -8005,8 +8015,67 @@
         return currentScoreState;
       }
 
+      let homeRewardVersion=-1,homeRewardActor='',homeRewardRows=[],homeRewardPending=new Set(),homeRewardError='';
+      function rewardRowsForActor(score,actor){
+ if(!Array.isArray(score?.activeRewards)||!['Рустам','Диана'].includes(actor))return [];
+ const partner=actor==='Диана'?'Рустам':'Диана',seen=new Set();
+ return score.activeRewards.filter(row=>row&&row.buyerActor===partner&&typeof row.id==='string'&&row.id&&(!row.status||row.status==='active')&&!seen.has(row.id)&&seen.add(row.id));
+}
+      function acceptHomeRewards(score){
+        if(!Array.isArray(score?.activeRewards)||!['Рустам','Диана'].includes(currentActor))return;
+        if(homeRewardActor!==currentActor){homeRewardActor=currentActor;homeRewardVersion=-1;homeRewardRows=[];homeRewardPending.clear();homeRewardError=''}
+        const version=Math.max(0,Number(score.version)||0);
+        if(version<homeRewardVersion)return;
+        homeRewardVersion=version;homeRewardRows=rewardRowsForActor(score,currentActor);
+      }
+      function renderHomeRewardBanner(){
+        let host=document.getElementById('rudiHomeRewardBanner');
+        const own=document.getElementById(currentActor==='Диана'?'homeDianaTile':'homeRustamTile');
+        const visible=document.body.classList.contains('auth-ok')&&currentActor===homeRewardActor&&document.body.dataset.profileSplitReady==='1'&&(!document.body.dataset.appTab||document.body.dataset.appTab==='home')&&own?.contains(document.getElementById('displayName'))&&homeRewardRows.length>0;
+        if(!visible){if(host){host.hidden=true;host.dataset.homeEmpty='1'}return}
+        if(!host){host=document.createElement('section');host.id='rudiHomeRewardBanner';host.className='rudi-home-reward-banner';host.dataset.appTabSection='home';host.setAttribute('aria-label','Награды партнёра');}
+        if(host.parentElement!==own.parentElement||host.nextElementSibling!==own)own.parentElement.insertBefore(host,own);
+        host.dataset.homeEmpty='0';host.hidden=false;
+        const signature=JSON.stringify([currentActor,homeRewardRows.map(r=>[r.id,r.label,r.icon,homeRewardPending.has(r.id)]),homeRewardError]);
+        if(host.dataset.signature===signature)return;host.dataset.signature=signature;
+        const fragment=document.createDocumentFragment();
+        for(const reward of homeRewardRows){
+          const row=document.createElement('div');row.className='rudi-home-reward-row';
+          const icon=document.createElement('span');icon.className='rudi-home-reward-icon';icon.textContent=String(reward.icon||'🎁');icon.setAttribute('aria-hidden','true');
+          const copy=document.createElement('div');copy.className='rudi-home-reward-copy';
+          const label=document.createElement('strong');label.textContent=String(reward.label||'Награда');
+          const meta=document.createElement('small');meta.textContent=reward.buyerActor==='Диана'?'Награда Дианы':'Награда Рустама';copy.append(label,meta);
+          const btn=document.createElement('button');btn.type='button';btn.className='rudi-home-reward-done';btn.textContent=homeRewardPending.has(reward.id)?'Сохраняю…':'Выполнено';btn.disabled=homeRewardPending.has(reward.id);
+          btn.setAttribute('aria-label','Отметить выполненной награду '+label.textContent);
+          btn.onclick=async()=>{
+            if(homeRewardPending.has(reward.id)||homeRewardActor!==currentActor||!homeRewardRows.some(r=>r.id===reward.id))return;
+            const actor=currentActor;homeRewardPending.add(reward.id);homeRewardError='';renderHomeRewardBanner();
+            try{
+              const data=await scoreRequest('complete-reward',{redemptionId:reward.id});
+              if(actor!==currentActor||data.actor!==actor)return;
+              if(!Array.isArray(data.score?.activeRewards)||data.score.activeRewards.some(r=>r.id===reward.id))throw Error('reward-not-confirmed');
+              renderScoreStickers(data.score);
+              try{tg?.HapticFeedback?.notificationOccurred?.('success')}catch(_){}
+            }catch(error){
+              if(actor!==currentActor)return;
+              if(error?.message==='score-reward-already-completed'){
+                try{const fresh=await scoreRequest('state');if(actor===currentActor&&fresh.actor===actor&&Array.isArray(fresh.score?.activeRewards)){renderScoreStickers(fresh.score);if(!homeRewardRows.some(r=>r.id===reward.id))return}}catch(_){}
+              }
+              homeRewardError='Не удалось подтвердить. Попробуй ещё раз.';
+              try{tg?.HapticFeedback?.notificationOccurred?.('error')}catch(_){}
+            }finally{if(actor===currentActor){homeRewardPending.delete(reward.id);renderHomeRewardBanner()}}
+          };
+          row.append(icon,copy,btn);fragment.append(row);
+        }
+        if(homeRewardError){const error=document.createElement('small');error.className='rudi-home-reward-error';error.setAttribute('role','status');error.textContent=homeRewardError;fragment.append(error)}
+        host.replaceChildren(fragment);
+      }
+      for(const event of ['rudi:profile-ready','rudi:app-tab-change','rudi:auth-ready'])window.addEventListener(event,()=>requestAnimationFrame(renderHomeRewardBanner));
+      for(const event of ['rudi:home-order-change','rudi:home-tiles-ready'])document.addEventListener(event,()=>requestAnimationFrame(renderHomeRewardBanner));
+
       function renderScoreStickers(score=currentScoreState){
-        if(score) acceptScoreState(score);
+        if(score){acceptHomeRewards(score);acceptScoreState(score);}
+        renderHomeRewardBanner();
         if(!currentScoreState) return;
         window.RudiPartnerProfile?.refresh();
         document.dispatchEvent(new CustomEvent('rudi:stars-changed'));
@@ -11012,17 +11081,7 @@
           '</div>'+
           '';
 
-        const nearest=document.createElement('section');
-        nearest.id='homeNearestBlock';
-        nearest.className='panel home-nearest-tile';
-        nearest.dataset.appTabSection='home';
-        nearest.dataset.homeTile='nearest';
-        nearest.hidden=true;
-        nearest.innerHTML=
-          '<div class="home-nearest-head"><button id="homeNearestOpen" class="home-nearest-title home-nearest-open" type="button">Ближайшее</button></div>'+
-          '<div id="homeNearestRows" class="home-nearest-rows"></div>';
-
-        profile.after(selfCard.tile,partnerCard.tile,luluTile,nearest);
+        profile.after(selfCard.tile,partnerCard.tile,luluTile);
         syncProfileContactButtons();
 
         // RUDI_REMOVE_MARKET_TICKER_SETTING
@@ -13225,6 +13284,7 @@
         homeBootstrapActor=currentActor;
         // Preserve early snapshots, but do not mark sections rendered before their DOM exists.
         if(document.body.dataset.profileSplitReady!=='1')return true;
+        if(home.rewardObligations?.actor===currentActor){acceptHomeRewards(home.rewardObligations);renderHomeRewardBanner()}
         if(home.activity&&homeBootstrapSectionChanged('activity',home.activity))renderActivityJournal(home.activity);
         if(home.mood&&homeBootstrapSectionChanged('mood',home.mood)){
           currentMoodDateKey=String(home.mood?.date||todayState().key);

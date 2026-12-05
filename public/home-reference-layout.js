@@ -387,6 +387,10 @@ function mountRecap(){
  const id='rudiYearRecap2026';
  let actor='',root=null,metrics=null,pending=false,open=false,index=0,epoch=0,timer=0,timerAt=0,day='',partial=false;
  const who=()=>document.body.dataset.rudiActor||'';
+ const seenMemory=new Set();
+ const seenKey=()=> 'rudi:recap:2026:opened:'+actor;
+ function seen(){try{return seenMemory.has(actor)||localStorage.getItem(seenKey())==='1'}catch(_){return seenMemory.has(actor)}}
+ function markSeen(){seenMemory.add(actor);try{localStorage.setItem(seenKey(),'1')}catch(_){}}
  const valid=()=>['Рустам','Диана'].includes(who())&&document.body.classList.contains('auth-ok')&&campaignActive(Date.now());
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
  function clear(){epoch++;root?.remove();root=null;actor='';day='';metrics=null;partial=false;pending=open=false;index=0}
@@ -400,8 +404,15 @@ function mountRecap(){
   if(day&&day!==today){epoch++;metrics=null;pending=false;partial=false;index=0;open=false;if(root)paint()}
   day=today;
   if(!root){root=el('section','rudi-year-recap');root.id=id;root.dataset.appTabSection='home';root.setAttribute('aria-label','Персональные итоги 2026');paint()}
-  if(host.firstElementChild!==root)host.prepend(root);
-  root.hidden=Boolean(document.body.dataset.appTab&&document.body.dataset.appTab!=='home');
+  const offHome=Boolean(document.body.dataset.appTab&&document.body.dataset.appTab!=='home');
+  if(offHome&&open){open=false;paint()}
+  if(seen()&&!open){
+    const question=document.getElementById('dailyQuestionTile');
+    if(question?.parentElement===host){if(question.nextElementSibling!==root)question.after(root)}
+    else if(host.lastElementChild!==root)host.append(root);
+  }else if(!seen()&&host.firstElementChild!==root)host.prepend(root);
+  else if(root.parentElement!==host)host.append(root);
+  root.hidden=offHome;
 
  }
  async function load(){
@@ -423,7 +434,7 @@ function mountRecap(){
   const top=el('button','rudi-recap-header');top.type='button';top.setAttribute('aria-expanded',String(open));top.setAttribute('aria-controls','rudiYearRecapContent');
   const copy=el('span','rudi-recap-copy');copy.append(el('small','','RUDI · ИТОГИ ГОДА'),el('strong','','Твой 2026'),el('span','',open?'Твоя история в цифрах':'Вспомни, каким был этот год'));
   top.append(copy,el('span','rudi-recap-orb',open?'⌃':'↗'));
-  top.onclick=()=>{open=!open;paint();root?.querySelector('.rudi-recap-header')?.focus({preventScroll:true});if(open&&!metrics&&!pending)void load()};
+  top.onclick=()=>{open=!open;if(open)markSeen();paint();if(!open)sync();root?.querySelector('.rudi-recap-header')?.focus({preventScroll:true});if(open&&!metrics&&!pending)void load()};
   root.replaceChildren(top);if(!open)return;
   const content=el('div','rudi-recap-content');content.id='rudiYearRecapContent';
   if(pending){const status=el('p','','Собираю твои итоги…');status.setAttribute('role','status');content.append(status)}
