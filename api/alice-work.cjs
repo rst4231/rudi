@@ -100,4 +100,17 @@ async function runAliceWork(actor,intent,{now=Date.now(),workWeek=getWorkWeek,wo
   });
   return prefix+'Диана '+label+' работает. '+(shifts.join(' ')||'Время смены не указано.');
 }
-module.exports={workIntent,workFollowup,dateOffset,runAliceWork,dayLabel};
+
+async function sharedDaysOff({now=Date.now(),workWeek=getWorkWeek}={}){
+ const today=dateKey(now,0);let stale=false;
+ for(const view of ['month','next-month']){
+  const result=await workWeek({now:new Date(now),view,preferCached:true,fetchTimeoutMs:1100});
+  if(!result?.configured||!Array.isArray(result.days))return 'График Дианы сейчас недоступен.';
+  stale=stale||!!result.stale;
+  const days=result.days.filter(d=>d.date>=today&&d.working===false&&[0,6].includes(new Date(d.date+'T12:00:00Z').getUTCDay())).map(d=>d.date).sort();
+  if(days.length)return (stale?'По последнему сохраненному графику. ':'')+'Ближайший общий выходной: '+dayLabel(days[0])+'.'+(days[1]?' Следующий: '+dayLabel(days[1])+'.':'');
+ }
+ return (stale?'По сохраненному графику. ':'')+'До конца следующего месяца общих выходных в доступном графике не найдено.';
+}
+
+module.exports={sharedDaysOff,workIntent,workFollowup,dateOffset,runAliceWork,dayLabel};
