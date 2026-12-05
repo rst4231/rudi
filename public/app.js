@@ -10783,6 +10783,7 @@
 
             '<section class="settings-group">'+
               '<div class="settings-group-title">О приложении</div>'+
+              '<div class="home-settings-row"><div class="home-settings-copy"><strong>Команды Алисы</strong><small>Как пользоваться голосовым помощником</small></div><button id="settingsAliceGuide" class="settings-backup-button is-secondary" type="button">Открыть</button></div>'+
               '<div class="home-settings-row">'+
                 '<div class="home-settings-copy"><strong>Версия</strong><small>Текущая сборка РуДи</small></div>'+
                 '<span id="settingsAppVersion" class="home-settings-version"></span>'+
