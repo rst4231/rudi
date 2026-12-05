@@ -33,8 +33,7 @@ function targetOf(text){
 }
 function commandOf(text){
   const s=norm(text).replace(/^(?:пожалуйста |алиса |руди )+/u,'');
-  if(/^(?:добавь|добавить|купи|купить|удали|убери|очисти)\b/u.test(s))return false;
-  return /^(?:отметь(?:те)?|отметить|запиши(?:те)?|зафиксируй(?:те)?)(?: |$)|^(?:я )?(?:выпил[аи]?|принял[аи]?)(?: |$)/u.test(s);
+  return /^(?:отметь(?:те)?|отметить|зафиксируй(?:те)?)(?: |$)|^(?:я )?(?:выпил[аи]?|принял[аи]?)(?: |$)|^запиши(?:те)? (?:прием|бад|(?:что )?(?:я )?(?:выпил[аи]?|принял[аи]?))(?: |$)/u.test(s);
 }
 function nameKey(s){
   return norm(s).split(' ').map(w=>w.replace(/^магни(?:й|я|ю|ем)$/u,'магний').replace(/^витамин(?:а|у|ом)?$/u,'витамин').replace(/^омег[ау]$/u,'омега').replace(/^д(?=\d*$)/u,'d').replace(/^б(?=\d+$)/u,'b')).join(' ');
@@ -43,7 +42,7 @@ function matchItems(items,query){
   const q=nameKey(query);if(!q)return [];
   const exact=items.filter(i=>nameKey(i.name)===q);
   if(exact.length)return exact;
-  const tokens=q.split(' ');
+  const tokens=q.split(' ').filter(t=>t!=='витамин'||q==='витамин');
   return items.filter(i=>{
     const words=nameKey(i.name).split(' ');
     return tokens.every(t=>words.some(w=>w===t||(/^[db]$/u.test(t)&&new RegExp('^'+t+'[0-9]+$').test(w))));
@@ -77,7 +76,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   if(!secure(req,env))return reply(req,'Отметка БАДов пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return reply(req,'Отменила.');
   // A new explicit shopping request cancels a pending supplement conversation.
-  if(pending&&!fresh&&/^(?:добавь|добавить|купи|купить|удали|убери|очисти|что купить|что в списке|покажи список)(?: |$)/u.test(text))return null;
+  if(pending&&!fresh&&/^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить|удали|убери|очисти|что купить|что в списке|покажи список)(?: |$)/u.test(text))return null;
   let actor=fresh?actorOf(text):pending.actor||actorOf(text);
   let target=fresh?targetOf(text):pending.target;
   let slot=fresh?slotOf(text):pending.slot;
