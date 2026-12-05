@@ -145,7 +145,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     const clientPending=validPending(req.body?.state?.session?.rudiSupplement);
     pending=validPending(persisted?.pending)||(!persisted?clientPending:null);
   }
-  const noteDictation=pending?.phase==='extra_input'&&pending.extra?.op==='note-add'&&!extra;
+  const noteDictation=pending?.phase==='extra_input'&&pending.extra?.op==='note-add'&&extra?.op!=='undo';
   let lastAction=persisted?.lastAction||null;
   async function finish(message,next=null,action=undefined){
     if(action!==undefined)lastAction=action;
@@ -173,7 +173,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
   if(noteDictation||extra||(!fresh&&['extra_actor','extra_input'].includes(pending?.phase))){
     try{
-      const data=extra?{...extra}: {...pending.extra};
+      const data=extra&&!noteDictation?{...extra}: {...pending.extra};
       const op=data.op;
       if(op==='undo'){
         if(!lastAction)return finish('Нет недавнего голосового действия для отмены.');
@@ -181,12 +181,12 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
         return finish(message,null,null);
       }
       const shared=['lulu-last','lulu-today','stars-month','note-read'].includes(op);
-      let actor=extra?(op==='note-add'?'':actorOf(text)):pending.actor||'';
+      let actor=extra&&!noteDictation?(op==='note-add'?'':actorOf(text)):pending.actor||'';
       if(extra&&op==='weight')data.kg=Extra.weightValue(raw);
-      if(extra&&op==='note-add')data.text=Extra.noteText(raw);
+      if(extra&&!noteDictation&&op==='note-add')data.text=Extra.noteText(raw);
       if(!extra&&pending.phase==='extra_actor')actor=actorAnswer(text)?actorOf(text):'';
       if(!shared&&!actor)return finish('Для кого, Рустама или Дианы?',{phase:'extra_actor',actor:'',target:'',extra:data});
-      if(!extra&&pending.phase==='extra_input'){
+      if((!extra||noteDictation)&&pending?.phase==='extra_input'){
         if(op==='weight')data.kg=Extra.weightValue(raw);
         if(op==='note-add')data.text=raw.trim().slice(0,500);
         if(op==='mood')data.mood=Extra.intent('отметь настроение '+text)?.mood||'';
@@ -265,7 +265,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     try{
       const activeId=key&&number!==null?'alice-'+key.slice(0,40)+'-'+number:undefined;
       const message=await fastingAction(actor,operation,{now,activeId});
-      return finish(message,null,{type:'unsupported',actor});
+      return finish(message,null,/начато на|завершено\. Продолжительность|завершено\. Сессии/u.test(message)?{type:'unsupported',actor}:undefined);
     }catch(e){
       console.error('RUDI_ALICE_FASTING_ERROR',String(e?.message||'unknown').slice(0,120));
       return finish('Не удалось изменить таймер голодания. Проверь приложение или попробуй еще раз.');
