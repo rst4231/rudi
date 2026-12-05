@@ -94,6 +94,7 @@ function partnerFollowup(text,speaker,subject){
   return actorOf(t)||(/(?:меня|мне)$/u.test(t)?speaker:/(?:нее|ней)$/u.test(t)?'Диана':/(?:него|нем)$/u.test(t)?'Рустам':otherActor(speaker||subject));
 }
 function introActor(text){return /^(?:я|это я|это|говорит|с тобой говорит) (?:рустам|rustam|диана|diana)$/u.test(norm(text))?actorOf(text):'';}
+function workContextPending(p){return ['work_actor','work_context'].includes(p?.phase);}
 function queryContext(p){return p&&readOps.has(p.op)&&isActor(p.actor)?{op:p.op,actor:p.actor}:null;}
 function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
@@ -158,12 +159,12 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   const noteDictation=pending?.phase==='extra_input'&&pending.extra?.op==='note-add'&&extra?.op!=='undo';
   const client=req.body?.session?.new===true?{}:(req.body?.state?.session||{});
   let speaker=isActor(persisted?.speaker)?persisted.speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'';
-  let lastQuery=queryContext(persisted?.lastQuery)||queryContext(client.rudiQuery);
+  let lastQuery=persisted?queryContext(persisted.lastQuery):queryContext(client.rudiQuery);
   const intro=noteDictation?'':introActor(text);
   const contextual=!fresh&&!noteDictation&&(!pending||pending.phase==='work_context')?partnerFollowup(text,speaker,lastQuery?.actor||pending?.actor):'';
   let lastAction=persisted?.lastAction||null;
   async function finish(message,next=null,action=undefined){
-    if(action!==undefined)lastAction=action;
+    if(action!==undefined){lastAction=action;lastQuery=null;}
 
     const response=reply(req,message,next);
     if(speaker)response.session_state.rudiSpeaker=speaker;
@@ -180,7 +181,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     speaker=intro;
     if(!pending||pending.phase==='work_context')return finish('Привет, '+speaker+'! Запомнила тебя на этот разговор.');
   }
-  if(!fresh&&!noteDictation&&shoppingCommand(text)){
+  if(!fresh&&!noteDictation&&shoppingCommand(text)&&!contextual){
     if(key&&cache&&req.body?.session?.new!==true){
       try{await cache.delete(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_CLEAR',String(e?.message||'error').slice(0,100))}
     }
@@ -191,6 +192,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     return null;
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
+  if(contextual&&!lastQuery&&!workContextPending(pending))return finish('Сначала задай вопрос, который нужно повторить для партнера.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
   if(noteDictation||extra||(contextual&&lastQuery&&!pending)||(!fresh&&['extra_actor','extra_input'].includes(pending?.phase))){
     try{
@@ -205,7 +207,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
       let actor=contextual&&lastQuery&&!pending?contextual:extra&&!noteDictation?(op==='note-add'?speaker:actorOf(text)||speaker):pending?.actor||'';
       if(extra&&op==='weight')data.kg=Extra.weightValue(raw);
       if(extra&&!noteDictation&&op==='note-add')data.text=Extra.noteText(raw);
-      if(!extra&&pending?.phase==='extra_actor'){actor=actorAnswer(text)?actorOf(text):'';if(actor&&pending.rememberSpeaker)speaker=actor;}
+      if(!extra&&pending?.phase==='extra_actor'){actor=actorAnswer(text)?actorOf(text):'';if(actor&&pending.rememberSpeaker&&!speaker)speaker=actor;}
       if(!shared&&!actor)return finish('Для кого, Рустама или Дианы?',{phase:'extra_actor',actor:'',target:'',extra:data,rememberSpeaker:!speaker&&!actorOf(text)});
       if((!extra||noteDictation)&&pending?.phase==='extra_input'){
         if(op==='weight')data.kg=Extra.weightValue(raw);
@@ -363,12 +365,14 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
 function splitCommands(raw){
   const value=String(raw||'').trim();
   if(!value)return [];
+  if(/^(?:добавь|добавить|запиши|записать|сохрани)\s+в\s+общие\s+заметки(?:\s|$)/iu.test(value))return [value];
+  const normalized=value.replace(/(?:\s*[,;]\s*|\s+(?:и затем|а затем|а потом|затем|потом|и|плюс)\s+)(?:скажи|расскажи|спроси)\s*,?\s*(?=(?:сколько|когда|кто|где|какие|что|у кого)(?:\s|$))/giu,'; ');
   // Only an explicit new command can split a chain; ordinary product lists,
   // supplement names and the toilet answer "писала и какала" stay intact.
   const start='(?:отметь|отметить|добавь|добавить|купи|запиши|записать|удали|убери|начни|заверши|прочитай|покажи|сколько|когда|кто|где|какие|что (?:нужно )?купить|скажи|расскажи|(?:рустам|диана) (?:сегодня|завтра|послезавтра|работает|отдыхает)|я (?:погулял[а]?|вынес[ла]?|приготовил[а]?|принял[а]?|выпил[а]?))';
   const sep=new RegExp('(?:\\s*[,;.!?]\\s*|\\s+(?:и затем|а затем|а потом|затем|потом|и|плюс)\\s+)(?='+start+'(?:\\s|$))','iu');
   if(/^(?:добавь|добавить|запиши|записать|сохрани)\s+в\s+общие\s+заметки(?:\s|$)/iu.test(value))return [value];
-  const parts=value.split(sep).map(x=>x.trim().replace(/^(?:скажи|расскажи|спроси)\s*,?\s*/iu,'')).filter(Boolean);
+  const parts=normalized.split(sep).map(x=>x.trim().replace(/^(?:скажи|расскажи|спроси)\s*,?\s*/iu,'')).filter(Boolean);
   return parts;
 }
 function chainKnown(raw,now){
@@ -385,6 +389,7 @@ async function handleAliceSupplement(req,options={}){
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').trim();
   if(!raw)return null;
   const now=options.now??Date.now(),key=sessionKey(req),number=req.body?.session?.message_id;
+  if(!secure(req,options.env||process.env))return reply(req,'Эта команда пока недоступна на этом устройстве.',null);
   if(!key||!Number.isSafeInteger(number)||number<0)return handleSingle(req,options);
   const cache=options.dialogCache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});
   let state=null,dirty=false;
@@ -394,7 +399,7 @@ async function handleAliceSupplement(req,options={}){
   }
   const client=req.body.session.new===true?{}:(req.body?.state?.session||{});
   if(!state)state={pending:validPending(client.rudiSupplement),speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};
-  const original=state,existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw));
+  const existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw));
   let queue=cancel?[]:queuedCommands(state.queue);
   const dictating=existing?.phase==='extra_input'&&existing.extra?.op==='note-add';
   const pieces=dictating||blocksQueue(existing)?[raw]:splitCommands(raw);
@@ -408,7 +413,7 @@ async function handleAliceSupplement(req,options={}){
     // Do not mistake the outer request's replay marker for a subcommand.
     state={...state,messageId:null,response:null};
     result=await handleSingle(subReq,{...options,now,dialogCache:bridge});
-    if(!result&&options.shoppingAction&&secure(req,options.env||process.env)){
+    if(!result&&options.shoppingAction){
       const answer=await options.shoppingAction(subReq,{chain:pieces.length>1||queue.length>0||step>0,actor:state.speaker||'Алиса'});
       if(answer){
         result=answer.response||answer;
@@ -417,7 +422,7 @@ async function handleAliceSupplement(req,options={}){
       }
     }
     if(!result){
-      if(!reports.length&&!dirty&&!queue.length)return null;
+      if(!reports.length&&!dirty&&!queue.length&&!options.shoppingAction)return null;
       result=reply(req,'Не поняла команду. Скажи ее отдельно.',null);queue=[];state={...state,pending:null};dirty=true;
     }
     reports.push(result.response?.text||'');
