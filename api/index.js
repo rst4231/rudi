@@ -128,7 +128,7 @@ async function runAliceShoppingCommand(req,{chain=false,actor='Руди',lastAct
   const cmd=raw.toLowerCase().replace(/ё/g,'е').replace(/^(?:(?:руди|алиса|пожалуйста)[,.:;\s-]+)+/u,'').trim();
   const say=(text,rest={})=>({response:{response:{text,tts:text,end_session:false}},mutation:false,...rest});
   const key=x=>store.keyOf(x).replace(/ё/g,'е');
-  const validProduct=x=>typeof x==='string'&&x.length<=100&&/[\p{L}]/u.test(x)&&!/[?!.;:]/u.test(x)&&!/https?:|(?:^|\s)(?:не|когда|почему|зачем|кто|где|сколько|какой|какая|какие|какое|скажи|расскажи|проверь|забудь|отмена|добавь|запиши|удали|отметь|вопрос|настроение|голодание|прогулку|послание|сообщение|задачу|дело|расход|доход|заправку|заметку|вес|вишлист|календарь)(?:\s|$)/iu.test(x);
+  const validProduct=x=>typeof x==='string'&&x.length<=100&&/[\p{L}]/u.test(x)&&!/[?!.;:]/u.test(x)&&!/https?:|(?:^|\s)(?:не|завтра|послезавтра|сегодня|потом|когда|почему|зачем|кто|где|сколько|какой|какая|какие|какое|скажи|расскажи|проверь|забудь|отмена|добавь|запиши|удали|отметь|вопрос|настроение|голодание|прогулку|послание|сообщение|задачу|дело|расход|доход|заправку|заметку|вес|вишлист|календарь)(?:\s|$)/iu.test(x);
   async function apply(op,data){
     const result=await store.voiceProductChange(op,data,{now});
     if(result.conflict)return say('Список изменился. Ничего не менял. Повтори команду.');
@@ -151,7 +151,8 @@ async function runAliceShoppingCommand(req,{chain=false,actor='Руди',lastAct
   }
   if(isAliceProductListQuery(req)||/^(?:что (?:нужно|надо) купить|что у нас в списке|какие продукты купить|прочитай покупки)[.!?]*$/iu.test(cmd))
     return {response:buildAliceProductListResponse(req,await readSharedProductList()),mutation:false};
-  if(isAliceClearIntent(req)||/^(?:очисти|удали|убери) (?:весь )?список(?: продуктов| покупок)?[.!]?$/u.test(cmd)){
+  if(/^(?:удали|убери|удалить|убрать)[.!]?$/u.test(cmd))return say('Какой продукт удалить? Назови его точное название.');
+  if(/^(?:очисти|очистить|удали|убери|удалить|убрать) (?:(?:весь )?список(?: продуктов| покупок)?|все продукты|все покупки|все позиции|все)[.!]?$/u.test(cmd)){
     const state=await readSharedProductList();
     if(!state.items.length)return say('Список уже пуст.');
     return say('Очистить весь список покупок? Позиций: '+state.items.length+'. Скажи да или нет.',{confirmation:{op:'clear',actor,version:state.version,count:state.items.length}});
