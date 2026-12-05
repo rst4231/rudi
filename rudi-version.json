@@ -1,19 +1,21 @@
 {
-  "current": "v4.118",
+  "current": "v4.119",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v4.117",
+  "basedOnProduction": "v4.118",
   "notes": [
-    "Руди спрашивает имя при запуске навыка и запоминает собеседника.",
-    "Чтение последней отметки настроения и контекст партнера.",
-    "Мужской род ответов голосового помощника.",
-    "Обновленная инструкция и разовое уведомление о ней."
+    "Общие выходные, заработанные сегодня звезды и последнее взвешивание.",
+    "Голосовые послания партнеру с диктовкой и подтверждением.",
+    "Исправление голосовых покупок, синонимы и до пяти отмен в текущем разговоре.",
+    "Защита от ошибочных записей и подтверждение удаления, очистки и нескольких отмен.",
+    "Обновлены обе инструкции: приложение и Telegram."
   ],
   "changes": [
-    "Reuse existing dialogue cache and mood journal.",
-    "One-time authenticated bootstrap announcement; no new cron.",
+    "Reuse existing work calendar, score, weight and partner message stores.",
+    "Guard shopping mutations by exact IDs and record snapshots.",
+    "No new cron or polling; existing voice dialogue cache.",
     "Versioned PWA assets."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
