@@ -1,5 +1,7 @@
 'use strict';
 const Store=require('./supplements-store.cjs');
+const {createHash}=require('node:crypto');
+const {createStrictRuntimeCache}=require('./strict-runtime-cache.cjs');
 const Course=require('../public/supplement-course.js');
 
 function norm(value){
@@ -35,7 +37,8 @@ function commandOf(text){
   return /^(?:отметь(?:те)?|отметить|зафиксируй(?:те)?)(?: |$)|^(?:я )?(?:выпил[аи]?|принял[аи]?)(?: |$)|^запиши(?:те)? (?:прием|бад|(?:что )?(?:я )?(?:выпил[аи]?|принял[аи]?))(?: |$)/u.test(s);
 }
 function nameKey(s){
-  return norm(s).split(' ').map(w=>w.replace(/^магни(?:й|я|ю|ем)$/u,'магний').replace(/^витамин(?:а|у|ом)?$/u,'витамин').replace(/^омег[ау]$/u,'омега').replace(/^д(?=\d*$)/u,'d').replace(/^б(?=\d+$)/u,'b')).join(' ');
+  const cleaned=norm(s).replace(/(?:^| )(?:эль|эл|л|l) (?:теанин[ау]?|theanine)(?= |$)/gu,' l теанин').replace(/(?:^| )l theanine(?= |$)/gu,' l теанин').replace(/(?:^| )theanine(?= |$)/gu,' теанин').replace(/(?:^| )zoloft(?= |$)/gu,' золофт').trim();
+  return cleaned.split(' ').map(w=>w.replace(/^магни(?:й|я|ю|ем)$/u,'магний').replace(/^теанин(?:а|у|ом)?$/u,'теанин').replace(/^золофт(?:а|у|ом)?$/u,'золофт').replace(/^витамин(?:а|у|ом)?$/u,'витамин').replace(/^омег[ау]$/u,'омега').replace(/^д(?=\d*$)/u,'d').replace(/^б(?=\d+$)/u,'b')).join(' ');
 }
 function matchItems(items,query){
   const q=nameKey(query);if(!q)return [];
@@ -54,60 +57,137 @@ function secure(req,env){
   const app=req.body?.session?.application?.application_id;
   return !allowed.length||(typeof app==='string'&&allowed.includes(app));
 }
+const TTL=180;
 function reply(req,text,pending){
-  return {version:req.body?.version||'1.0',response:{text,tts:text,end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
+  return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
-function pendingOf(req){
-  if(req.body?.session?.new===true)return null;
-  const p=req.body?.state?.session?.rudiSupplement;
-  if(!p||typeof p!=='object'||!['actor','name','slot'].includes(p.phase)||typeof p.target!=='string'||p.target.length>160)return null;
+function validPending(p){
+  if(!p||typeof p!=='object'||!['actor','name','slot'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
   if(p.slot!==undefined&&(!Number.isInteger(p.slot)||p.slot<0||p.slot>11))return null;
+  if(p.remaining!==undefined&&(!Array.isArray(p.remaining)||p.remaining.length>12||p.remaining.some(t=>typeof t!=='string'||t.length>160)))return null;
+  if(p.reports!==undefined&&(!Array.isArray(p.reports)||p.reports.length>24||p.reports.some(t=>typeof t!=='string'||t.length>220)))return null;
   return p;
 }
-async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now()}={}){
+function sessionKey(req){
+  const s=req.body?.session;
+  const id=typeof s?.session_id==='string'?s.session_id:'';
+  if(!id||id.length>200)return '';
+  return createHash('sha256').update(JSON.stringify([String(s.skill_id||''),id,String(s.application?.application_id||s.user_id||'')])).digest('hex');
+}
+function splitTargets(text){
+  return String(text||'').split(/\s*(?:[,;]+|\s+(?:и|плюс)\s+)\s*/u).map(targetOf).filter(Boolean).slice(0,12);
+}
+function shoppingCommand(text){
+  return /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить|удали|убери|очисти|что купить|что нужно купить|что в списке|покажи список|прочитай список|назови список)(?: |$)/u.test(text);
+}
+function actorAnswer(text){
+  return Boolean(actorOf(text))&&!stripActor(text).replace(/(?:^| )(?:мне|для|это|я|у|отметь|пожалуйста)(?= |$)/gu,' ').trim();
+}
+async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache}={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
-  const text=norm(req.body.request.command||req.body.request.original_utterance).slice(0,240);
+  const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
+  const text=norm(req.body.request.command||raw).slice(0,240);
   if(!text)return null;
-  const pending=pendingOf(req),fresh=commandOf(text);
-  if(!fresh&&!pending)return null;
-  if(!secure(req,env))return reply(req,'Отметка БАДов пока недоступна на этом устройстве.');
-  if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return reply(req,'Отменила.');
-  // A new explicit shopping request cancels a pending supplement conversation.
-  if(pending&&!fresh&&/^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить|удали|убери|очисти|что купить|что в списке|покажи список)(?: |$)/u.test(text))return null;
+  const fresh=commandOf(text);
+  const key=sessionKey(req);
+  let cache=dialogCache, pending=null, persisted=null;
+  const messageId=req.body?.session?.message_id;
+  const number=Number.isInteger(messageId)?messageId:null;
+  if(key){
+    cache=cache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});
+    // A session-bound fallback survives cold starts and missing Yandex state.
+    // Avoid reading storage on explicit unrelated shopping commands.
+    if(!fresh&&!shoppingCommand(text)&&req.body?.session?.new!==true){
+      try{persisted=await cache.get(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_READ',String(e?.message||'error').slice(0,100))}
+    }
+  }
+  if(req.body?.session?.new!==true){
+    if(persisted&&number!==null&&persisted.messageId===number&&persisted.response)return persisted.response;
+    const clientPending=validPending(req.body?.state?.session?.rudiSupplement);
+    pending=validPending(persisted?.pending)||(!persisted?clientPending:null);
+  }
+  async function finish(message,next=null){
+    const response=reply(req,message,next);
+    if(key&&cache){
+      try{await cache.set(key,{pending:next,messageId:number,response},{ttl:TTL})}
+      catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100));
+        if(next&&!req.body?.state)return reply(req,message+' Если не получится, назови БАД и имя одной фразой.',next);
+      }
+    }
+    return response;
+  }
+  if(!fresh&&shoppingCommand(text)){
+    if(key&&cache&&req.body?.session?.new!==true){
+      try{await cache.delete(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_CLEAR',String(e?.message||'error').slice(0,100))}
+    }
+    return null;
+  }
+  if(!fresh&&!pending){
+    if(actorAnswer(text))return finish('Назови БАД и имя одной фразой. Например, отметь магний Рустаму.');
+    return null;
+  }
+  if(!secure(req,env))return finish('Отметка БАДов пока недоступна на этом устройстве.');
+  if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
   let actor=fresh?actorOf(text):pending.actor||actorOf(text);
   let target=fresh?targetOf(text):pending.target;
   let slot=fresh?slotOf(text):pending.slot;
-  if(!fresh&&pending.phase==='actor'){
+  let remaining=fresh?[]:(pending.remaining||[]);
+  let reports=fresh?[]:(pending.reports||[]);
+  if(fresh){
+    // Retain original separators when Yandex removes punctuation in command.
+    const rawParts=splitTargets(raw);
+    if(rawParts.length>1&&commandOf(raw)){target=rawParts.shift();remaining=rawParts;}
+    else {const parts=splitTargets(target);target=parts.shift()||'';remaining=parts;}
+  }else if(pending.phase==='actor'){
     actor=actorOf(text);
-    if(!actor)return reply(req,'Кому отметить БАД, Рустаму или Диане?',pending);
-  }else if(!fresh&&pending.phase==='name'){
+    if(!actor)return finish('Кому отметить БАД, Рустаму или Диане? Можно сказать отмена.',pending);
+  }else if(pending.phase==='name'){
     target=targetOf(text);
     actor=actorOf(text)||pending.actor;
     slot=slotOf(text);
-  }else if(!fresh&&pending.phase==='slot'){
+  }else if(pending.phase==='slot'){
     slot=slotOf(text,true);
-    if(slot===undefined)return reply(req,'Назови номер приема.',pending);
+    if(slot===undefined)return finish('Назови номер приема или скажи отмена.',pending);
   }
-  if(!actor)return reply(req,'Кому отметить БАД, Рустаму или Диане?',{phase:'actor',actor:'',target, ...(slot===undefined?{}:{slot})});
-  if(!target||/^(?:все|бады|бад|все бады|все витамины)$/u.test(target))return reply(req,'Какой именно БАД отметить?',{phase:'name',actor,target:''});
+  const context=(phase,extra={})=>({phase,actor:actor||'',target:target||'',remaining,reports,...extra});
+  if(!actor)return finish('Кому отметить БАД, Рустаму или Диане?',context('actor',slot===undefined?{}:{slot}));
+  if(!target||/^(?:все|бады|бад|все бады|все витамины)$/u.test(target))return finish('Какой именно БАД отметить?',context('name',{target:''}));
   try{
     const date=store.moscowDateKey(now);
-    const state=await store.readSupplements(actor,{now});
-    const active=state.items.filter(i=>i.status==='active'&&course.canMark(i,date));
-    const matches=matchItems(active,target);
-    if(!matches.length)return reply(req,'Такого БАДа у вас нет в активных.');
-    if(matches.length>1)return reply(req,'Нашла несколько подходящих БАДов. Назови точное название: '+matches.slice(0,5).map(i=>i.name).join(', ')+'.',{phase:'name',actor,target:''});
-    const item=matches[0],count=Math.max(1,Math.min(12,Math.round(Number(item.schedule?.timesPerDay)||1)));
-    if(count>1&&slot===undefined)return reply(req,'У этого БАДа '+count+' приема в день. Какой прием отметить? Назови номер.',{phase:'slot',actor,target:item.name});
-    if(slot!==undefined&&slot>=count)return reply(req,'Такого номера приема нет. Назови номер от 1 до '+count+'.',{phase:'slot',actor,target:item.name});
-    const result=await store.markSupplementTaken(actor,item.id,{now,slot:slot??0,requireActive:true});
+    let state=await store.readSupplements(actor,{now});
+    const seen=new Set();
     const who=actor==='Рустам'?'Рустама':'Дианы';
-    return reply(req,result.duplicate?item.name+' уже отмечен у '+who+' за сегодня.':item.name+' отмечен у '+who+'.');
+    for(let n=0;n<12&&target;n++){
+      const active=state.items.filter(i=>i.status==='active'&&course.canMark(i,date));
+      const matches=matchItems(active,target);
+      if(!matches.length){
+        reports.push('Такого БАДа у вас нет в активных: '+target+'.');
+      }else if(matches.length>1){
+        return finish([...reports,'Нашла несколько подходящих БАДов. Назови точное название: '+matches.slice(0,5).map(i=>i.name).join(', ')+'.'].join(' '),context('name',{target:'',reports:[]}));
+      }else{
+        const item=matches[0],count=Math.max(1,Math.min(12,Math.round(Number(item.schedule?.timesPerDay)||1)));
+        if(!seen.has(item.id)){
+          if(count>1&&slot===undefined)return finish([...reports,item.name+': '+count+' приема в день. Какой прием отметить? Назови номер.'].join(' '),context('slot',{target:item.name,reports:[]}));
+          if(slot!==undefined&&slot>=count)return finish([...reports,'Такого номера приема нет. Назови номер от 1 до '+count+'.'].join(' '),context('slot',{target:item.name,reports:[]}));
+          try{
+            const result=await store.markSupplementTaken(actor,item.id,{now,slot:slot??0,requireActive:true});
+            if(result.state)state=result.state;
+            reports.push(item.name+(result.duplicate?' уже отмечен у ':' отмечен у ')+who+'.');
+            seen.add(item.id);
+          }catch(e){
+            if(['supplement-not-found','supplement-course-inactive'].includes(String(e?.message)))reports.push('Такого БАДа у вас нет в активных: '+target+'.');
+            else{console.error('RUDI_ALICE_SUPPLEMENT_ERROR',String(e?.message||'unknown').slice(0,120));reports.push('Не удалось сохранить отметку: '+item.name+'.');}
+          }
+        }
+      }
+      target=remaining.shift()||'';
+      slot=undefined;
+    }
+    return finish(reports.join(' ')||'Отметки не изменились.');
   }catch(e){
-    if(['supplement-not-found','supplement-course-inactive'].includes(String(e?.message)))return reply(req,'Такого БАДа у вас нет в активных.');
     console.error('RUDI_ALICE_SUPPLEMENT_ERROR',String(e?.message||'unknown').slice(0,120));
-    return reply(req,'Не удалось сохранить отметку. Попробуй еще раз.');
+    return finish([...reports,'Не удалось сохранить отметку. Попробуй еще раз.'].join(' '));
   }
 }
-module.exports={handleAliceSupplement,commandOf,actorOf,targetOf,matchItems,slotOf};
+module.exports={handleAliceSupplement,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey};
