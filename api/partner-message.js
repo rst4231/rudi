@@ -3121,6 +3121,18 @@ async function handleTickTick(req, res, action, options = {}) {
   return res.status(404).json({ ok: false, error: 'ticktick-route-not-found' });
 }
 
+async function recordLuluWalk(actor,toilet,options={}){
+  const lulu=await markLuluWalk(actor,toilet,options);
+  if(lulu.duplicateOperation)return lulu;
+  const walkedAt=String(options.walkedAt||lulu?.lastWalk?.walkedAt||new Date(options.now||Date.now()).toISOString());
+  const actionWord=actor==='Диана'?'погуляла':'погулял';
+  await recordActivity({type:'lulu-walk',actor,text:actor+' '+actionWord+' с Лулу',icon:'🐾',targetTab:'home',dedupeKey:'lulu-walk:'+walkedAt,createdAt:walkedAt},options);
+  await awardScoreSafe(actor,actor==='Рустам'?20:10,{label:'Прогулка с Лулу',detail:activityVerb(actor,'Погулял с Лулу','Погуляла с Лулу'),icon:'🐾',dedupeKey:'score:lulu:'+walkedAt,occurredAt:walkedAt},options);
+  const notificationTask=sendLuluWalkNotificationToPartner(actor,walkedAt,options);
+  try{waitUntil(notificationTask);}catch(_){notificationTask.catch(()=>{});}
+  return lulu;
+}
+
 async function handleRudiAction(req, res, action, options = {}) {
   if(action==='partner-task-calendar'){
     res.setHeader('Cache-Control','private, no-store');
@@ -3243,27 +3255,12 @@ async function handleRudiAction(req, res, action, options = {}) {
       if (operation === 'walk') {
         const requestedWalkedAt=String(body.walkedAt||'').trim();
         const offlineOperationId=String(body.offlineOperationId||'').trim();
-        const lulu = await markLuluWalk(actor, {
+        const lulu = await recordLuluWalk(actor, {
           peed: body.peed === true,
           pooped: body.pooped === true,
           stool: body.stool,
         }, {...options,walkedAt:requestedWalkedAt,offlineOperationId});
         if(lulu.duplicateOperation)return res.status(200).json({ok:true,actor,lulu});
-        const walkedAt = requestedWalkedAt || String(lulu?.lastWalk?.walkedAt || new Date(options.now || Date.now()).toISOString());
-        const actionWord = actor === 'Диана' ? 'погуляла' : 'погулял';
-        await recordActivity({
-          type: 'lulu-walk',actor,text: actor + ' ' + actionWord + ' с Лулу',icon:'🐾',targetTab:'home',
-          dedupeKey:'lulu-walk:'+walkedAt,createdAt:walkedAt,
-        }, options);
-        const walkRewardUnits=actor==='Рустам'?20:10;
-        await awardScoreSafe(actor,walkRewardUnits,{label:'Прогулка с Лулу',detail:activityVerb(actor,'Погулял с Лулу','Погуляла с Лулу'),icon:'🐾',dedupeKey:'score:lulu:'+walkedAt,occurredAt:walkedAt},options);
-
-        const notificationTask = sendLuluWalkNotificationToPartner(
-          actor,
-          walkedAt,
-          options
-        );
-        try { waitUntil(notificationTask); } catch (_) { notificationTask.catch(() => {}); }
 
         const backupToken = await refreshBackupToken(previousSnapshot, options);
         return res.status(200).json({
@@ -5156,6 +5153,7 @@ module.exports.sendCycleStartNotificationToRustam = sendCycleStartNotificationTo
 module.exports.luluWalkStatusLabel = luluWalkStatusLabel;
 module.exports.luluWalkNotificationText = luluWalkNotificationText;
 module.exports.sendLuluWalkNotificationToPartner = sendLuluWalkNotificationToPartner;
+module.exports.recordLuluWalk = recordLuluWalk;
 module.exports.activityItemsForActor = activityItemsForActor;
 module.exports.feedPreviewBaseUrl = feedPreviewBaseUrl;
 module.exports.refreshFeedFromPreviewIfNeeded = refreshFeedFromPreviewIfNeeded;
