@@ -5,9 +5,12 @@ const {createStrictRuntimeCache}=require('./strict-runtime-cache.cjs');
 const Course=require('../public/supplement-course.js');
 const {runAliceFasting}=require('./alice-fasting.cjs');
 const {workIntent,workFollowup,runAliceWork}=require('./alice-work.cjs');
+const {taskIntent,findTasks,finishTask}=require('./alice-shared-tasks.cjs');
 function walkIntent(text){
   const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
   if(/^(?:кто|когда|где|сколько|зачем|почему|была|был|будет|нужно|надо|пора|не|купи|купить|удали|убери)(?: |$)/u.test(s))return false;
+  if(/^(?:я )?(?:уже )?погулял[аи]?$/u.test(s))return true;
+  if(/(?:^| )(?:не|завтра|послезавтра|буду|надо|нужно|хочу)(?: |$)/u.test(s))return false;
   return /(?:^| )(?:лулу|lulu)(?: |$)/u.test(s)&&/(?:^| )(?:прогулк[ауи]|погулял[аи]?|гулял[аи]?|выгулял[аи]?|выгул|выгуляли)(?: |$)/u.test(s)&&(/^(?:отметь|отметить|запиши|записать|добавь|добавить|зафиксируй)(?: |$)/u.test(s)||/(?:^| )(?:погулял[аи]?|гулял[аи]?|выгулял[аи]?)(?: |$)/u.test(s));
 }
 function toiletAnswer(text){
@@ -85,9 +88,10 @@ function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
 function validPending(p){
-  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
+  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet','task_choice','task_actor'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
   if(p.phase==='walk_toilet'&&!p.actor)return null;
+  if(['task_choice','task_actor'].includes(p.phase)&&(!Array.isArray(p.candidates)||p.candidates.length<1||p.candidates.length>12||p.candidates.some(t=>!t||typeof t.id!=='string'||t.id.length>200||typeof t.title!=='string'||t.title.length>500||!/^20\d{2}-\d{2}-\d{2}$/.test(t.date)||!['','Рустам','Диана'].includes(t.actor))))return null;
   if(p.phase==='fasting_actor'&&!['start','stop'].includes(p.operation))return null;
   if(['work_actor','work_context'].includes(p.phase)&&(!p.work||!Number.isInteger(p.work.day)||p.work.day< -1||p.work.day>366||typeof p.work.nearest!=='boolean'||(p.work.mode!==undefined&&!['status','location'].includes(p.work.mode))||(p.phase==='work_context'&&!p.actor)))return null;
   if(p.slot!==undefined&&(!Number.isInteger(p.slot)||p.slot<0||p.slot>11))return null;
@@ -116,12 +120,12 @@ function shoppingCommand(text){
 function actorAnswer(text){
   return Boolean(actorOf(text))&&!stripActor(text).replace(/(?:^| )(?:мне|для|это|я|у|отметь|пожалуйста)(?= |$)/gu,' ').trim();
 }
-async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork,walkAction=runAliceWalk}={}){
+async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork,walkAction=runAliceWalk,taskLookup=findTasks,taskComplete=finishTask}={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(req.body.request.command||raw).slice(0,240);
   if(!text)return null;
-  const fasting=fastingCommand(text),work=workIntent(text,now),walk=walkIntent(text),fresh=Boolean(fasting||work||walk)||commandOf(text);
+  const fasting=fastingCommand(text),work=workIntent(text,now),walk=!/\?/u.test(raw)&&walkIntent(text),task=!fasting&&!work&&!walk&&(!commandOf(text)||/^(?:отметь|отметить|закрой|закрыть) (?:задачу|дело)(?: |$)/u.test(text))&&!toiletAnswer(text)?taskIntent(text,raw):null,fresh=Boolean(fasting||work||walk||task)||commandOf(text);
   const key=sessionKey(req);
   let cache=dialogCache, pending=null, persisted=null;
   const messageId=req.body?.session?.message_id;
@@ -162,10 +166,10 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
   if(walk||(!fresh&&['walk_actor','walk_toilet'].includes(pending?.phase))){
-    const actor=walk?(actorOf(text)||actorOf(raw)):pending.phase==='walk_actor'?(actorAnswer(text)?actorOf(text):''):pending.actor;
+    const actor=walk?'':pending.phase==='walk_actor'?(actorAnswer(text)?actorOf(text):''):pending.actor;
     if(!actor)return finish('Кто гулял с Лулу, Рустам или Диана?',{phase:'walk_actor',actor:'',target:''});
     const next={phase:'walk_toilet',actor,target:''};
-    if(walk||pending.phase==='walk_actor')return finish('Лулу писала, какала или и то и другое?',next);
+    if(walk||pending.phase==='walk_actor')return finish('Лулу писала или какала? Можно ответить: писала и какала.',next);
     const toilet=toiletAnswer(text);
     if(!toilet)return finish('Скажи: писала, какала или и то и другое. Можно сказать отмена.',next);
     if(!toilet.peed&&!toilet.pooped)return finish('Прогулку без туалета пока нельзя отметить в журнале. Отменила.');
@@ -175,6 +179,38 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
       if(result?.duplicateOperation)return finish('Эта прогулка уже отмечена.');
       return finish('Прогулка Лулу отмечена. '+actor+(actor==='Диана'?' погуляла.':' погулял.')+' Лулу '+(toilet.peed&&toilet.pooped?'писала и какала.':toilet.peed?'писала.':'какала.'));
     }catch(e){console.warn('RUDI_ALICE_WALK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось сохранить прогулку. Попробуй еще раз.',next);}
+  }
+  if(task||(!fresh&&['task_choice','task_actor'].includes(pending?.phase))){
+    try{
+      const candidates=task?await taskLookup(task.query,{now}):pending.candidates;
+      if(!candidates.length)return finish('Не нашла подходящую незавершенную задачу в совместном календаре.');
+      const actor=actorOf(text)||task?.who||(!task?pending?.actor:'')||'';
+      const list=rows=>rows.slice(0,5).map((t,i)=>(i+1)+'. '+t.title.slice(0,100)+' ('+(t.actor||'вместе')+', '+t.date.split('-').reverse().join('.')+')').join('; ');
+      let candidate;
+      if(task){
+        if(candidates.length===1)candidate=candidates[0];
+      }else if(pending.phase==='task_actor'){
+        if(!actorAnswer(text))return finish('Кто выполнил задачу, Рустам или Диана?',pending);
+        candidate=candidates[0];
+      }else{
+        const n=/^(?:номер )?([1-5])$/u.exec(text);
+        const ordinal=['первую','вторую','третью','четвертую','пятую'].indexOf(text);
+        if(n||ordinal>=0)candidate=candidates[n?Number(n[1])-1:ordinal];
+        else if(actorAnswer(text)){
+          const matches=candidates.filter(t=>t.actor===actor);
+          if(matches.length===1)candidate=matches[0];
+        }
+      }
+      if(!candidate){
+        const choices=candidates.slice(0,5);
+        return finish('Нашла несколько задач. Назови номер: '+list(choices),{phase:'task_choice',actor,target:'',candidates:choices});
+      }
+      const who=candidate.actor||actor;
+      if(!who)return finish('Кто выполнил задачу, Рустам или Диана?',{phase:'task_actor',actor:'',target:'',candidates:[candidate]});
+      const result=await taskComplete(candidate,who,{now});
+      if(!result?.wasOpen)return finish('Эта задача уже выполнена.');
+      return finish('Отметила задачу «'+candidate.title+'» выполненной у '+(who==='Рустам'?'Рустама':'Дианы')+'.');
+    }catch(e){console.warn('RUDI_ALICE_TASK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось отметить задачу в совместном календаре. Проверь приложение.');}
   }
   const workContext=['work_actor','work_context'].includes(pending?.phase);
   const followup=!fresh&&workContext?workFollowup(text,now,pending.work):null;
