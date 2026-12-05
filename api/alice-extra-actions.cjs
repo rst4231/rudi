@@ -86,7 +86,7 @@ async function run(op,actor,input={},options={}){
  const id=input.id||require('node:crypto').randomUUID(),text=input.text;
  const title=text.split(/\n/)[0].slice(0,75).trim()||'Голосовая заметка';
  const result=await notesCall(actor,{operation:'save',id,title,text,expectedUpdatedAt:''},now);
- return {message:'Добавила общую заметку.',undo:{type:'note',actor,id,at:result.note.updatedAt}};
+ return {message:'Добавил общую заметку.',undo:{type:'note',actor,id,at:result.note.updatedAt}};
  }
  if(op==='note-read'){
  const result=await notesCall(actor||'Рустам',{operation:'list'},now),rows=result.notes||[];
