@@ -1,20 +1,22 @@
 {
-  "current": "v5.0",
+  "current": "v5.1",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v4.119",
+  "basedOnProduction": "v5.0",
   "notes": [
-    "Руди 5.0: распознавание свободных голосовых фраз через Groq после существующего алгоритма.",
-    "Подтверждение всех записей, предложенных ИИ; запоминание подтвержденных фраз в текущем сеансе.",
-    "Подготовлен резерв Workers AI с отдельной конфигурацией, без фоновых запросов.",
-    "Обновлены обе инструкции."
+    "Исправлены свободные вопросы об общих выходных и покупках.",
+    "Отмена свободной фразой с понятным подтверждением; безопасная отмена при отсутствии изменений.",
+    "Защита от ложных отметок будущих прогулок и непринятых БАДов.",
+    "Диагностика ошибок Groq без записи фраз и ключей; лимит ожидания 2,1 секунды.",
+    "Регрессионные сценарии и обновленные инструкции."
   ],
   "changes": [
-    "Typed allowlisted voice intent fallback; existing command handlers remain in control.",
-    "Groq primary, optional Cloudflare Workers AI fallback, bounded deadline.",
-    "No new cron or polling; existing voice dialogue cache."
+    "Local semantic aliases and non-action safeguards",
+    "Guarded undo and explicit no-op barrier",
+    "Bounded AI diagnostic logging",
+    "Regression tests"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

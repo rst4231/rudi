@@ -132,7 +132,7 @@ async function runAliceShoppingCommand(req,{chain=false,actor='Руди',lastAct
   async function apply(op,data){
     const result=await store.voiceProductChange(op,data,{now});
     if(result.conflict)return say('Список изменился. Ничего не менял. Повтори команду.');
-    if(!result.changed)return say('Новых изменений нет.');
+    if(!result.changed)return say(op==='add'?'Эти продукты уже есть в списке. Ничего не добавил.':'Новых изменений нет.',{noChange:true});
     const undo=result.removed.length+result.added.length<=20?{type:'products',actor,added:result.added,removed:result.removed}:{type:'unsupported',actor};
     const msg=op==='clear'?'Очистил список покупок.':op==='delete'?'Удалил: '+result.removed.map(x=>x.text).join(', ')+'.':op==='correct'?'Исправил: '+result.added[0].text+'.':'Добавил: '+result.added.map(x=>x.text).join(', ')+'.';
     return say(msg,{mutation:true,undo});
@@ -303,7 +303,7 @@ async function handler(req, res) {
       const supplementResponse = await handleAliceSupplement(req,{shoppingAction:runAliceShoppingCommand});
       if (supplementResponse) return res.status(200).json(supplementResponse);
       if (isEmptyAliceShoppingRequest(req)||isAliceShoppingLaunch(req)||req.body?.request?.type!=='SimpleUtterance') return res.status(200).json(buildAliceShoppingLaunchResponse(req));
-      const text='Не понял команду. Назови действие, например добавь молоко.';
+      const text='Не смог распознать просьбу. Ничего не изменил. Спроси о покупках, календаре или другой функции Руди.';
       return res.status(200).json({response:{text,tts:text,end_session:false},version:req.body?.version||'1.0'});
     }
 

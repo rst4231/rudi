@@ -89,11 +89,23 @@ const TTL=900;
 const isActor=a=>a==='Рустам'||a==='Диана';
 const readOps=new Set(['stars','fasting-status','supplements-left','mood-read','weight-last']);
 const MAX_UNDO=5;
-const yesAnswer=t=>/^(?:да|подтверждаю|подтверди|верно|все верно|согласен|согласна|отправляй|сохраняй|удаляй)$/u.test(t);
-const noAnswer=t=>/^(?:нет|отмена|отмени|не надо|не нужно|стоп|забудь)$/u.test(t);
+const yesAnswer=t=>/^(?:да|да да|да подтверждаю|да конечно|да все верно|подтверждаю|подтверди|верно|все верно|согласен|согласна|отправляй|сохраняй|удаляй)$/u.test(t);
+const noAnswer=t=>/^(?:нет|нет нет|нет не надо|нет не нужно|отмена|отмени|не надо|не нужно|стоп|забудь)$/u.test(t);
 function actionStack(state){return Array.isArray(state?.undoStack)?state.undoStack.filter(a=>a&&typeof a.type==='string'&&isActor(a.actor)).slice(-MAX_UNDO):state?.lastAction&&isActor(state.lastAction.actor)?[state.lastAction]:[];}
 function canonicalSpeech(value){
- return String(value||'').replace(/^(?:(?:алиса|руди|пожалуйста)[,\s]+)*/iu,'').replace(/^(?:поставь отметку о приеме|зафиксируй прием|зачти прием)\s+/iu,'отметь ').replace(/^(?:внеси|внести|положи|добавь|добавить|запиши)\s+(?:мне\s+)?в\s+список(?: покупок| продуктов)?\s+/iu,'добавь ').replace(/^(?:внеси|закинь|положи)\s+/iu,'добавь ').replace(/^(?:вычеркни|убрать)\s+/iu,'удали ').replace(/^(?:запомни|зафиксируй)\s+(?=(?:мой |мое )?(?:вес|настроение))/iu,'запиши ').replace(/^(?:когда у нас общий выходной|когда у нас совместный выходной)$/iu,'когда у нас общие выходные');
+ const clean=String(value||'').replace(/^(?:(?:алиса|руди|пожалуйста)[,\s]+)*/iu,'').replace(/^(?:поставь отметку о приеме|зафиксируй прием|зачти прием)\s+/iu,'отметь ').replace(/^(?:внеси|внести|положи|добавь|добавить|запиши)\s+(?:мне\s+)?в\s+список(?: покупок| продуктов)?\s+/iu,'добавь ').replace(/^(?:внеси|закинь|положи)\s+/iu,'добавь ').replace(/^(?:вычеркни|убрать)\s+/iu,'удали ').replace(/^(?:запомни|зафиксируй)\s+(?=(?:мой |мое )?(?:вес|настроение))/iu,'запиши ').replace(/^(?:когда у нас общий выходной|когда у нас совместный выходной)$/iu,'когда у нас общие выходные');
+ const t=norm(clean);
+ if(/^(?:что|какие продукты) (?:мне |нам |еще |сегодня )*(?:(?:надо|нужно|необходимо|стоит) )?(?:купить|закупить|докупить)(?: (?:сегодня|в магазине|в супермаркете|в продуктовом магазине|по дороге|домой))*$/u.test(t))return 'что нужно купить';
+ return clean;
+}
+// Only unambiguous statements about an action not yet performed; questions,
+// explicit corrections and actual instructions retain their existing handling.
+function nonActionSpeech(t,raw=''){
+ if(/\?/u.test(raw)||correctionSpeech(t))return '';
+ if(/^(?:я |мы )?(?:еще |пока |сегодня )*не (?:выпил[аи]?|принял[аи]?|пил[аи]?|принимал[аи]?)(?: |$)/u.test(t)||/^(?:я |мы )?(?:выпью|приму|буду принимать)(?: |$)/u.test(t)||/^(?:я |мы )?(?:хочу|хотим|планирую|собираюсь|надо|нужно) (?:еще |потом |завтра |сегодня )*(?:выпить|принять)(?: |$)/u.test(t))return 'Понял, прием еще не состоялся. Ничего не отметил. Когда примешь, скажи мне.';
+ if(/^(?:я |мы )?(?:еще |пока )*не (?:погулял[аи]?|выгулял[аи]?|гулял[аи]?)(?: |$)/u.test(t)||/^(?:я |мы )?(?:хочу|хотим|планирую|планируем|собираюсь|собираемся|буду|будем|надо|нужно) (?:еще |завтра |послезавтра |сегодня |вечером |потом )*(?:погулять|гулять|выгулять)(?: |$)/u.test(t)||/^(?:я |мы )?(?:завтра |послезавтра |потом )?(?:погуляю|погуляем|выгуляю|выгуляем)(?: |$)/u.test(t))return 'Понял, это еще не выполненная прогулка. В журнал ничего не записал.';
+ if(/^(?:я |мы )?(?:еще |пока )*не (?:выполнил[аи]?|сделал[аи]?|закончил[аи]?)(?: |$)/u.test(t))return 'Понял, дело еще не выполнено. Ничего не отметил.';
+ return '';
 }
 function correctionSpeech(t){return /^(?:(?:нет )?не .+ а .+|(?:замени|исправь) .+ на .+)$/u.test(t);}
 
@@ -172,8 +184,8 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   let lastQuery=persisted?queryContext(persisted.lastQuery):queryContext(client.rudiQuery);
   const intro=noteDictation?'':introActor(text);
   const contextual=!fresh&&!noteDictation&&(!pending||pending.phase==='work_context')?partnerFollowup(text,speaker,lastQuery?.actor||pending?.actor):'';
-  let undoStack=actionStack(persisted),lastAction=undoStack.at(-1)||null;
-  function rememberAction(action){if(action){undoStack=[...undoStack,action].slice(-MAX_UNDO);lastAction=action;lastQuery=null;}}
+  let undoStack=actionStack(persisted),lastAction=undoStack.at(-1)||null,undoBarrier=Boolean(persisted?.undoBarrier);
+  function rememberAction(action){if(action){undoStack=[...undoStack,action].slice(-MAX_UNDO);lastAction=action;lastQuery=null;undoBarrier=false;}}
   async function finish(message,next=null,action=undefined){
     if(action)rememberAction(action);
 
@@ -181,7 +193,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     if(speaker)response.session_state.rudiSpeaker=speaker;
     if(lastQuery)response.session_state.rudiQuery=lastQuery;
     if(key&&cache){
-      try{await cache.set(key,{pending:next,messageId:number,response,lastAction,undoStack,speaker,lastQuery},{ttl:TTL})}
+      try{await cache.set(key,{pending:next,messageId:number,response,lastAction,undoStack,speaker,lastQuery,undoBarrier},{ttl:TTL})}
       catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100));
         if(next&&!req.body?.state)return response;
       }
@@ -189,7 +201,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     return response;
   }
   if(intro&&secure(req,env)){
-    if(speaker&&speaker!==intro){undoStack=[];lastAction=null;lastQuery=null;}
+    if(speaker&&speaker!==intro){undoStack=[];lastAction=null;lastQuery=null;undoBarrier=false;}
     speaker=intro;
     if(!pending||pending.phase==='work_context')return finish('Привет, '+speaker+'! Запомнил тебя на этот разговор. Что хочешь сделать или узнать?');
   }
@@ -214,6 +226,10 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     return finish('Подтверждение устарело. Повтори команду.');
   }
   if(pending?.phase==='voice_confirm')return finish('Подтверждение устарело. Повтори команду.');
+  if(!pending||pending.phase==='work_context'){
+    const guarded=nonActionSpeech(text,raw);if(guarded)return finish(guarded);
+    if(yesAnswer(text)||noAnswer(text))return finish('Сейчас нет действия, ожидающего подтверждения. Ничего не изменил.');
+  }
   if(!fresh&&!noteDictation&&(shoppingCommand(text)||correctionSpeech(text))&&!contextual){
     if(key&&cache&&req.body?.session?.new!==true){
       try{await cache.delete(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_CLEAR',String(e?.message||'error').slice(0,100))}
@@ -221,17 +237,20 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     return null;
   }
   if(!fresh&&!pending&&!contextual){
-    if(actorAnswer(text)&&secure(req,env)){const named=actorOf(text);if(speaker&&speaker!==named){undoStack=[];lastAction=null;lastQuery=null;}speaker=named;return finish('Привет, '+speaker+'! Запомнил тебя на этот разговор.');}
+    if(actorAnswer(text)&&secure(req,env)){const named=actorOf(text);if(speaker&&speaker!==named){undoStack=[];lastAction=null;lastQuery=null;undoBarrier=false;}speaker=named;return finish('Привет, '+speaker+'! Запомнил тебя на этот разговор.');}
     return null;
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(contextual&&!lastQuery&&!workContextPending(pending))return finish('Сначала задай вопрос, который нужно повторить для партнера.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменил.');
   async function undoRecent(count){
+    if(undoBarrier)return finish('Последняя попытка ничего не изменила. Более ранние записи не трогал.');
+    if(!isActor(speaker))return finish('Сначала скажи, кто со мной говорит: Рустам или Диана.',{phase:'speaker_intro',actor:'',target:''});
     if(!undoStack.length)return finish('Нет недавних голосовых действий для отмены.');
     let undone=0,reason='';
     for(let i=0;i<count&&undoStack.length;i++){
       const action=undoStack.at(-1);
+      if(action.actor!==speaker){reason='Последнее действие относится к другому человеку. Ничего больше не отменял.';break;}
       try{const message=await Extra.undo(action,now);if(message!=='Последнее действие отменено.'){reason=message;break;}undoStack.pop();lastAction=undoStack.at(-1)||null;undone++;}
       catch(e){reason='Запись изменилась или недоступна. Ничего больше не отменял.';break;}
     }
@@ -244,8 +263,15 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
       const op=data.op;
       if(op==='undo'){
         const count=Math.max(1,Math.min(MAX_UNDO,Number(data.count)||1));
+        if(undoBarrier)return finish('Последняя попытка ничего не изменила. Более ранние записи не трогал.');
         if(!undoStack.length)return finish('Нет недавних голосовых действий для отмены.');
-        if(count>1)return finish('Отменить последние '+Math.min(count,undoStack.length)+' действия? Скажи да или нет.',{phase:'extra_confirm',actor:speaker,target:'',extra:{op:'undo',count}});
+        if(!isActor(speaker)||undoStack.at(-1)?.actor!==speaker)return finish('Не могу отменить чужую запись или действие без установленного собеседника. Ничего не изменил.');
+        if(count>1||data.confirm){
+          const last=undoStack.at(-1),n=Math.min(count,undoStack.length);
+          const product=last.type==='products'&&last.added?.length===1&&!last.removed?.length?' (добавление: '+String(last.added[0].text||'').slice(0,80)+')':'';
+          const question=n===1?'Отменить последнее действие'+product+'?':'Отменить последние '+n+' действия?';
+          return finish(question+' Скажи да или нет.',{phase:'extra_confirm',actor:speaker,target:'',extra:{op:'undo',count:n}});
+        }
         return undoRecent(1);
       }
       const shared=['lulu-last','lulu-today','stars-month','stars-today','shared-off','note-read'].includes(op);
@@ -466,6 +492,12 @@ async function handleAliceSupplement(req,options={}){
     const proposal=state.aiProposal,t=norm(raw);
     state={...state,aiProposal:null};dirty=true;
     const valid=proposal.actor===state.speaker&&Number.isFinite(proposal.at)&&now>=proposal.at&&now-proposal.at<=120000?VoiceAI.renderIntent(proposal.data,state.speaker):null;
+    if(!yesAnswer(t)&&!noAnswer(t)&&valid?.write&&!introActor(t)&&!chainKnown(raw,now)){
+      const response=reply(req,'Скажи да или нет, чтобы подтвердить: '+valid.command+'.',null);
+      response.session_state.rudiSpeaker=state.speaker;
+      try{await cache.set(key,{...state,aiProposal:proposal,messageId:number,response},{ttl:TTL});}catch{}
+      return response;
+    }
     if(yesAnswer(t)||noAnswer(t)){
       if(yesAnswer(t)&&valid?.write){
         raw=valid.command;aiApproved=true;
@@ -482,7 +514,8 @@ async function handleAliceSupplement(req,options={}){
   const existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw))||(['voice_confirm','extra_confirm'].includes(existing?.phase)&&noAnswer(norm(raw)));
   let queue=cancel?[]:queuedCommands(state.queue);
   const dictating=existing?.phase==='extra_input'&&['note-add','message-add'].includes(existing.extra?.op);
-  const pieces=dictating||blocksQueue(existing)?[raw]:splitCommands(raw).map(canonicalSpeech);
+  const wholeGuard=(!existing||existing.phase==='work_context')?nonActionSpeech(norm(raw),raw):'';
+  const pieces=dictating||blocksQueue(existing)||wholeGuard?[raw]:splitCommands(raw).map(canonicalSpeech);
   if(pieces.length>4||pieces.some(x=>x.length>240))return reply(req,'За один раз можно дать до четырех коротких команд.',existing);
   if(pieces.length>1&&(!secure(req,options.env||process.env)||!pieces.every(x=>chainKnown(x,now))))return reply(req,'Не разобрал цепочку. Скажи команды по одной.',existing);
   if(pieces.length>1)queue=pieces.slice(1);
@@ -492,7 +525,7 @@ async function handleAliceSupplement(req,options={}){
     const subReq={...req,body:{...req.body,session:{...req.body.session,new:false,message_id:number*16+step+1},request:{...req.body.request,command:next,original_utterance:next},state:{...req.body.state,session:{rudiSupplement:state.pending,rudiSpeaker:state.speaker,rudiQuery:state.lastQuery}}}};
     // Do not mistake the outer request's replay marker for a subcommand.
     state={...state,messageId:null,response:null};
-    let answer=null;
+    let answer=null;result=null;
     if(state.confirmation||state.pending?.phase==='voice_confirm'){
       const confirmation=state.confirmation,t=norm(next);
       if(!confirmation||!isActor(state.speaker)||confirmation.actor!==state.speaker){result=reply(req,'Подтверждение устарело. Повтори команду.',null);state={...state,pending:null,confirmation:null};queue=[];}
@@ -532,12 +565,12 @@ async function handleAliceSupplement(req,options={}){
       result=answer.response||answer;
       const stack=actionStack(state),action=answer.mutation?(answer.undo||{type:'unsupported',actor:state.speaker}):null;
       const nextStack=action?[...stack,action].slice(-MAX_UNDO):stack;
-      state={...state,pending:answer.confirmation?{phase:'voice_confirm',actor:state.speaker,target:''}:null,confirmation:answer.confirmation||null,lastQuery:null,lastAction:nextStack.at(-1)||null,undoStack:nextStack};
+      state={...state,pending:answer.confirmation?{phase:'voice_confirm',actor:state.speaker,target:''}:null,confirmation:answer.confirmation||null,lastQuery:null,lastAction:nextStack.at(-1)||null,undoStack:nextStack,undoBarrier:answer.mutation?false:answer.noChange?true:state.undoBarrier};
       dirty=true;
     }
     if(!result){
       if(!reports.length&&!dirty&&!queue.length&&!options.shoppingAction)return null;
-      result=reply(req,'Не смог определить, что именно нужно сделать. Уточни просьбу, ничего не изменил.',null);queue=[];state={...state,pending:null};dirty=true;
+      result=reply(req,'Я могу помочь с покупками, календарем, Лулу, заметками, звездами и другими функциями Руди. Эту просьбу не смог распознать. Ничего не изменил.',null);queue=[];state={...state,pending:null};dirty=true;
     }
     reports.push(result.response?.text||'');
     step++;
@@ -554,4 +587,4 @@ async function handleAliceSupplement(req,options={}){
   return combined;
 }
 
-module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer};
+module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech};
