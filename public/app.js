@@ -18901,6 +18901,10 @@
         const add=document.getElementById('wishlistAdd');
         const section=document.querySelector('.wishlist-section');
         if(!form||!input||!urlInput||!add)return;
+        // Accept product share text containing a link; the server validates and extracts the URL.
+        urlInput.type='text';
+        urlInput.inputMode='url';
+        urlInput.autocapitalize='off';
         let focusTimer=0;
 
         const setUrlVisible=(visible,{focus=false}={})=>{
