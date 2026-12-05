@@ -6,7 +6,9 @@ function clock(at){return new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Mosc
 function ageLabel(at,now){const d=day(at);return (d===day(now)?'сегодня':d===day(now-86400000)?'вчера':d.split('-').reverse().join('.'))+' в '+clock(at);}
 function intent(text){
  const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
- if(/^(?:отмени|отменить|отмена) (?:мое )?последнее действие$/u.test(s))return {op:'undo'};
+ const undoCount=s.match(/^(?:отмени|отменить) (?:последние )?(два|две|три|четыре|пять|[2-5])(?: последних)? (?:действия|действий|записи|записей)$/u);
+ if(undoCount)return {op:'undo',count:({два:2,две:2,три:3,четыре:4,пять:5})[undoCount[1]]||Number(undoCount[1])};
+ if(/^(?:отмени|отменить|отмена) (?:мое )?(?:последнее|предыдущее) действие$/u.test(s)||/^(?:отмени еще|отмени еще одно действие)$/u.test(s))return {op:'undo',count:1};
  if(/(?:когда|ближайш[а-я]+).*?(?:вместе|оба|обе|общи[йех]|совместн[а-я]+|мы с|у нас).*?(?:отдыха|выходн|свободн)|(?:когда|ближайш[а-я]+).*?(?:выходн|отдыха).*?(?:вместе|оба|обе|у нас|общи|совместн)/u.test(s))return {op:'shared-off'};
  if(/^(?:кто|у кого)(?: |$)/u.test(s)&&/сегодня|за день/u.test(s)&&/больше|лидер/u.test(s)&&/заработал|звезд|баллов/u.test(s))return {op:'stars-today'};
  if(/^(?:когда|сколько|какой|каким|покажи|назови)(?: |$)/u.test(s)&&/последн|крайн/u.test(s)&&/взвеш|вес/u.test(s))return {op:'weight-last'};
@@ -117,7 +119,10 @@ async function run(op,actor,input={},options={}){
 async function undo(action,now){
  if(!action||!ACTORS.includes(action.actor)||action.type==='unsupported')return 'Последнее действие нельзя безопасно отменить голосом. Проверь приложение.';
  const o=opts(now),a=action.actor;
- if(action.type==='weight'){
+ if(action.type==='products'){
+ const result=await require('./product-list-store.cjs').voiceProductChange('undo',{added:action.added,removed:action.removed},o);
+ if(!result.changed||result.conflict)return 'Список покупок уже изменился. Ничего не отменил.';
+ }else if(action.type==='weight'){
  const s=require('./personal-center-store.cjs'),data=await s.read(a,o);
  if(!data.weights.some(w=>w.id===action.id&&w.at===action.at))return 'Эта запись веса уже изменена или удалена.';
  await s.mutate(a,'delete-entry',{type:'weight',id:action.id},o);
