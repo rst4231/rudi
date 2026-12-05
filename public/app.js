@@ -2202,9 +2202,9 @@
         scheduleRudiMotionEnd(section,className,560);
       }
 
-      const APP_TABS=['home','feed','schedule','photos','products','fasting','habits','finances','supplements','score','settings','car','smart-home','weather'];
+      const APP_TABS=['home','feed','schedule','photos','products','fasting','habits','finances','supplements','score','settings','car','smart-home','weather','alice-guide'];
       const PRIMARY_NAV_TABS=new Set(['home','feed','schedule','products','photos']);
-      const INTERNAL_ANIMATED_TABS=new Set(['habits','fasting','finances','supplements','car','smart-home','wishlist','weather']);
+      const INTERNAL_ANIMATED_TABS=new Set(['habits','fasting','finances','supplements','car','smart-home','wishlist','weather','alice-guide']);
       const STARTUP_TABS=['home','finances','schedule','weather'];
       function startupTabStorageKey(){
         return 'rudi:startup-tab:v1:'+(currentActor==='Диана'?'diana':'rustam');
