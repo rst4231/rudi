@@ -7,6 +7,11 @@ function ageLabel(at,now){const d=day(at);return (d===day(now)?'сегодня':
 function intent(text){
  const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
  if(/^(?:отмени|отменить|отмена) (?:мое )?последнее действие$/u.test(s))return {op:'undo'};
+ if(/(?:когда|ближайш[а-я]+).*?(?:вместе|оба|обе|общи[йех]|совместн[а-я]+|мы с|у нас).*?(?:отдыха|выходн|свободн)|(?:когда|ближайш[а-я]+).*?(?:выходн|отдыха).*?(?:вместе|оба|обе|у нас|общи|совместн)/u.test(s))return {op:'shared-off'};
+ if(/^(?:кто|у кого)(?: |$)/u.test(s)&&/сегодня|за день/u.test(s)&&/больше|лидер/u.test(s)&&/заработал|звезд|баллов/u.test(s))return {op:'stars-today'};
+ if(/^(?:когда|сколько|какой|каким|покажи|назови)(?: |$)/u.test(s)&&/последн|крайн/u.test(s)&&/взвеш|вес/u.test(s))return {op:'weight-last'};
+ if(/^(?:оставь|оставить|напиши|запиши|записать|создай|сохрани)(?: |$)/u.test(s)&&/(?:^| )(?:послание|послания|сообщение)(?: |$)/u.test(s))return {op:'message-add'};
+
  if(/(?:^| )(?:лулу|lulu)(?: |$)/u.test(s)&&/^(?:когда|во сколько)(?: |$)/u.test(s)&&/гулял|прогулк|выгуля/u.test(s))return {op:'lulu-last'};
  if(/^(?:кто|сколько раз)(?: |$)/u.test(s)&&/(?:^| )(?:лулу|lulu)(?: |$)/u.test(s)&&/гулял|прогулк|выгуля/u.test(s))return {op:'lulu-today'};
  if(/^(?:какое|какой|как|что за|скажи|расскажи)(?: |$)/u.test(s)&&/(?:^| )настроени[ея](?: |$)/u.test(s)&&!/(?:^| )(?:отметь|отметить|записать|запиши|выбрать|поставить)(?: |$)/u.test(s))return {op:'mood-read'};
@@ -60,14 +65,27 @@ async function run(op,actor,input={},options={}){
  const result=await store.setDailyMood(date,actor,input.mood,o),entry=result.moods?.[actor];
  return {message:'Настроение у '+who+' отмечено.',undo:{type:'mood',actor,date,at:entry.updatedAt,before}};
  }
+ if(op==='shared-off')return {message:await require('./alice-work.cjs').sharedDaysOff(o)};
+ if(op==='weight-last'){
+ const data=await require('./personal-center-store.cjs').read(actor,o),last=(data.weights||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
+ return {message:last?'Последнее взвешивание '+who+' '+ageLabel(last.at,now)+': '+last.kg+' кг.':'У '+who+' пока нет записей веса.'};
+ }
+ if(op==='message-add'){
+ await require('./partner-message.js').recordVoicePartnerMessage(actor,input.text,{...o,id:input.id});
+ return {message:'Оставил послание для '+(actor==='Рустам'?'Дианы':'Рустама')+'.',undo:{type:'unsupported',actor}};
+ }
  if(op==='weight'){
  const state=await require('./personal-center-store.cjs').mutate(actor,'weight',{kg:input.kg},o);
  const item=state.weights[state.weights.length-1];return {message:'Вес у '+who+' записан: '+input.kg+' кг.',undo:{type:'weight',actor,id:item.id,at:item.at}};
  }
- if(op==='stars'||op==='stars-month'){
+ if(op==='stars'||op==='stars-month'||op==='stars-today'){
  const score=require('./score-store.cjs'),state=await score.readScoreState(o);
  if(op==='stars')return {message:'У '+who+' '+score.scoreView(state,o).balances[actor]+' звезд.'};
  const totals=Object.fromEntries(ACTORS.map(a=>[a,0]));
+ if(op==='stars-today'){
+ for(const row of state.history||[])if(row.dateKey===day(now)&&row.kind==='earn'&&!row.reversedAt&&ACTORS.includes(row.actor))totals[row.actor]+=Number(row.units||0);
+ const [r,d]=ACTORS.map(a=>score.pointsFromUnits(totals[a]));return {message:'Сегодня Рустам заработал '+r+' звезд, Диана — '+d+'. '+(r===d?'Пока поровну.':r>d?'Лидирует Рустам.':'Лидирует Диана.')};
+ }
  for(const [date,values] of Object.entries(state.dailyEarned||{}))if(date.startsWith(day(now).slice(0,7)))for(const a of ACTORS)totals[a]+=Number(values[a]||0);
  const [r,d]=ACTORS.map(a=>score.pointsFromUnits(totals[a]));return {message:'За этот месяц Рустам заработал '+r+' звезд, Диана — '+d+'. '+(r===d?'Пока поровну.':r>d?'Лидирует Рустам.':'Лидирует Диана.')};
  }
