@@ -9,6 +9,7 @@ function intent(text){
  if(/^(?:отмени|отменить|отмена) (?:мое )?последнее действие$/u.test(s))return {op:'undo'};
  if(/(?:^| )(?:лулу|lulu)(?: |$)/u.test(s)&&/^(?:когда|во сколько)(?: |$)/u.test(s)&&/гулял|прогулк|выгуля/u.test(s))return {op:'lulu-last'};
  if(/^(?:кто|сколько раз)(?: |$)/u.test(s)&&/(?:^| )(?:лулу|lulu)(?: |$)/u.test(s)&&/гулял|прогулк|выгуля/u.test(s))return {op:'lulu-today'};
+ if(/^(?:какое|какой|как|что за|скажи|расскажи)(?: |$)/u.test(s)&&/(?:^| )настроени[ея](?: |$)/u.test(s)&&!/(?:^| )(?:отметь|отметить|записать|запиши|выбрать|поставить)(?: |$)/u.test(s))return {op:'mood-read'};
  if(/^(?:отметь|отметить|запиши|записать|установи)(?: |$)/u.test(s)&&/настроени/u.test(s)){
  const moods=[['joy',/хорош|отличн|радост/u],['sadness',/плох|груст/u],['neutral',/нормальн|нейтральн|спокойн/u],['fatigue',/устал/u],['anger',/злост|злой|злая/u],['anxiety',/тревож/u],['love',/любов/u],['boredom',/скуч/u]];
  return {op:'mood',mood:moods.find(x=>x[1].test(s))?.[0]||''};
@@ -45,6 +46,13 @@ async function run(op,actor,input={},options={}){
  const rows=(state.walksToday||[]).filter(w=>day(w.walkedAt)===day(now));
  if(!rows.length)return {message:'Сегодня прогулок Лулу еще не отмечено.'};
  return {message:'Сегодня с Лулу гуляли: '+ACTORS.map(a=>[a,rows.filter(w=>w.actor===a).length]).filter(x=>x[1]).map(([a,n])=>a+' — '+n).join(', ')+'. Последняя прогулка в '+clock(rows[rows.length-1].walkedAt)+'.'};
+ }
+ if(op==='mood-read'){
+ const entry=(await require('./daily-mood-store.cjs').readDailyMood(day(now),o)).moods?.[actor];
+ const labels={joy:'хорошее настроение, радость',sadness:'грусть',neutral:'спокойное настроение',fatigue:'усталость',anger:'злость',anxiety:'тревога',love:'любовь',boredom:'скука'};
+ const latest=Array.isArray(entry?.samples)&&entry.samples.length?entry.samples[entry.samples.length-1]:entry;
+ const label=labels[latest?.mood];
+ return {message:label?'У '+who+' сегодня отмечено: '+label+(latest?.updatedAt&&Number.isFinite(Date.parse(latest.updatedAt))?'. Последняя отметка в '+clock(latest.updatedAt):'')+'.':'У '+who+' сегодня настроение еще не отмечено.'};
  }
  if(op==='mood'){
  const store=require('./daily-mood-store.cjs'),date=day(now);
