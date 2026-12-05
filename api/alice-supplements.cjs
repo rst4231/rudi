@@ -136,7 +136,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     cache=cache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});
     // A session-bound fallback survives cold starts and missing Yandex state.
     // Avoid reading storage on explicit unrelated shopping commands.
-    if((!shoppingCommand(text)||fresh)&&req.body?.session?.new!==true){
+    if(req.body?.session?.new!==true){
       try{persisted=await cache.get(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_READ',String(e?.message||'error').slice(0,100))}
     }
   }
@@ -145,6 +145,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     const clientPending=validPending(req.body?.state?.session?.rudiSupplement);
     pending=validPending(persisted?.pending)||(!persisted?clientPending:null);
   }
+  const noteDictation=pending?.phase==='extra_input'&&pending.extra?.op==='note-add'&&!extra;
   let lastAction=persisted?.lastAction||null;
   async function finish(message,next=null,action=undefined){
     if(action!==undefined)lastAction=action;
@@ -158,7 +159,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     }
     return response;
   }
-  if(!fresh&&shoppingCommand(text)){
+  if(!fresh&&!noteDictation&&shoppingCommand(text)){
     if(key&&cache&&req.body?.session?.new!==true){
       try{await cache.delete(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_CLEAR',String(e?.message||'error').slice(0,100))}
     }
@@ -170,7 +171,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
-  if(extra||(!fresh&&['extra_actor','extra_input'].includes(pending?.phase))){
+  if(noteDictation||extra||(!fresh&&['extra_actor','extra_input'].includes(pending?.phase))){
     try{
       const data=extra?{...extra}: {...pending.extra};
       const op=data.op;
@@ -180,7 +181,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
         return finish(message,null,null);
       }
       const shared=['lulu-last','lulu-today','stars-month','note-read'].includes(op);
-      let actor=extra?actorOf(text):pending.actor||'';
+      let actor=extra?(op==='note-add'?'':actorOf(text)):pending.actor||'';
       if(extra&&op==='weight')data.kg=Extra.weightValue(raw);
       if(extra&&op==='note-add')data.text=Extra.noteText(raw);
       if(!extra&&pending.phase==='extra_actor')actor=actorAnswer(text)?actorOf(text):'';
