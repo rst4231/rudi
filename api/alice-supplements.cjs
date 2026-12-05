@@ -147,7 +147,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(canonicalSpeech(req.body.request.command||raw)).slice(0,240);
   if(!text)return null;
-  const extra=Extra.intent(text),fasting=extra?null:fastingCommand(text),work=extra?null:workIntent(text,now),walk=!extra&&!/\?/u.test(raw)&&walkIntent(text),task=!extra&&!fasting&&!work&&!walk&&(!commandOf(text)||/^(?:отметь|отметить|закрой|закрыть) (?:задачу|дело)(?: |$)/u.test(text))&&!toiletAnswer(text)?taskIntent(text,raw):null,fresh=Boolean(extra||fasting||work||walk||task)||commandOf(text);
+  const extra=Extra.intent(text),fasting=extra?null:fastingCommand(text),work=extra?null:workIntent(text,now),walk=!extra&&!/\?/u.test(raw)&&walkIntent(text),task=!extra&&!fasting&&!work&&!walk&&!shoppingCommand(text)&&!correctionSpeech(text)&&(!commandOf(text)||/^(?:отметь|отметить|закрой|закрыть) (?:задачу|дело)(?: |$)/u.test(text))&&!toiletAnswer(text)?taskIntent(text,raw):null,fresh=Boolean(extra||fasting||work||walk||task)||commandOf(text);
   const key=sessionKey(req);
   let cache=dialogCache, pending=null, persisted=null;
   const messageId=req.body?.session?.message_id;
