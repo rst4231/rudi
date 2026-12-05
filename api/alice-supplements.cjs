@@ -6,6 +6,7 @@ const Course=require('../public/supplement-course.js');
 const {runAliceFasting}=require('./alice-fasting.cjs');
 const {workIntent,workFollowup,runAliceWork}=require('./alice-work.cjs');
 const {taskIntent,findTasks,finishTask}=require('./alice-shared-tasks.cjs');
+const Extra=require('./alice-extra-actions.cjs');
 function walkIntent(text){
   const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
   if(/^(?:кто|когда|где|сколько|зачем|почему|была|был|будет|нужно|надо|пора|не|купи|купить|удали|убери)(?: |$)/u.test(s))return false;
@@ -88,8 +89,9 @@ function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
 function validPending(p){
-  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet','task_choice','task_actor'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
+  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet','task_choice','task_actor','extra_actor','extra_input'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
+  if(['extra_actor','extra_input'].includes(p.phase)&&(!p.extra||!['mood','weight','stars','fasting-status','supplements-left','note-add'].includes(p.extra.op)||typeof p.extra.text==='string'&&p.extra.text.length>500||p.extra.kg!=null&&(!Number.isFinite(p.extra.kg)||p.extra.kg<25||p.extra.kg>400)||p.extra.mood&&!['joy','sadness','neutral','fatigue','anger','anxiety','love','boredom'].includes(p.extra.mood)))return null;
   if(p.phase==='walk_toilet'&&!p.actor)return null;
   if(['task_choice','task_actor'].includes(p.phase)&&(!Array.isArray(p.candidates)||p.candidates.length<1||p.candidates.length>12||p.candidates.some(t=>!t||typeof t.id!=='string'||t.id.length>200||typeof t.title!=='string'||t.title.length>500||!/^20\d{2}-\d{2}-\d{2}$/.test(t.date)||!['','Рустам','Диана'].includes(t.actor))))return null;
   if(p.phase==='fasting_actor'&&!['start','stop'].includes(p.operation))return null;
@@ -125,7 +127,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(req.body.request.command||raw).slice(0,240);
   if(!text)return null;
-  const fasting=fastingCommand(text),work=workIntent(text,now),walk=!/\?/u.test(raw)&&walkIntent(text),task=!fasting&&!work&&!walk&&(!commandOf(text)||/^(?:отметь|отметить|закрой|закрыть) (?:задачу|дело)(?: |$)/u.test(text))&&!toiletAnswer(text)?taskIntent(text,raw):null,fresh=Boolean(fasting||work||walk||task)||commandOf(text);
+  const extra=Extra.intent(text),fasting=extra?null:fastingCommand(text),work=extra?null:workIntent(text,now),walk=!extra&&!/\?/u.test(raw)&&walkIntent(text),task=!extra&&!fasting&&!work&&!walk&&(!commandOf(text)||/^(?:отметь|отметить|закрой|закрыть) (?:задачу|дело)(?: |$)/u.test(text))&&!toiletAnswer(text)?taskIntent(text,raw):null,fresh=Boolean(extra||fasting||work||walk||task)||commandOf(text);
   const key=sessionKey(req);
   let cache=dialogCache, pending=null, persisted=null;
   const messageId=req.body?.session?.message_id;
@@ -143,10 +145,13 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     const clientPending=validPending(req.body?.state?.session?.rudiSupplement);
     pending=validPending(persisted?.pending)||(!persisted?clientPending:null);
   }
-  async function finish(message,next=null){
+  let lastAction=persisted?.lastAction||null;
+  async function finish(message,next=null,action=undefined){
+    if(action!==undefined)lastAction=action;
+
     const response=reply(req,message,next);
     if(key&&cache){
-      try{await cache.set(key,{pending:next,messageId:number,response},{ttl:TTL})}
+      try{await cache.set(key,{pending:next,messageId:number,response,lastAction},{ttl:TTL})}
       catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100));
         if(next&&!req.body?.state)return reply(req,message,next);
       }
@@ -165,6 +170,33 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
+  if(extra||(!fresh&&['extra_actor','extra_input'].includes(pending?.phase))){
+    try{
+      const data=extra?{...extra}: {...pending.extra};
+      const op=data.op;
+      if(op==='undo'){
+        if(!lastAction)return finish('Нет недавнего голосового действия для отмены.');
+        const message=await Extra.undo(lastAction,now);
+        return finish(message,null,null);
+      }
+      const shared=['lulu-last','lulu-today','stars-month','note-read'].includes(op);
+      let actor=extra?actorOf(text):pending.actor||'';
+      if(extra&&op==='weight')data.kg=Extra.weightValue(raw);
+      if(extra&&op==='note-add')data.text=Extra.noteText(raw);
+      if(!extra&&pending.phase==='extra_actor')actor=actorAnswer(text)?actorOf(text):'';
+      if(!shared&&!actor)return finish('Для кого, Рустама или Дианы?',{phase:'extra_actor',actor:'',target:'',extra:data});
+      if(!extra&&pending.phase==='extra_input'){
+        if(op==='weight')data.kg=Extra.weightValue(raw);
+        if(op==='note-add')data.text=raw.trim().slice(0,500);
+        if(op==='mood')data.mood=Extra.intent('отметь настроение '+text)?.mood||'';
+      }
+      const prompt=op==='weight'&&data.kg==null?'Назови вес в килограммах.':op==='note-add'&&!data.text?'Что записать в общую заметку?':op==='mood'&&!data.mood?'Какое настроение отметить?':'';
+      if(prompt)return finish(prompt,{phase:'extra_input',actor,target:'',extra:data});
+      if(op==='note-add'&&key&&number!==null)data.id='alice-note-'+key.slice(0,40)+'-'+number;
+      const result=await Extra.run(op,actor,data,{now});
+      return finish(result.message,null,result.undo);
+    }catch(e){console.warn('RUDI_ALICE_EXTRA_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось выполнить команду. Проверь приложение или попробуй еще раз.');}
+  }
   if(walk||(!fresh&&['walk_actor','walk_toilet'].includes(pending?.phase))){
     const actor=walk?'':pending.phase==='walk_actor'?(actorAnswer(text)?actorOf(text):''):pending.actor;
     if(!actor)return finish('Кто гулял с Лулу, Рустам или Диана?',{phase:'walk_actor',actor:'',target:''});
@@ -177,7 +209,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
       const offlineOperationId=key&&number!==null?'alice-walk-'+key.slice(0,40)+'-'+number:undefined;
       const result=await walkAction(actor,toilet,{now,offlineOperationId});
       if(result?.duplicateOperation)return finish('Эта прогулка уже отмечена.');
-      return finish('Прогулка Лулу отмечена. '+actor+(actor==='Диана'?' погуляла.':' погулял.')+' Лулу '+(toilet.peed&&toilet.pooped?'писала и какала.':toilet.peed?'писала.':'какала.'));
+      return finish('Прогулка Лулу отмечена. '+actor+(actor==='Диана'?' погуляла.':' погулял.')+' Лулу '+(toilet.peed&&toilet.pooped?'писала и какала.':toilet.peed?'писала.':'какала.'),null,{type:'walk',actor,at:new Date(now).toISOString()});
     }catch(e){console.warn('RUDI_ALICE_WALK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось сохранить прогулку. Попробуй еще раз.',next);}
   }
   if(task||(!fresh&&['task_choice','task_actor'].includes(pending?.phase))){
@@ -209,7 +241,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
       if(!who)return finish('Кто выполнил задачу, Рустам или Диана?',{phase:'task_actor',actor:'',target:'',candidates:[candidate]});
       const result=await taskComplete(candidate,who,{now});
       if(!result?.wasOpen)return finish('Эта задача уже выполнена.');
-      return finish('Отметила задачу «'+candidate.title+'» выполненной у '+(who==='Рустам'?'Рустама':'Дианы')+'.');
+      return finish('Отметила задачу «'+candidate.title+'» выполненной у '+(who==='Рустам'?'Рустама':'Дианы')+'.',null,{type:'task',actor:who,id:result.taskId||candidate.id,date:result.scoreDate||candidate.date,at:new Date(now).toISOString(),responsible:result.responsible||candidate.actor||''});
     }catch(e){console.warn('RUDI_ALICE_TASK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось отметить задачу в совместном календаре. Проверь приложение.');}
   }
   const workContext=['work_actor','work_context'].includes(pending?.phase);
@@ -232,7 +264,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     try{
       const activeId=key&&number!==null?'alice-'+key.slice(0,40)+'-'+number:undefined;
       const message=await fastingAction(actor,operation,{now,activeId});
-      return finish(message);
+      return finish(message,null,{type:'unsupported',actor});
     }catch(e){
       console.error('RUDI_ALICE_FASTING_ERROR',String(e?.message||'unknown').slice(0,120));
       return finish('Не удалось изменить таймер голодания. Проверь приложение или попробуй еще раз.');
@@ -281,6 +313,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
           if(slot!==undefined&&slot>=count)return finish([...reports,'Такого номера приема нет. Назови номер от 1 до '+count+'.'].join(' '),context('slot',{target:item.name,reports:[]}));
           try{
             const result=await store.markSupplementTaken(actor,item.id,{now,slot:slot??0,requireActive:true});
+            if(!result.duplicate)lastAction={type:'supplement',actor,id:item.id,date:result.date,slot:slot??0,at:new Date(now).toISOString()};
             if(result.state)state=result.state;
             reports.push(item.name+(result.duplicate?' уже отмечен у ':' отмечен у ')+who+'.');
             seen.add(item.id);
