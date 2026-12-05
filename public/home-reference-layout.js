@@ -558,7 +558,7 @@ mountRecap();
      banner.append(el('span','rudi-alice-guide-mic','🎙'),el('span','rudi-alice-guide-label','Алиса в RUDI · Как пользоваться'),el('span','rudi-alice-guide-arrow','›'));
      banner.onclick=()=>window.RUDI_NAVIGATE_TO_TAB?.('alice-guide',{scroll:true});
    }
-   if(host.firstElementChild!==banner)host.prepend(banner);
+   if(banner.parentElement!==host.parentElement||banner.nextElementSibling!==host)host.parentElement.insertBefore(banner,host);
    banner.hidden=false;
    if(timerAt!==end){clearTimeout(timer);timerAt=end;timer=setTimeout(()=>{timer=0;timerAt=0;sync()},Math.max(1,end-now));}
  }
