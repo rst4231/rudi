@@ -5,6 +5,27 @@ const {createStrictRuntimeCache}=require('./strict-runtime-cache.cjs');
 const Course=require('../public/supplement-course.js');
 const {runAliceFasting}=require('./alice-fasting.cjs');
 const {workIntent,workFollowup,runAliceWork}=require('./alice-work.cjs');
+function walkIntent(text){
+  const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
+  if(/^(?:кто|когда|где|сколько|зачем|почему|была|был|будет|нужно|надо|пора|не|купи|купить|удали|убери)(?: |$)/u.test(s))return false;
+  return /(?:^| )(?:лулу|lulu)(?: |$)/u.test(s)&&/(?:^| )(?:прогулк[ауи]|погулял[аи]?|гулял[аи]?|выгулял[аи]?|выгул|выгуляли)(?: |$)/u.test(s)&&(/^(?:отметь|отметить|запиши|записать|добавь|добавить|зафиксируй)(?: |$)/u.test(s)||/(?:^| )(?:погулял[аи]?|гулял[аи]?|выгулял[аи]?)(?: |$)/u.test(s));
+}
+function toiletAnswer(text){
+  const s=String(text||'').trim();
+  if(/^(?:и то и другое|то и другое|оба|обе|оба варианта|все|все сделала|по маленькому и по большому)$/u.test(s))return {peed:true,pooped:true};
+  if(/^(?:нет|ничего|ничего не делала|не писала и не какала|ни то ни другое)$/u.test(s))return {peed:false,pooped:false};
+  const pee='(?:писала|пописала|пописать|писать|пописила|попис|пописалаcь|по маленькому|мочилась)';
+  const poop='(?:какала|покакала|покакать|какать|покак|по большому|сходила по большому)';
+  const rest=s.replace(new RegExp('(?:^| )(?:не )?'+pee+'(?= |$)','gu'),' ').replace(new RegExp('(?:^| )(?:не )?'+poop+'(?= |$)','gu'),' ').replace(/(?:^| )(?:и|а|но|только|да|она|лулу|lulu|нет)(?= |$)/gu,' ').trim();
+  if(rest)return null;
+  const has=p=>new RegExp('(?:^| )'+p+'(?: |$)','u').test(s);
+  const neg=p=>new RegExp('(?:^| )не '+p+'(?: |$)','u').test(s);
+  if(!has(pee)&&!has(poop))return null;
+  return {peed:has(pee)&&!neg(pee),pooped:has(poop)&&!neg(poop)};
+}
+async function runAliceWalk(actor,toilet,options){
+  return require('./partner-message.js').recordLuluWalk(actor,toilet,options);
+}
 
 function norm(value){
   return String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gu,' ').trim().replace(/\s+/g,' ');
@@ -64,8 +85,9 @@ function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
 function validPending(p){
-  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
+  if(!p||typeof p!=='object'||!['actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
+  if(p.phase==='walk_toilet'&&!p.actor)return null;
   if(p.phase==='fasting_actor'&&!['start','stop'].includes(p.operation))return null;
   if(['work_actor','work_context'].includes(p.phase)&&(!p.work||!Number.isInteger(p.work.day)||p.work.day< -1||p.work.day>366||typeof p.work.nearest!=='boolean'||(p.work.mode!==undefined&&!['status','location'].includes(p.work.mode))||(p.phase==='work_context'&&!p.actor)))return null;
   if(p.slot!==undefined&&(!Number.isInteger(p.slot)||p.slot<0||p.slot>11))return null;
@@ -94,12 +116,12 @@ function shoppingCommand(text){
 function actorAnswer(text){
   return Boolean(actorOf(text))&&!stripActor(text).replace(/(?:^| )(?:мне|для|это|я|у|отметь|пожалуйста)(?= |$)/gu,' ').trim();
 }
-async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork}={}){
+async function handleAliceSupplement(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork,walkAction=runAliceWalk}={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(req.body.request.command||raw).slice(0,240);
   if(!text)return null;
-  const fasting=fastingCommand(text),work=workIntent(text,now),fresh=Boolean(fasting||work)||commandOf(text);
+  const fasting=fastingCommand(text),work=workIntent(text,now),walk=walkIntent(text),fresh=Boolean(fasting||work||walk)||commandOf(text);
   const key=sessionKey(req);
   let cache=dialogCache, pending=null, persisted=null;
   const messageId=req.body?.session?.message_id;
@@ -108,7 +130,7 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     cache=cache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});
     // A session-bound fallback survives cold starts and missing Yandex state.
     // Avoid reading storage on explicit unrelated shopping commands.
-    if(!shoppingCommand(text)&&req.body?.session?.new!==true){
+    if((!shoppingCommand(text)||fresh)&&req.body?.session?.new!==true){
       try{persisted=await cache.get(key)}catch(e){console.warn('RUDI_ALICE_DIALOG_READ',String(e?.message||'error').slice(0,100))}
     }
   }
@@ -139,6 +161,21 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
+  if(walk||(!fresh&&['walk_actor','walk_toilet'].includes(pending?.phase))){
+    const actor=walk?(actorOf(text)||actorOf(raw)):pending.phase==='walk_actor'?(actorAnswer(text)?actorOf(text):''):pending.actor;
+    if(!actor)return finish('Кто гулял с Лулу, Рустам или Диана?',{phase:'walk_actor',actor:'',target:''});
+    const next={phase:'walk_toilet',actor,target:''};
+    if(walk||pending.phase==='walk_actor')return finish('Лулу писала, какала или и то и другое?',next);
+    const toilet=toiletAnswer(text);
+    if(!toilet)return finish('Скажи: писала, какала или и то и другое. Можно сказать отмена.',next);
+    if(!toilet.peed&&!toilet.pooped)return finish('Прогулку без туалета пока нельзя отметить в журнале. Отменила.');
+    try{
+      const offlineOperationId=key&&number!==null?'alice-walk-'+key.slice(0,40)+'-'+number:undefined;
+      const result=await walkAction(actor,toilet,{now,offlineOperationId});
+      if(result?.duplicateOperation)return finish('Эта прогулка уже отмечена.');
+      return finish('Прогулка Лулу отмечена. '+actor+(actor==='Диана'?' погуляла.':' погулял.')+' Лулу '+(toilet.peed&&toilet.pooped?'писала и какала.':toilet.peed?'писала.':'какала.'));
+    }catch(e){console.warn('RUDI_ALICE_WALK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось сохранить прогулку. Попробуй еще раз.',next);}
+  }
   const workContext=['work_actor','work_context'].includes(pending?.phase);
   const followup=!fresh&&workContext?workFollowup(text,now,pending.work):null;
   const actorOnly=!fresh&&workContext&&actorAnswer(text.replace(/^(?:а |и )+/u,''));
@@ -226,4 +263,4 @@ async function handleAliceSupplement(req,{env=process.env,store=Store,course=Cou
     return finish([...reports,'Не удалось сохранить отметку. Попробуй еще раз.'].join(' '));
   }
 }
-module.exports={handleAliceSupplement,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand};
+module.exports={handleAliceSupplement,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer};
