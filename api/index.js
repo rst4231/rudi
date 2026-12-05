@@ -13,6 +13,7 @@ const {
   sanitizeHealthPayload,
 } = require('./topic-maintenance.cjs');
 const { isAliceShoppingLaunch, buildAliceShoppingLaunchResponse } = require('./alice-shopping-response.cjs');
+const { handleAliceSupplement } = require('./alice-supplements.cjs');
 const { shouldIgnorePassiveTelegramMessage, isEmptyAliceShoppingRequest, isAliceClearIntent, markProductsRuntimeStale } = require('./products-state.cjs');
 const {
   isProductsTopicUpdate, cleanAliceProductText, getAliceProductDeleteTarget, splitAliceProductItems,
@@ -238,6 +239,8 @@ async function handler(req, res) {
     }
 
     if (req.query?.route === 'alice-shopping') {
+      const supplementResponse = await handleAliceSupplement(req);
+      if (supplementResponse) return res.status(200).json(supplementResponse);
       if (isEmptyAliceShoppingRequest(req)) return res.status(200).json(buildAliceShoppingLaunchResponse(req));
       if (isAliceShoppingLaunch(req)) return res.status(200).json(buildAliceShoppingLaunchResponse(req));
       if (isAliceProductListQuery(req)) {
