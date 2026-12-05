@@ -179,13 +179,13 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   }
   if(intro&&secure(req,env)){
     speaker=intro;
-    if(!pending||pending.phase==='work_context')return finish('Привет, '+speaker+'! Запомнила тебя на этот разговор. Что хочешь сделать или узнать?');
+    if(!pending||pending.phase==='work_context')return finish('Привет, '+speaker+'! Запомнил тебя на этот разговор. Что хочешь сделать или узнать?');
   }
   if(pending?.phase==='speaker_intro'){
     const identified=introActor(text)||(actorAnswer(text)?actorOf(text):'');
     if(!identified)return finish('Сначала скажи, кто со мной говорит: Рустам или Диана?',pending);
     speaker=identified;lastQuery=null;
-    return finish('Привет, '+speaker+'! Я запомнила тебя. Что хочешь сделать или узнать?');
+    return finish('Привет, '+speaker+'! Я запомнил тебя. Что хочешь сделать или узнать?');
   }
   if(!fresh&&!noteDictation&&shoppingCommand(text)&&!contextual){
     if(key&&cache&&req.body?.session?.new!==true){
@@ -194,12 +194,12 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     return null;
   }
   if(!fresh&&!pending&&!contextual){
-    if(actorAnswer(text)&&secure(req,env)){speaker=actorOf(text);return finish('Привет, '+speaker+'! Запомнила тебя на этот разговор.');}
+    if(actorAnswer(text)&&secure(req,env)){speaker=actorOf(text);return finish('Привет, '+speaker+'! Запомнил тебя на этот разговор.');}
     return null;
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(contextual&&!lastQuery&&!workContextPending(pending))return finish('Сначала задай вопрос, который нужно повторить для партнера.');
-  if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменила.');
+  if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменил.');
   if(noteDictation||extra||(contextual&&lastQuery&&!pending)||(!fresh&&['extra_actor','extra_input'].includes(pending?.phase))){
     try{
       const data=extra&&!noteDictation?{...extra}:contextual&&lastQuery&&!pending?{op:lastQuery.op}:{...pending.extra};
@@ -236,7 +236,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     if(walk||pending.phase==='walk_actor')return finish('Лулу писала или какала? Можно ответить: писала и какала.',next);
     const toilet=toiletAnswer(text);
     if(!toilet)return finish('Скажи: писала, какала или и то и другое. Можно сказать отмена.',next);
-    if(!toilet.peed&&!toilet.pooped)return finish('Прогулку без туалета пока нельзя отметить в журнале. Отменила.');
+    if(!toilet.peed&&!toilet.pooped)return finish('Прогулку без туалета пока нельзя отметить в журнале. Отменил.');
     try{
       const offlineOperationId=key&&number!==null?'alice-walk-v2-'+key.slice(0,40)+'-'+number:undefined;
       const result=await walkAction(actor,toilet,{now,offlineOperationId});
@@ -247,7 +247,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   if(task||(!fresh&&['task_choice','task_actor'].includes(pending?.phase))){
     try{
       const candidates=task?await taskLookup(task.query,{now}):pending.candidates;
-      if(!candidates.length)return finish('Не нашла подходящую незавершенную задачу в совместном календаре.');
+      if(!candidates.length)return finish('Не нашёл подходящую незавершенную задачу в совместном календаре.');
       const actor=actorOf(text)||task?.who||(!task?pending?.actor:'')||speaker||'';
       const list=rows=>rows.slice(0,5).map((t,i)=>(i+1)+'. '+t.title.slice(0,100)+' ('+(t.actor||'вместе')+', '+t.date.split('-').reverse().join('.')+')').join('; ');
       let candidate;
@@ -267,13 +267,13 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
       }
       if(!candidate){
         const choices=candidates.slice(0,5);
-        return finish('Нашла несколько задач. Назови номер: '+list(choices),{phase:'task_choice',actor,target:'',candidates:choices});
+        return finish('Нашёл несколько задач. Назови номер: '+list(choices),{phase:'task_choice',actor,target:'',candidates:choices});
       }
       const who=candidate.actor||actor;
       if(!who)return finish('Кто выполнил задачу, Рустам или Диана?',{phase:'task_actor',actor:'',target:'',candidates:[candidate]});
       const result=await taskComplete(candidate,who,{now});
       if(!result?.wasOpen)return finish('Эта задача уже выполнена.');
-      return finish('Отметила задачу «'+candidate.title+'» выполненной у '+(who==='Рустам'?'Рустама':'Дианы')+'.',null,{type:'task',actor:who,id:result.taskId||candidate.id,date:result.scoreDate||candidate.date,at:new Date(now).toISOString(),responsible:result.responsible||candidate.actor||''});
+      return finish('Отметил задачу «'+candidate.title+'» выполненной у '+(who==='Рустам'?'Рустама':'Дианы')+'.',null,{type:'task',actor:who,id:result.taskId||candidate.id,date:result.scoreDate||candidate.date,at:new Date(now).toISOString(),responsible:result.responsible||candidate.actor||''});
     }catch(e){console.warn('RUDI_ALICE_TASK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось отметить задачу в совместном календаре. Проверь приложение.');}
   }
   const workContext=['work_actor','work_context'].includes(pending?.phase);
@@ -289,7 +289,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     try{lastQuery=null;return finish(await workAction(actor,intent,{now}),next);}
     catch(e){console.warn('RUDI_ALICE_WORK_ERROR',String(e?.message||'unknown').slice(0,100));return finish('Не удалось загрузить рабочий график. Попробуй еще раз.',next);}
   }
-  if(!fresh&&pending?.phase==='work_context')return finish('Не поняла вопрос. Скажи дату, например послезавтра, или новую команду.',pending);
+  if(!fresh&&pending?.phase==='work_context')return finish('Не понял вопрос. Скажи дату, например послезавтра, или новую команду.',pending);
   if(fasting||(!fresh&&pending?.phase==='fasting_actor')){
     const operation=fasting||pending.operation;
     const actor=actorOf(text)||speaker;
@@ -340,7 +340,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
       if(!matches.length){
         reports.push('Такого БАДа у вас нет в активных: '+target+'.');
       }else if(matches.length>1){
-        return finish([...reports,'Нашла несколько подходящих БАДов. Назови точное название: '+matches.slice(0,5).map(i=>i.name).join(', ')+'.'].join(' '),context('name',{target:'',reports:[]}));
+        return finish([...reports,'Нашёл несколько подходящих БАДов. Назови точное название: '+matches.slice(0,5).map(i=>i.name).join(', ')+'.'].join(' '),context('name',{target:'',reports:[]}));
       }else{
         const item=matches[0],count=Math.max(1,Math.min(12,Math.round(Number(item.schedule?.timesPerDay)||1)));
         if(!seen.has(item.id)){
@@ -416,7 +416,7 @@ async function handleAliceSupplement(req,options={}){
   const dictating=existing?.phase==='extra_input'&&existing.extra?.op==='note-add';
   const pieces=dictating||blocksQueue(existing)?[raw]:splitCommands(raw);
   if(pieces.length>4||pieces.some(x=>x.length>240))return reply(req,'За один раз можно дать до четырех коротких команд.',existing);
-  if(pieces.length>1&&(!secure(req,options.env||process.env)||!pieces.every(x=>chainKnown(x,now))))return reply(req,'Не разобрала цепочку. Скажи команды по одной.',existing);
+  if(pieces.length>1&&(!secure(req,options.env||process.env)||!pieces.every(x=>chainKnown(x,now))))return reply(req,'Не разобрал цепочку. Скажи команды по одной.',existing);
   if(pieces.length>1)queue=pieces.slice(1);
   const bridge={get:async()=>state,set:async(_key,value)=>{state=value;dirty=true;},delete:async()=>{state={...state,pending:null};dirty=true;}};
   let next=pieces[0]||raw,reports=[],result=null,step=0;
@@ -435,7 +435,7 @@ async function handleAliceSupplement(req,options={}){
     }
     if(!result){
       if(!reports.length&&!dirty&&!queue.length&&!options.shoppingAction)return null;
-      result=reply(req,'Не поняла команду. Скажи ее отдельно.',null);queue=[];state={...state,pending:null};dirty=true;
+      result=reply(req,'Не понял команду. Скажи ее отдельно.',null);queue=[];state={...state,pending:null};dirty=true;
     }
     reports.push(result.response?.text||'');
     step++;
