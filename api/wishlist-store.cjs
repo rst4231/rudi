@@ -50,7 +50,11 @@ function normalizeWishText(value) {
 }
 
 function normalizeWishUrl(value, options = {}) {
-  const raw = String(value || '').trim();
+  let raw = String(value || '').trim();
+  // Product shares commonly contain the product title followed by the URL.
+  const links=raw.match(/https?:\/\/[^\s<>"«»]+/giu)||[];
+  if(links.length>1)throw new Error('wishlist-url-invalid');
+  if(links.length===1){raw=links[0];while(raw.endsWith(')')&&(raw.match(/\)/g)||[]).length>(raw.match(/\(/g)||[]).length)raw=raw.slice(0,-1);}
   if (!raw) {
     if (options.allowEmpty !== false) return '';
     throw new Error('wishlist-url-empty');
