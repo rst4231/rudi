@@ -186,7 +186,7 @@ async function markSupplementTaken(actor,id,o={}){
     const state=await readSupplements(who,o),index=state.items.findIndex(i=>i.id===safeId);
     if(index<0)throw new Error('supplement-not-found');
     const date=moscowDateKey(o.now||Date.now()),current=state.items[index];
-    if(!Course.canMark(current,date))throw new Error('supplement-course-inactive');
+    if((o.requireActive&&current.status!=='active')||!Course.canMark(current,date))throw new Error('supplement-course-inactive');
     const target=cleanTimesPerDay(current.schedule?.timesPerDay);
     const occupied=intakeSlots(current.intakes,date,target);
     const asked=o.slot===undefined?undefined:intakeSlot(o.slot);
