@@ -1,13 +1,42 @@
 'use strict';
 const {getWorkWeek,rollingStart}=require('./work-calendar.cjs');
 const {readWorkplaceForSummary}=require('./calendar-workplace.cjs');
-function workIntent(text){
-  const s=String(text||'');
+function dateOffset(text,now=Date.now()){
+  const s=String(text||'').toLowerCase().replace(/ё/g,'е').trim();
+  if(/(?:^| )послезавтра(?: |$)/u.test(s))return 2;
+  if(/(?:^| )завтра(?: |$)/u.test(s))return 1;
+  if(/(?:^| )сегодня(?: |$)/u.test(s))return 0;
+  if(/(?:^| )вчера(?: |$)/u.test(s))return -1;
+  const m=s.match(/(?:^| )через (?:(\d{1,3}|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать) )?(день|дня|дней|неделю|недели|недель)(?: |$)/u);
+  if(m){
+    const words=['','один','два','три','четыре','пять','шесть','семь','восемь','девять','десять','одиннадцать','двенадцать'];
+    const n=!m[1]?1:m[1]==='одну'?1:m[1]==='две'?2:/^\d+$/.test(m[1])?Number(m[1]):words.indexOf(m[1]);
+    const d=n*(m[2].startsWith('недел')?7:1);
+    return d>=0&&d<=366?d:null;
+  }
+  if(/(?:^| )на следующей неделе(?: |$)/u.test(s))return 7;
+  const w=s.match(/(?:^| )(?:в|во|на) (следующ[а-я]+ )?(понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)(?: |$)/u);
+  if(w){
+    const weekday=['воскресенье','понедельник','вторник','среду','четверг','пятницу','субботу'].indexOf(w[2]);
+    const today=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Moscow',weekday:'short'}).format(new Date(now)));
+    const delta=(weekday-today+7)%7;
+    return w[1]?delta+7:delta||7;
+  }
+  return null;
+}
+function workIntent(text,now=Date.now()){
+  const s=String(text||'').replace(/^(?:пожалуйста |алиса |руди )+/u,'');
   if(/^(?:добавь|добавить|купи|купить|удали|убери|отметь|запиши)(?: |$)/u.test(s))return null;
-  if(!/(?:^| )(?:работает|работаю|работать|работа|работы|работе|смена|смену|смены|смене|график|выходной|выходная|выходные)(?: |$)/u.test(s))return null;
-  const nearest=/(?:^| )(?:когда|ближайш[а-я]+|следующ[а-я]+)(?: |$)/u.test(s)&&/(?:^| )выходн[а-я]+(?: |$)/u.test(s);
-  const day=/(?:^| )послезавтра(?: |$)/u.test(s)?2:/(?:^| )сегодня(?: |$)/u.test(s)?0:1;
-  return {nearest,day};
+  if(!/(?:^| )(?:работает|работаю|работать|работа|работы|работе|работаешь|смена|смену|смены|смене|график|выходной|выходная|выходные|выходных)(?: |$)/u.test(s))return null;
+  const d=dateOffset(s,now);
+  const nearest=d===null&&/(?:^| )(?:когда|ближайш[а-я]+|следующ[а-я]+)(?: |$)/u.test(s)&&/(?:^| )выходн[а-я]+(?: |$)/u.test(s);
+  return {nearest,day:d??1};
+}
+function workFollowup(text,now=Date.now()){
+  const s=String(text||'').replace(/^(?:а |и |ну |пожалуйста )+/u,'').replace(/(?:^| )(?:у|рустам[ауе]?|диан[аеуы]|он|она|пожалуйста)(?= |$)/gu,' ').trim().replace(/\s+/g,' ');
+  if(!/^(?:сегодня|завтра|послезавтра|вчера|через (?:(?:\d{1,3}|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать) )?(?:день|дня|дней|неделю|недели|недель)|на следующей неделе|(?:в|во|на) (?:следующ[а-я]+ )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье))$/u.test(s))return null;
+  const day=dateOffset(s,now);
+  return day===null?null:{nearest:false,day};
 }
 function dayLabel(key){
   return new Intl.DateTimeFormat('ru-RU',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(key+'T12:00:00Z'));
@@ -17,7 +46,7 @@ function dateKey(now,offset){
 }
 async function runAliceWork(actor,intent,{now=Date.now(),workWeek=getWorkWeek,workplace=readWorkplaceForSummary}={}){
   const day=Number(intent.day)||0;
-  const key=dateKey(now,day),label=day===0?'сегодня':day===2?'послезавтра':'завтра';
+  const key=dateKey(now,day),label=day===0?'сегодня':day===1?'завтра':day===2?'послезавтра':day===-1?'вчера':day===7?'через неделю ('+dayLabel(key)+')':dayLabel(key);
   if(actor==='Рустам'){
     if(intent.nearest)return 'В графике Рустама нет отдельного расписания выходных.';
     const place=await workplace(key);
@@ -25,7 +54,8 @@ async function runAliceWork(actor,intent,{now=Date.now(),workWeek=getWorkWeek,wo
     return 'У Рустама '+label+' рабочее место не указано. Не могу подтвердить, рабочий это день или выходной.';
   }
   if(actor!=='Диана')throw Error('work-actor-invalid');
-  const first=await workWeek({now:new Date(now),view:'week',preferCached:true,fetchTimeoutMs:1100});
+  const calendarNow=intent.nearest||(day>=0&&day<7)?new Date(now):new Date(Date.parse(key+'T12:00:00+03:00'));
+  const first=await workWeek({now:calendarNow,view:'week',preferCached:true,fetchTimeoutMs:1100});
   if(!first?.configured||!Array.isArray(first.days))return 'График Дианы сейчас недоступен.';
   const prefix=first.stale?'По последнему сохраненному графику. ':'';
   if(intent.nearest){
@@ -41,7 +71,7 @@ async function runAliceWork(actor,intent,{now=Date.now(),workWeek=getWorkWeek,wo
     return prefix+(nearest.length===1?'Ближайший выходной Дианы: ':'Ближайшие выходные Дианы: ')+nearest.map(dayLabel).join(' и ')+'.';
   }
   const row=first.days.find(d=>d.date===key);
-  if(!row||typeof row.working!=='boolean')return 'На '+label+' график Дианы недоступен.';
+  if(!row||typeof row.working!=='boolean')return 'График Дианы '+label+' недоступен.';
   if(!row.working)return prefix+'У Дианы '+label+' выходной.';
   const events=Array.isArray(row.events)?row.events:[];
   const shifts=events.slice(0,5).map(e=>{
@@ -51,4 +81,4 @@ async function runAliceWork(actor,intent,{now=Date.now(),workWeek=getWorkWeek,wo
   });
   return prefix+'Диана '+label+' работает. '+(shifts.join(' ')||'Время смены не указано.');
 }
-module.exports={workIntent,runAliceWork,dayLabel};
+module.exports={workIntent,workFollowup,dateOffset,runAliceWork,dayLabel};
