@@ -212,6 +212,7 @@ async function unmarkSupplementTaken(actor,id,o={}){
     if(o.slot!==undefined&&(asked===null||asked>=target))throw Error('supplement-slot-invalid');
     const matched=asked===undefined?taken[taken.length-1]:taken.find(row=>row.slot===asked);
     if(!matched)return{state,item:current,duplicate:true,date,count:taken.length};
+    if(o.expectedAt&&matched.at!==o.expectedAt)throw Error('supplement-undo-conflict');
     const now=new Date(o.now||Date.now()).toISOString(),items=[...state.items];
     items[index]=normalizeItem({...current,intakes:current.intakes.filter((row,i)=>i!==matched.index),updatedAt:now});
     const saved=await writeSupplements(who,{...state,version:state.version+1,items},o);
