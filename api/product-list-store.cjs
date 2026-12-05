@@ -494,6 +494,45 @@ async function restoreProducts(values, options = {}) {
   });
 }
 
+
+function sameVoiceProduct(a,b){
+ return !!a&&!!b&&['id','text','addedBy','checked','createdAt','quantity','unit','categoryOverride','note'].every(k=>String(a[k]??'')===String(b[k]??''));
+}
+async function voiceProductChange(op,data={},options={}){
+ return enqueue(async()=>{
+  const state=await readProductList(options),now=new Date(options.now||Date.now()).toISOString();
+  const before=state.items.slice(),key=x=>keyOf(x).replace(/ё/g,'е');
+  let removed=[],added=[];
+  if(op==='add'){
+   const existing=new Set(before.map(x=>key(x.text)));
+   for(const raw of data.items||[]){
+    const text=normalizeText(raw);
+    if(existing.has(key(text)))continue;
+    if(state.items.length>=MAX_ACTIVE)break;
+    const item={id:crypto.randomUUID(),text,addedBy:String(data.actor||'Руди'),checked:false,createdAt:now,...normalizeEditorFields({})};
+    state.items.unshift(item);added.push(item);existing.add(key(text));
+   }
+  }else if(op==='delete'||op==='clear'){
+   const expected=Array.isArray(data.expected)?data.expected:[];
+   if(!expected.length||expected.some(x=>!sameVoiceProduct(state.items.find(y=>y.id===x.id),x))||(op==='clear'&&state.items.length!==expected.length))return {conflict:true};
+   removed=expected;state.items=state.items.filter(x=>!expected.some(y=>y.id===x.id));
+  }else if(op==='correct'){
+   const old=data.expected,found=state.items.find(x=>x.id===old?.id),text=normalizeText(data.text);
+   if(!sameVoiceProduct(found,old)||state.items.some(x=>x.id!==found.id&&key(x.text)===key(text)))return {conflict:true};
+   const next={...found,text};state.items=state.items.map(x=>x.id===found.id?next:x);removed=[found];added=[next];
+  }else if(op==='undo'){
+   const old=Array.isArray(data.added)?data.added:[],restore=Array.isArray(data.removed)?data.removed:[];
+   if(old.some(x=>!sameVoiceProduct(state.items.find(y=>y.id===x.id),x)))return {conflict:true};
+   const remaining=state.items.filter(x=>!old.some(y=>y.id===x.id));
+   if(restore.some(x=>remaining.some(y=>y.id===x.id||key(y.text)===key(x.text)))||remaining.length+restore.length>MAX_ACTIVE)return {conflict:true};
+   state.items=[...restore,...remaining];removed=old;added=restore;
+  }else throw Error('voice-product-operation-invalid');
+  if(!removed.length&&!added.length)return {changed:false,added:[],removed:[]};
+  const saved=await writeState(state,options);
+  return {changed:true,added:added.map(x=>saved.items.find(y=>y.id===x.id)||x),removed};
+ });
+}
+
 function resetMutationQueueForTests() {
   mutationQueue = Promise.resolve();
 }
@@ -503,5 +542,6 @@ module.exports = {
   readProductList, readProductListRaw, restoreProductListSnapshot, addProducts, addWeeklyProducts, removeProduct, updateProduct, removeProductByText,
   toggleProductChecked, setProductCheckedSelection, markCheckedProductsBought, markProductsBoughtByIds, markProductBought, clearProducts, restoreProducts, normalizeText, keyOf, categorizeProduct, estimateWeeklyAmount,
   normalizeProductListState: normalizeState,
+  voiceProductChange, sameVoiceProduct,
   resetMutationQueueForTests,
 };
