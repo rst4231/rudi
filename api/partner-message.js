@@ -5103,6 +5103,19 @@ function scheduleAliceGuideAnnouncement(options={}) {
   try{waitUntil(task)}catch(_){task.catch(()=>{})}
 }
 
+
+async function recordVoicePartnerMessage(actor,value,options={}){
+ if(!['Рустам','Диана'].includes(actor))throw Error('message-actor-invalid');
+ const text=normalizeMessageText(value),id=String(options.id||'msg-'+crypto.randomUUID());
+ const before=await readPartnerMessage(options);
+ if(before?.id===id)return before;
+ const message=await writePartnerMessage({id,text,authorName:actor,updatedAt:new Date(options.now||Date.now()).toISOString(),likes:[],likesInitialized:true},options);
+ await recordActivity({type:'partner-message',actor,text:actor+' '+activityVerb(actor,'оставил','оставила')+' послание',icon:'💌',targetTab:'home',dedupeKey:'message:'+message.updatedAt},options).catch(()=>{});
+ const notificationTask=sendPartnerMessageNotification(actor,options).catch(()=>null);
+ try{waitUntil(notificationTask)}catch(_){notificationTask.catch(()=>{})}
+ return message;
+}
+
 async function handler(req, res, options = {}) {
   res.setHeader?.('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
 
@@ -5194,3 +5207,5 @@ module.exports.recipientsNeedUpdate = recipientsNeedUpdate;
 module.exports.authorizeRequest = authorizeRequest;
 module.exports.sendShopUnlockNotification = sendShopUnlockNotification;
 module.exports.sendStarGiftNotification = sendStarGiftNotification;
+
+module.exports.recordVoicePartnerMessage=recordVoicePartnerMessage;
