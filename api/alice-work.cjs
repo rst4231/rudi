@@ -27,16 +27,20 @@ function dateOffset(text,now=Date.now()){
 function workIntent(text,now=Date.now()){
   const s=String(text||'').replace(/^(?:пожалуйста |алиса |руди )+/u,'');
   if(/^(?:добавь|добавить|купи|купить|удали|убери|отметь|запиши)(?: |$)/u.test(s))return null;
-  if(!/(?:^| )(?:работает|работаю|работать|работа|работы|работе|работаешь|смена|смену|смены|смене|график|выходной|выходная|выходные|выходных)(?: |$)/u.test(s))return null;
+  if(!/(?:^| )(?:работает|работаю|работать|работа|работы|работе|работаешь|работал|рабочее место|смена|смену|смены|смене|график|выходной|выходная|выходные|выходных)(?: |$)/u.test(s))return null;
   const d=dateOffset(s,now);
   const nearest=d===null&&/(?:^| )(?:когда|ближайш[а-я]+|следующ[а-я]+)(?: |$)/u.test(s)&&/(?:^| )выходн[а-я]+(?: |$)/u.test(s);
-  return {nearest,day:d??1};
+  const mode=/(?:^| )(?:где|рабочее место|место работы)(?: |$)/u.test(s)?'location':'status';
+  return {nearest,day:d??1,mode};
 }
-function workFollowup(text,now=Date.now()){
-  const s=String(text||'').replace(/^(?:а |и |ну |пожалуйста )+/u,'').replace(/(?:^| )(?:у|рустам[ауе]?|диан[аеуы]|он|она|пожалуйста)(?= |$)/gu,' ').trim().replace(/\s+/g,' ');
+function workFollowup(text,now=Date.now(),previous=null){
+  const input=String(text||'').replace(/^(?:а |и |ну |пожалуйста )+/u,'');
+  const location=/(?:^| )где(?: |$)/u.test(input);
+  const s=input.replace(/(?:^| )(?:у|рустам[ауе]?|rustam|диан[аеуы]|diana|он|она|пожалуйста|где)(?= |$)/gu,' ').trim().replace(/\s+/g,' ');
+  if(location&&!s&&previous)return {nearest:false,day:previous.day,mode:'location'};
   if(!/^(?:сегодня|завтра|послезавтра|вчера|через (?:(?:\d{1,3}|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать) )?(?:день|дня|дней|неделю|недели|недель)|на следующей неделе|(?:в|во|на) (?:следующ[а-я]+ )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье))$/u.test(s))return null;
   const day=dateOffset(s,now);
-  return day===null?null:{nearest:false,day};
+  return day===null?null:{nearest:false,day,mode:location?'location':previous?.mode||'status'};
 }
 function dayLabel(key){
   return new Intl.DateTimeFormat('ru-RU',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(key+'T12:00:00Z'));
@@ -44,24 +48,30 @@ function dayLabel(key){
 function dateKey(now,offset){
   return rollingStart(new Date(now),'Europe/Moscow',offset);
 }
+async function rustamWork(intent,{now,day,key,label,workplace,dateKey,dayLabel}){
+  const isWeekend=k=>[0,6].includes(new Date(k+'T12:00:00Z').getUTCDay());
+  if(intent.nearest){
+    const days=[];
+    for(let offset=0;offset<14&&days.length<2;offset++){
+      const candidate=dateKey(now,offset);
+      if(isWeekend(candidate))days.push(dayLabel(candidate));
+    }
+    return 'Ближайшие выходные Рустама: '+days.join(' и ')+'.';
+  }
+  if(intent.mode==='location'){
+    let place;
+    try{place=await workplace(key);}
+    catch(e){return 'Не удалось проверить рабочее место Рустама '+label+'.';}
+    if(place==='home')return 'Рустам '+label+' работает дома.';
+    if(place==='coworking')return 'Рустам '+label+' работает в коворкинге.';
+    return 'У Рустама '+label+' рабочее место не выбрано.';
+  }
+  return isWeekend(key)?'У Рустама '+label+' выходной.':'Да, Рустам '+label+' работает.';
+}
 async function runAliceWork(actor,intent,{now=Date.now(),workWeek=getWorkWeek,workplace=readWorkplaceForSummary}={}){
   const day=Number(intent.day)||0;
   const key=dateKey(now,day),label=day===0?'сегодня':day===1?'завтра':day===2?'послезавтра':day===-1?'вчера':day===7?'через неделю ('+dayLabel(key)+')':dayLabel(key);
-  if(actor==='Рустам'){
-    const isWeekend=k=>[0,6].includes(new Date(k+'T12:00:00Z').getUTCDay());
-    if(intent.nearest){
-      const days=[];
-      for(let offset=0;offset<14&&days.length<2;offset++){
-        const candidate=dateKey(now,offset);
-        if(isWeekend(candidate))days.push(dayLabel(candidate));
-      }
-      return 'Ближайшие выходные Рустама: '+days.join(' и ')+'.';
-    }
-    if(isWeekend(key))return 'У Рустама '+label+' выходной.';
-    const place=await Promise.resolve().then(()=>workplace(key)).catch(()=>null);
-    if(place==='home'||place==='coworking')return 'Рустам '+label+' работает '+(place==='home'?'дома.':'в коворкинге.')+' Время не указано.';
-    return 'Рустам '+label+' работает. Рабочее место и время не указаны.';
-  }
+  if(actor==='Рустам')return rustamWork(intent,{now,day,key,label,workplace,dateKey,dayLabel});
   if(actor!=='Диана')throw Error('work-actor-invalid');
   const calendarNow=intent.nearest||(day>=0&&day<7)?new Date(now):new Date(Date.parse(key+'T12:00:00+03:00'));
   const first=await workWeek({now:calendarNow,view:'week',preferCached:true,fetchTimeoutMs:1100});
