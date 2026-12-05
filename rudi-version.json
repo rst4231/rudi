@@ -1,16 +1,18 @@
 {
-  "current": "v4.116",
+  "current": "v4.117",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v4.115",
+  "basedOnProduction": "v4.116",
   "notes": [
-    "Инструкция Алисы и пятидневная плашка на главном экране.",
-    "Обновление номера версии и локального кэша для доставки релиза."
+    "Память собеседника и контекст партнера в текущем диалоге Алисы.",
+    "До четырех команд подряд с продолжением после уточнения.",
+    "Постоянный доступ к обновленной инструкции в настройках и Telegram."
   ],
   "changes": [
-    "Invalidate previous PWA shell and versioned static asset URLs via release version."
+    "Reuse existing dialogue cache and shopping storage without background polling.",
+    "Versioned static assets and PWA cache refresh."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
