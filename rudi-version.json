@@ -1,18 +1,16 @@
 {
-  "current": "v4.115",
-  "versionBranch": "release/rudi-4.115-home-rewards",
+  "current": "v4.116",
+  "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v4.114",
+  "basedOnProduction": "v4.115",
   "notes": [
-    "Узкий баннер активных наград партнёра над личной карточкой; завершение через существующий API.",
-    "Просмотренные итоги года перемещаются под вопрос недели после закрытия.",
-    "Ближайшее убрано с главной. Послание между умным домом и машиной."
+    "Инструкция Алисы и пятидневная плашка на главном экране.",
+    "Обновление номера версии и локального кэша для доставки релиза."
   ],
   "changes": [
-    "Versioned reward projection in existing home bootstrap; no extra polling.",
-    "Per-actor local recap viewed flag; one-time home order migration."
+    "Invalidate previous PWA shell and versioned static asset URLs via release version."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
