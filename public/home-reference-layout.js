@@ -452,3 +452,120 @@ function mountRecap(){
 }
 mountRecap();
 })();
+
+
+/* Alice onboarding: native page and a local, per-account five-day introduction. */
+;(()=>{'use strict';
+ const duration=5*86400000,seen=new Map();
+ let banner=null,page=null,owner='',timer=0,timerAt=0;
+ const valid=a=>a==='Рустам'||a==='Диана';
+ function firstSeen(actor,now){
+   if(seen.has(actor))return seen.get(actor);
+   const key='rudi:alice-guide:v1:first-seen:'+actor;
+   let first=0;try{first=Number(localStorage.getItem(key))||0}catch(_){}
+   if(!(first>0&&first<=now)){first=now;try{localStorage.setItem(key,String(first))}catch(_){}}
+   seen.set(actor,first);return first;
+ }
+ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+ function section(title,description,examples){
+   const card=el('section','rudi-alice-guide-card');
+   card.append(el('h2','',title),el('p','',description));
+   for(const [command,response,action] of examples){
+     const example=el('div','rudi-alice-guide-example');
+     example.append(el('small','','Ты говоришь'),el('strong','',command),el('small','','Алиса отвечает'),el('p','',response),el('small','','Что произойдет'),el('p','',action));
+     card.append(example);
+   }
+   return card;
+ }
+ function makePage(actor){
+   const female=actor==='Диана',other=female?'Рустам':'Диана';
+   const mine=female?'Дианы':'Рустама',partner=female?'Рустама':'Дианы';
+   const walk=female?'Я погуляла с Лулу':'Я погулял с Лулу';
+   const task=female?'Я приготовила покушать':'Я вынес мусор',taskTitle=female?'Приготовить кушать':'Вынести мусор';
+   const view=el('section','rudi-alice-guide-page');
+   view.id='rudiAliceGuidePage';view.dataset.appTabSection='alice-guide';view.hidden=true;view.setAttribute('aria-label','Инструкция по Алисе');
+   const header=el('header','rudi-alice-guide-header');
+   const back=el('button','rudi-alice-guide-back','‹ Назад');back.type='button';back.onclick=()=>window.RUDI_GO_BACK?.('home');
+   header.append(back,el('h1','','Команды Алисы'));
+   const intro=el('div','rudi-alice-guide-intro');
+   intro.append(el('span','rudi-alice-guide-kicker','ГОЛОСОВОЙ ПОМОЩНИК'),el('h2','',actor+', знакомься с Алисой в RUDI'),el('p','','Теперь можно отмечать дела и узнавать информацию голосом, не открывая нужный раздел приложения. Примеры ответов ниже условные: Алиса использует твои актуальные данные.'));
+   view.append(header,intro,
+   section('1. Как запустить RUDI','Обратись к Алисе на колонке или в приложении, где доступен навык.',[
+     ['Алиса, запусти Руди','Алиса запускает навык RUDI.','После запуска говори команды из этой инструкции обычным голосом. Не нужно каждый раз повторять «запусти Руди», пока навык открыт. Если Алиса спросит имя, скажи «'+actor+'».']
+   ]),
+   section('2. Покупки','Добавляй и удаляй продукты в общем списке.',[
+     ['Добавь молоко','Подтверждает добавление молока.','Молоко появится в совместном списке покупок.'],
+     ['Что нужно купить?','Перечисляет продукты из списка покупок.','Ничего не меняется.'],
+     ['Удали хлеб из списка','Сообщает, удалось ли удалить хлеб.','Хлеб удаляется из списка, если найден.']
+   ]),
+   section('3. Прогулки с Лулу','Отметить прогулку можно без телефона. Алиса уточняет, кто гулял и что Лулу сделала.',[
+     [walk+' / Отметь прогулку с Лулу','«Кто гулял с Лулу, Рустам или Диана?» Ответь «'+actor+'». Затем Алиса спросит: «Лулу писала или какала?» Ответь «писала», «какала» или «писала и какала».','Прогулка сохраняется от твоего имени, результат туалета записывается в журнал. Форму стула уточнять не нужно.'],
+     ['Когда Лулу последний раз гуляла?','Называет день, время и человека, который гулял.','Читает журнал, ничего не добавляет.'],
+     ['Кто сегодня гулял с Лулу?','Называет, кто гулял сегодня и сколько раз.','Читает сегодняшние записи.']
+   ]),
+   section('4. Совместные задачи','Сообщай о выполненных домашних делах обычными словами, не обязательно повторять название задачи дословно.',[
+     [task,'Если нашлась подходящая задача, Алиса скажет, что отметила «'+taskTitle+'» выполненной, и назовет ответственного. Если совпадений несколько, уточнит.','Закрывает соответствующую незавершенную задачу совместного календаря. Личные и будущие задачи автоматически не закрывает.']
+   ]),
+   section('5. Работа и выходные','У Рустама график 5/2, у Дианы свой график. Вопрос о месте работы отличается от вопроса о рабочем дне.',[
+     [actor+' завтра работает?','Сообщает, рабочий день или выходной.','Проверяет график '+mine+', ничего не меняет.'],
+     [other+' завтра работает?','Сообщает статус по графику '+partner+'.','Читает график партнера.'],
+     ['Когда '+actor+' отдыхает?','Называет ближайшие выходные.','Проверяет твой график.'],
+     ['Когда '+other+' отдыхает?','Называет ближайшие выходные партнера.','Проверяет график партнера.'],
+     ['Где завтра работает Рустам?','«Дома», «В коворкинге» или сообщает, что рабочее место не выбрано.','Читает выбранное рабочее место; сам график 5/2 от этого не зависит.'],
+     ['А послезавтра? / А через неделю?','Уточняет график на другой день для того же человека.','Продолжает предыдущий разговор о графике.']
+   ]),
+   section('6. Самочувствие и вес','Личные записи сохраняются только после определения человека.',[
+     ['Отметь хорошее настроение','«Для кого, Рустама или Дианы?» Скажи «'+actor+'». Алиса подтвердит отметку.','Сохраняет хорошее настроение в журнале '+mine+'.'],
+     ['Запиши мой вес','Спросит имя и вес в килограммах. Ответь «'+actor+'», затем назови число, например «70,5».','Добавляет указанное значение в историю веса '+mine+'.']
+   ]),
+   section('7. Звезды','Узнавай баланс и результат соревнования за месяц.',[
+     ['Сколько у меня звезд?','Уточнит имя. Ответь «'+actor+'». Назовет количество звезд.','Читает текущий баланс, не тратит звезды.'],
+     ['Кто заработал больше за месяц?','Сравнивает заработанные звезды Рустама и Дианы и называет лидера.','Читает показатели текущего месяца.']
+   ]),
+   section('8. Голодание','Алиса работает с тем же таймером, что и приложение.',[
+     ['Начни голодание','Уточнит имя. Ответь «'+actor+'». Подтвердит начало на 14 часов, если таймер еще не запущен.','Запускает твой таймер на 14 часов.'],
+     ['Сколько осталось голодать?','После уточнения имени назовет оставшиеся часы и минуты или скажет, что цель достигнута.','Читает таймер.'],
+     ['Заверши голодание','Уточнит имя и подтвердит завершение, если таймер активен.','Останавливает твой таймер.']
+   ]),
+   section('9. Витамины и БАДы','Можно отмечать прием или узнавать, какие еще не отмечены.',[
+     ['Отметь магний','Уточнит, кому отметить. Ответь «'+actor+'». Если приемов несколько, назови номер.','Сохраняет отметку приема в твоем журнале БАДов.'],
+     ['Какие витамины осталось сегодня принять?','Уточнит имя и перечислит оставшиеся приемы по твоему расписанию.','Читает журнал, новых отметок не ставит.']
+   ]),
+   section('10. Общие заметки','Диктуй то, что нужно сохранить для вас двоих.',[
+     ['Добавь в общие заметки','Уточнит имя. Ответь «'+actor+'». На вопрос «Что записать в общую заметку?» продиктуй текст.','Создаст отдельную общую заметку от твоего имени.'],
+     ['Прочитай общие заметки','Озвучит краткое содержание до пяти последних заметок.','Читает заметки. Полный текст доступен в RUDI.']
+   ]),
+   section('11. Отмена','Если '+(female?'оговорилась':'оговорился')+', используй отмену.',[
+     ['Отмени последнее действие','Сообщит, отменена ли последняя поддерживаемая запись.','Отменяет недавнее голосовое действие в текущем диалоге, если запись не была изменена. Не все действия можно отменить голосом.'],
+     ['Отмена','«Отменила».','Прерывает текущее уточнение без новой записи.']
+   ]));
+   const footer=el('p','rudi-alice-guide-footer','Инструкция также доступна в Telegram-боте RUDI: кнопка «Команды Алисы».');
+   view.append(footer);return view;
+ }
+ function sync(){
+   const body=document.body,actor=body?.dataset.rudiActor||'',tab=body?.dataset.appTab||'home';
+   const auth=body?.classList.contains('auth-ok')&&valid(actor);
+   const host=document.getElementById('homeTileHost'),shell=document.querySelector('.shell');
+   if(!auth){if(banner)banner.hidden=true;if(page)page.hidden=true;clearTimeout(timer);timer=0;timerAt=0;return;}
+   if(owner!==actor){banner?.remove();page?.remove();banner=page=null;owner=actor;clearTimeout(timer);timer=0;timerAt=0;}
+   if(shell&&!page){page=makePage(actor);shell.append(page);}
+   if(page)page.hidden=tab!=='alice-guide';
+   if(tab!=='home'||!host){if(banner)banner.hidden=true;clearTimeout(timer);timer=0;timerAt=0;return;}
+   const now=Date.now(),end=firstSeen(actor,now)+duration;
+   if(now>=end){banner?.remove();banner=null;clearTimeout(timer);timer=0;timerAt=0;return;}
+   if(!banner){
+     banner=el('button','rudi-alice-guide-banner');banner.id='rudiAliceGuideBanner';banner.type='button';banner.dataset.appTabSection='home';banner.setAttribute('aria-label','Открыть инструкцию по Алисе');
+     banner.append(el('span','rudi-alice-guide-mic','🎙'),el('span','rudi-alice-guide-label','Алиса в RUDI · Как пользоваться'),el('span','rudi-alice-guide-arrow','›'));
+     banner.onclick=()=>window.RUDI_NAVIGATE_TO_TAB?.('alice-guide',{scroll:true});
+   }
+   if(host.firstElementChild!==banner)host.prepend(banner);
+   banner.hidden=false;
+   if(timerAt!==end){clearTimeout(timer);timerAt=end;timer=setTimeout(()=>{timer=0;timerAt=0;sync()},Math.max(1,end-now));}
+ }
+ let queued=false;
+ function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;sync()});}
+ for(const name of ['rudi:auth-ready','rudi:profile-ready','rudi:app-tab-change','pageshow'])window.addEventListener(name,schedule);
+ for(const name of ['rudi:home-tiles-ready','rudi:home-order-change','visibilitychange'])document.addEventListener(name,schedule);
+ if(typeof MutationObserver==='function')new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class','data-rudi-actor','data-app-tab']});
+ schedule();
+})();
