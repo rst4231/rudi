@@ -460,7 +460,7 @@ async function handleAliceSupplement(req,options={}){
   }
   const client=req.body.session.new===true?{}:(req.body?.state?.session||{});
   if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
-  const existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw));
+  const existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw))||(['voice_confirm','extra_confirm'].includes(existing?.phase)&&noAnswer(norm(raw)));
   let queue=cancel?[]:queuedCommands(state.queue);
   const dictating=existing?.phase==='extra_input'&&['note-add','message-add'].includes(existing.extra?.op);
   const pieces=dictating||blocksQueue(existing)?[raw]:splitCommands(raw).map(canonicalSpeech);
