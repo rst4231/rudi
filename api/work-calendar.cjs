@@ -322,12 +322,17 @@ function monthRange(now = new Date(), tz = DEFAULT_TIMEZONE, monthOffset = 0) {
 async function fetchCalendarText(calendarUrl, options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const url = normalizeCalendarUrl(calendarUrl).replace(/^webcal:/i, 'https:');
+  const timeout=Number(options.fetchTimeoutMs||0);
+  const signal=timeout>0?AbortSignal.timeout(timeout):undefined;
   const response = await fetchImpl(url, {
     headers: { 'user-agent': 'RUDI-Work-Calendar/1.0', accept: 'text/calendar,text/plain;q=0.9,*/*;q=0.8' },
     cache: 'no-store',
+    ...(signal?{signal}:{})
   });
   if (!response?.ok) throw new Error(`calendar-fetch-failed-${response?.status || 0}`);
-  return response.text();
+  const text=await response.text();
+  if(options.preferCached&&!/^BEGIN:VCALENDAR\s*$/m.test(text))throw Error('calendar-feed-invalid');
+  return text;
 }
 
 async function getWorkWeek(options = {}) {
@@ -357,6 +362,7 @@ async function getWorkWeek(options = {}) {
   if (!calendarUrl) return { configured: false, view, weekStart: startKey, days: [] };
   const cacheKey = `range:${sha256(calendarUrl).slice(0,16)}:${view}:${startKey}:${dayCount}`;
   const cached = await cache.get(cacheKey).catch(() => null);
+  if(options.preferCached&&cached?.days&&Date.now()-Date.parse(cached.updatedAt||'')<WEEK_TTL_SECONDS*1000)return cached;
 
   try {
     const ics = await fetchCalendarText(calendarUrl, options);
