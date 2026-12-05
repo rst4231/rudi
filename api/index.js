@@ -293,7 +293,7 @@ async function handler(req, res) {
       const explicitAdd = /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить)(?:\s+|$)/u.test(command);
       const items = explicitAdd ? splitAliceProductItems(req) : [];
       if (!explicitAdd || !items.length || !cleanAliceProductText(req) || /^(?:добавь|добавить|запиши|записать|внеси|внести|купи|купить)(?:\s+(?:продукты|в список(?: продуктов)?))?[.!?]*$/u.test(command)) {
-        const text = 'Не поняла команду. Чтобы добавить продукт, скажи, например, добавь молоко. Для графика назови имя и день.';
+        const text = 'Не понял команду. Чтобы добавить продукт, скажи, например, добавь молоко. Для графика назови имя и день.';
         return res.status(200).json({response:{text,tts:text,end_session:false},version:req.body?.version||'1.0'});
       }
       await addSharedProducts(items, 'Алиса');
