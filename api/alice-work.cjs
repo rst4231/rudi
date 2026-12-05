@@ -48,10 +48,19 @@ async function runAliceWork(actor,intent,{now=Date.now(),workWeek=getWorkWeek,wo
   const day=Number(intent.day)||0;
   const key=dateKey(now,day),label=day===0?'сегодня':day===1?'завтра':day===2?'послезавтра':day===-1?'вчера':day===7?'через неделю ('+dayLabel(key)+')':dayLabel(key);
   if(actor==='Рустам'){
-    if(intent.nearest)return 'В графике Рустама нет отдельного расписания выходных.';
-    const place=await workplace(key);
+    const isWeekend=k=>[0,6].includes(new Date(k+'T12:00:00Z').getUTCDay());
+    if(intent.nearest){
+      const days=[];
+      for(let offset=0;offset<14&&days.length<2;offset++){
+        const candidate=dateKey(now,offset);
+        if(isWeekend(candidate))days.push(dayLabel(candidate));
+      }
+      return 'Ближайшие выходные Рустама: '+days.join(' и ')+'.';
+    }
+    if(isWeekend(key))return 'У Рустама '+label+' выходной.';
+    const place=await Promise.resolve().then(()=>workplace(key)).catch(()=>null);
     if(place==='home'||place==='coworking')return 'Рустам '+label+' работает '+(place==='home'?'дома.':'в коворкинге.')+' Время не указано.';
-    return 'У Рустама '+label+' рабочее место не указано. Не могу подтвердить, рабочий это день или выходной.';
+    return 'Рустам '+label+' работает. Рабочее место и время не указаны.';
   }
   if(actor!=='Диана')throw Error('work-actor-invalid');
   const calendarNow=intent.nearest||(day>=0&&day<7)?new Date(now):new Date(Date.parse(key+'T12:00:00+03:00'));
