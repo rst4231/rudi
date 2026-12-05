@@ -26,10 +26,11 @@ function isAliceShoppingLaunch(req) {
 function buildAliceShoppingLaunchResponse(req) {
   return {
     response: {
-      text: 'Что нужно сделать?',
-      tts: 'Что нужно сделать?',
+      text: 'Привет! Кто со мной говорит, Рустам или Диана?',
+      tts: 'Привет! Кто со мной говорит, Рустам или Диана?',
       end_session: false,
     },
+    session_state: { rudiSupplement: { phase: 'speaker_intro', actor: '', target: '' } },
     version: req?.body?.version || '1.0',
   };
 }
