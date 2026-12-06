@@ -1,19 +1,19 @@
 {
-  "current": "v5.2",
+  "current": "v5.3",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-05",
-  "basedOnProduction": "v5.1",
+  "basedOnProduction": "v5.2",
   "notes": [
-    "Добавлена голосовая справка «Что ты умеешь?» и синонимы без обращения к ИИ.",
-    "Справка сохраняет контекст и незавершенные подтверждения.",
-    "Обновлены обе инструкции и регрессионные тесты."
+    "Точное и осторожное приближенное распознавание названий препаратов; синонимы Золофта.",
+    "Подтверждение неточного совпадения с привязкой к ID препарата, профилю и дате.",
+    "При отсутствии совпадения озвучивает активные названия."
   ],
   "changes": [
-    "Read-only local voice help, preserved dialog state",
-    "In-app and Telegram instructions",
-    "Regression coverage"
+    "Local supplement alias and edit-distance suggestions",
+    "Server-bound confirmation; no guessed intake mutation",
+    "Regression tests"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

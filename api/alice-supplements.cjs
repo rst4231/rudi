@@ -78,6 +78,38 @@ function matchItems(items,query){
     return tokens.every(t=>words.some(w=>w===t||(/^[db]$/u.test(t)&&new RegExp('^'+t+'[0-9]+$').test(w))));
   });
 }
+// Conservative local spelling/brand lookup. Never auto-record a guessed medicine.
+const SUPPLEMENT_ALIASES=[/^(?:з[оа]л[оа]фт|з[оа]л[оа]вт|аллофт|алофт|золофт[ау]|zoloft|сертралин[ау]?|серталин[ау]?|сертролин[ау]?|sertraline|sertralin)$/u];
+function aliasGroup(word){return SUPPLEMENT_ALIASES.findIndex(re=>re.test(word));}
+function editDistance(a,b){
+  let row=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const next=[i];
+    for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));
+    row=next;
+  }
+  return row[b.length];
+}
+function closeWord(a,b){
+ if(a===b)return true;
+ const group=aliasGroup(a);if(group>=0&&group===aliasGroup(b))return true;
+ if(!/^[a-zа-я]{5,}$/u.test(a)||!/^[a-zа-я]{5,}$/u.test(b)||a[0]!==b[0])return false;
+ return editDistance(a,b)<=(Math.min(a.length,b.length)>=8?2:1);
+}
+function supplementSuggestions(items,query){
+ const q=nameKey(query);if(!q||q.length>120)return [];
+ const words=q.split(' ').filter(t=>t!=='витамин'||q==='витамин');
+ if(!words.length||words.length>8||!words.some(t=>/[a-zа-я]/u.test(t)))return [];
+ return items.filter(i=>{
+   const terms=nameKey(i.name).split(' ');
+   if(words.some(t=>/\d/u.test(t)&&!terms.includes(t)))return false;
+   return words.every(t=>terms.some(w=>closeWord(t,w)));
+ });
+}
+function supplementPin(item,actor,speaker,date){return {id:String(item.id),name:String(item.name),actor,speaker,date};}
+function validSupplementPin(p){
+ return !!p&&typeof p.id==='string'&&p.id.length>0&&p.id.length<=96&&typeof p.name==='string'&&p.name.length>0&&p.name.length<=120&&isActor(p.actor)&&isActor(p.speaker)&&/^\d{4}-\d{2}-\d{2}$/u.test(p.date);
+}
 // Use the existing shopping webhook without a separate key or account link.
 // Optional device allowlist remains available if explicitly configured later.
 function secure(req,env){
@@ -128,8 +160,9 @@ function reply(req,text,pending){
   return {version:req.body?.version||'1.0',response:{text:String(text).slice(0,1000),tts:String(text).slice(0,1000),end_session:false},session_state:pending?{rudiSupplement:pending}:{}};
 }
 function validPending(p){
-  if(!p||typeof p!=='object'||!['speaker_intro','actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet','task_choice','task_actor','extra_actor','extra_input','extra_confirm','voice_confirm'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
+  if(!p||typeof p!=='object'||!['speaker_intro','actor','name','slot','fasting_actor','work_actor','work_context','walk_actor','walk_toilet','task_choice','task_actor','extra_actor','extra_input','extra_confirm','voice_confirm','supplement_confirm'].includes(p.phase)||typeof p.target!=='string'||p.target.length>240)return null;
   if(p.actor&&!['Рустам','Диана'].includes(p.actor))return null;
+  if((p.phase==='supplement_confirm'||p.supplementPin)&&(!validSupplementPin(p.supplementPin)||p.supplementPin.actor!==p.actor||!['supplement_confirm','slot'].includes(p.phase)))return null;
   if(['extra_actor','extra_input','extra_confirm'].includes(p.phase)&&(!p.extra||!['mood','mood-read','weight','weight-last','stars','fasting-status','supplements-left','note-add','message-add','undo'].includes(p.extra.op)||typeof p.extra.text==='string'&&p.extra.text.length>500||p.extra.kg!=null&&(!Number.isFinite(p.extra.kg)||p.extra.kg<25||p.extra.kg>400)||p.extra.mood&&!['joy','sadness','neutral','fatigue','anger','anxiety','love','boredom'].includes(p.extra.mood)))return null;
   if(p.phase==='walk_toilet'&&!p.actor)return null;
   if(['task_choice','task_actor'].includes(p.phase)&&(!Array.isArray(p.candidates)||p.candidates.length<1||p.candidates.length>12||p.candidates.some(t=>!t||typeof t.id!=='string'||t.id.length>200||typeof t.title!=='string'||t.title.length>500||!/^20\d{2}-\d{2}-\d{2}$/.test(t.date)||!['','Рустам','Диана'].includes(t.actor))))return null;
@@ -232,6 +265,15 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     return finish('Подтверждение устарело. Повтори команду.');
   }
   if(pending?.phase==='voice_confirm')return finish('Подтверждение устарело. Повтори команду.');
+  let confirmedSupplement=null;
+  if(pending?.phase==='supplement_confirm'||pending?.phase==='slot'&&pending.supplementPin){
+    const pin=pending.supplementPin;
+    if(!persisted?.pending||persisted.pending.phase!==pending.phase||!validSupplementPin(pin)||pin.speaker!==speaker||pin.actor!==pending.actor||pin.date!==store.moscowDateKey(now))return finish('Уточнение приема устарело. Повтори название препарата. Ничего не отметил.');
+    if(noAnswer(text)){undoBarrier=true;return finish('Отменил. Прием не отмечен.');}
+    if(pending.phase==='supplement_confirm'&&!yesAnswer(text))return finish('Ты имеешь в виду '+pin.name+'? Скажи да или нет.',pending);
+    if(pending.phase==='slot'&&slotOf(text,true)===undefined)return finish('Назови номер приема или скажи отмена.',pending);
+    confirmedSupplement=pin;
+  }
   if(!pending||pending.phase==='work_context'){
     const guarded=nonActionSpeech(text,raw);if(guarded)return finish(guarded);
     if(yesAnswer(text)||noAnswer(text))return finish('Сейчас нет действия, ожидающего подтверждения. Ничего не изменил.');
@@ -386,12 +428,14 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
       return finish('Не удалось изменить таймер голодания. Проверь приложение или попробуй еще раз.');
     }
   }
-  let actor=fresh?(actorOf(text)||actorOf(raw)||speaker):pending.actor||actorOf(text);
+  let actor=confirmedSupplement?confirmedSupplement.actor:fresh?(actorOf(text)||actorOf(raw)||speaker):pending.actor||actorOf(text);
   let target=fresh?targetOf(text):pending.target;
   let slot=fresh?slotOf(text):pending.slot;
   let remaining=fresh?[]:(pending.remaining||[]);
   let reports=fresh?[]:(pending.reports||[]);
-  if(fresh){
+  if(confirmedSupplement){
+    target=confirmedSupplement.name;remaining=[];reports=pending.reports||[];slot=pending.phase==='slot'?slotOf(text,true):pending.slot;
+  }else if(fresh){
     // Retain original separators when Yandex removes punctuation in command.
     const rawParts=splitTargets(raw);
     if(rawParts.length>1&&commandOf(raw)){target=rawParts.shift();remaining=rawParts;}
@@ -418,24 +462,46 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     const who=actor==='Рустам'?'Рустама':'Дианы';
     for(let n=0;n<12&&target;n++){
       const active=state.items.filter(i=>i.status==='active'&&course.canMark(i,date));
-      const matches=matchItems(active,target);
+      let matches=confirmedSupplement?active.filter(i=>i.id===confirmedSupplement.id&&i.name===confirmedSupplement.name):matchItems(active,target);
+      if(confirmedSupplement&&!matches.length){undoBarrier=true;return finish('Препарат или его статус изменился. Ничего не отметил. Повтори команду.');}
+      if(!confirmedSupplement){
+        const exact=matches.filter(i=>nameKey(i.name)===nameKey(target));
+        if(!exact.length){
+          const suggested=[...new Map([...matches,...supplementSuggestions(active,target)].map(i=>[i.id,i])).values()];
+          if(suggested.length===1){
+            const item=suggested[0];
+            if(!isActor(speaker))return finish('Сначала представься, затем повтори название препарата.',{phase:'speaker_intro',actor:'',target:''});
+            const pin=supplementPin(item,actor,speaker,date);
+            if(!validSupplementPin(pin))return finish('Не удалось однозначно определить препарат. Ничего не отметил.');
+            return finish([...reports,'Ты имеешь в виду '+item.name+' у '+who+'? Скажи да или нет.'].join(' '),context('supplement_confirm',{target:item.name,remaining:[],reports:[],supplementPin:pin,...(slot===undefined?{}:{slot})}));
+          }
+          if(suggested.length>1)matches=suggested;
+          else if(!matches.length){
+            const inactive=matchItems(state.items,target);
+            const list=active.slice(0,8).map(i=>i.name).join(', ');
+            undoBarrier=true;
+            const msg=inactive.length?'Нашел препарат, но он сейчас не активен или курс недоступен.':('Не распознал название: '+target+'.');
+            return finish([...reports,msg,'Ничего не отметил.',list?'Активные у '+who+': '+list+'. Назови точное название.':'В профиле '+who+' нет активных препаратов.'].filter(Boolean).join(' '),list?context('name',{target:'',remaining:[],reports:[]}):null);
+          }
+        }else matches=exact;
+      }
       if(!matches.length){
-        reports.push('Такого БАДа у вас нет в активных: '+target+'.');
+        undoBarrier=true;reports.push('Не удалось найти активный препарат: '+target+'. Ничего не отметил.');
       }else if(matches.length>1){
-        return finish([...reports,'Нашёл несколько подходящих БАДов. Назови точное название: '+matches.slice(0,5).map(i=>i.name).join(', ')+'.'].join(' '),context('name',{target:'',reports:[]}));
+        return finish([...reports,'Нашёл несколько подходящих БАДов. Назови точное название: '+matches.slice(0,5).map(i=>i.name).join(', ')+'.'].join(' '),context('name',{target:'',remaining:[],reports:[]}));
       }else{
         const item=matches[0],count=Math.max(1,Math.min(12,Math.round(Number(item.schedule?.timesPerDay)||1)));
         if(!seen.has(item.id)){
-          if(count>1&&slot===undefined)return finish([...reports,item.name+': '+count+' приема в день. Какой прием отметить? Назови номер.'].join(' '),context('slot',{target:item.name,reports:[]}));
-          if(slot!==undefined&&slot>=count)return finish([...reports,'Такого номера приема нет. Назови номер от 1 до '+count+'.'].join(' '),context('slot',{target:item.name,reports:[]}));
+          if(count>1&&slot===undefined)return finish([...reports,item.name+': '+count+' приема в день. Какой прием отметить? Назови номер.'].join(' '),context('slot',{target:item.name,reports:[],...(confirmedSupplement?{supplementPin:confirmedSupplement}:{})}));
+          if(slot!==undefined&&slot>=count)return finish([...reports,'Такого номера приема нет. Назови номер от 1 до '+count+'.'].join(' '),context('slot',{target:item.name,reports:[],...(confirmedSupplement?{supplementPin:confirmedSupplement}:{})}));
           try{
             const result=await store.markSupplementTaken(actor,item.id,{now,slot:slot??0,requireActive:true});
-            if(!result.duplicate)rememberAction({type:'supplement',actor,id:item.id,date:result.date,slot:slot??0,at:new Date(now).toISOString()});
+            if(!result.duplicate)rememberAction({type:'supplement',actor,id:item.id,date:result.date,slot:slot??0,at:new Date(now).toISOString()});else undoBarrier=true;
             if(result.state)state=result.state;
             reports.push(item.name+(result.duplicate?' уже отмечен у ':' отмечен у ')+who+'.');
             seen.add(item.id);
           }catch(e){
-            if(['supplement-not-found','supplement-course-inactive'].includes(String(e?.message)))reports.push('Такого БАДа у вас нет в активных: '+target+'.');
+            if(['supplement-not-found','supplement-course-inactive'].includes(String(e?.message))){undoBarrier=true;reports.push('Препарат или статус изменился. Прием не отметил: '+item.name+'.');}
             else{console.error('RUDI_ALICE_SUPPLEMENT_ERROR',String(e?.message||'unknown').slice(0,120));reports.push('Не удалось сохранить отметку: '+item.name+'.');}
           }
         }
@@ -492,16 +558,16 @@ async function handleAliceSupplement(req,options={}){
     if(state?.messageId===number&&state.response)return state.response;
   }
   const client=req.body.session.new===true?{}:(req.body?.state?.session||{});
-  if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
+  if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'||pending?.phase==='supplement_confirm'||pending?.supplementPin?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
   const helpPending=validPending(state.pending);
   const helpDictation=helpPending?.phase==='extra_input'&&['note-add','message-add'].includes(helpPending.extra?.op);
   if(!helpDictation&&capabilitiesQuestion(raw)){
     let tail='';
-    if(state.aiProposal||state.confirmation||['voice_confirm','extra_confirm'].includes(helpPending?.phase))tail=' Незавершенную операцию не менял. Ответь да или нет.';
+    if(state.aiProposal||state.confirmation||['voice_confirm','extra_confirm','supplement_confirm'].includes(helpPending?.phase))tail=' Незавершенную операцию не менял. Ответь да или нет.';
     else if(helpPending?.phase==='speaker_intro'||!isActor(state.speaker))tail=' Для личных команд представься.';
     else if(blocksQueue(helpPending))tail=' Можешь продолжить предыдущую команду или сказать отмена.';
     const response=reply(req,CAPABILITIES+tail,helpPending);
-    if(helpPending?.phase==='extra_confirm')response.session_state.rudiSupplement={phase:'speaker_intro',actor:'',target:''};
+    if(helpPending?.phase==='extra_confirm'||helpPending?.phase==='supplement_confirm'||helpPending?.supplementPin)response.session_state.rudiSupplement={phase:'speaker_intro',actor:'',target:''};
     if(isActor(state.speaker))response.session_state.rudiSpeaker=state.speaker;
     if(queryContext(state.lastQuery))response.session_state.rudiQuery=state.lastQuery;
     try{await cache.set(key,{...state,messageId:number,response},{ttl:TTL})}catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100))}
@@ -531,7 +597,7 @@ async function handleAliceSupplement(req,options={}){
       }
     }
   }
-  const existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw))||(['voice_confirm','extra_confirm'].includes(existing?.phase)&&noAnswer(norm(raw)));
+  const existing=validPending(state.pending),cancel=/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(norm(raw))||(['voice_confirm','extra_confirm','supplement_confirm'].includes(existing?.phase)&&noAnswer(norm(raw)));
   let queue=cancel?[]:queuedCommands(state.queue);
   const dictating=existing?.phase==='extra_input'&&['note-add','message-add'].includes(existing.extra?.op);
   const wholeGuard=(!existing||existing.phase==='work_context')?nonActionSpeech(norm(raw),raw):'';
@@ -595,16 +661,17 @@ async function handleAliceSupplement(req,options={}){
     reports.push(result.response?.text||'');
     step++;
     if(cancel){queue=[];break;}
+    if(state.pending?.phase==='supplement_confirm'){queue=[];break;}
     if(blocksQueue(state.pending)||!queue.length)break;
     next=queue.shift();
   }
   const pending=validPending(state.pending);
   const combined=reply(req,reports.filter(Boolean).join(' ')+(queue.length&&blocksQueue(pending)?' После уточнения продолжу остальные команды.':''),pending);
-  if(pending?.phase==='extra_confirm')combined.session_state.rudiSupplement={phase:'speaker_intro',actor:'',target:''};
+  if(pending?.phase==='extra_confirm'||pending?.phase==='supplement_confirm'||pending?.supplementPin)combined.session_state.rudiSupplement={phase:'speaker_intro',actor:'',target:''};
   if(isActor(state.speaker))combined.session_state.rudiSpeaker=state.speaker;
   if(queryContext(state.lastQuery))combined.session_state.rudiQuery=state.lastQuery;
   try{await cache.set(key,{...state,pending,queue,messageId:number,response:combined},{ttl:TTL})}catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100))}
   return combined;
 }
 
-module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion};
+module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion,supplementSuggestions};
