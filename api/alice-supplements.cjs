@@ -156,7 +156,7 @@ function capabilitiesQuestion(value){
  const t=norm(canonicalSpeech(value)).replace(/ пожалуйста$/u,'');
  return /^(?:(?:а )?что (?:ты|руди) (?:еще )?(?:умеешь|умеет|можешь|может)(?: делать)?|что (?:еще )?умеешь|(?:какие|каковы) (?:у тебя |твои )?(?:возможности|функции|команды)(?: у тебя)?|(?:расскажи|расскажи мне|скажи|скажи мне|объясни) (?:что ты (?:умеешь|можешь)|о своих возможностях|свои возможности|список команд)|чем (?:ты )?можешь помочь(?: мне)?|чем ты (?:можешь быть полезен|полезен)|как ты можешь помочь|(?:покажи|назови|перечисли|озвучь|прочитай) (?:все |свои |доступные )?команды|что я могу (?:у тебя )?спросить|какие команды ты понимаешь|помощь|список команд)$/u.test(t);
 }
-const CAPABILITIES='Я Руди, ваш семейный помощник. Умею добавлять, читать, исправлять и удалять покупки. Могу отметить совместные дела, рассказать о рабочем графике и общих выходных, записать прогулку Лулу и сказать, когда с ней гуляли. Помогаю следить за настроением, весом, приемом БАДов и голоданием. Скажу, сколько звезд заработал каждый из вас. Умею читать и добавлять общие заметки, оставлять послания партнеру и отменять поддерживаемые голосовые действия. Запоминаю, с кем разговариваю, и понимаю разные формулировки. Если не уверен в важном действии, попрошу подтверждение. Просто скажи, что хочешь сделать или узнать.';
+const CAPABILITIES='Я Руди, ваш семейный помощник. Умею добавлять, читать, исправлять и удалять покупки. Могу отметить совместные дела, рассказать о рабочем графике и общих выходных, записать прогулку Лулу и сказать, когда с ней гуляли. Помогаю следить за настроением, весом, приемом БАДов и голоданием. Скажу, сколько звезд заработал каждый из вас. Умею читать и добавлять общие заметки, оставлять послания партнеру и отменять поддерживаемые голосовые действия. Запоминаю, с кем разговариваю. Чтобы сменить собеседника, скажи «Теперь говорит Диана» или «Переключись на Рустама». Понимаю разные формулировки. Если не уверен в важном действии, попрошу подтверждение. Просто скажи, что хочешь сделать или узнать.';
 function correctionSpeech(t){return /^(?:(?:нет )?не .+ а .+|(?:замени|исправь) .+ на .+)$/u.test(t);}
 
 const otherActor=a=>a==='Рустам'?'Диана':a==='Диана'?'Рустам':'';
@@ -166,6 +166,18 @@ function partnerFollowup(text,speaker,subject){
   return actorOf(t)||(/(?:меня|мне)$/u.test(t)?speaker:/(?:нее|ней)$/u.test(t)?'Диана':/(?:него|нем)$/u.test(t)?'Рустам':otherActor(speaker||subject));
 }
 function introActor(text){return /^(?:я|это я|это|говорит|с тобой говорит) (?:рустам|rustam|диана|diana)$/u.test(norm(text))?actorOf(text):'';}
+// Deliberate whole-utterance profile switch; never infer identity from a question.
+function speakerSwitch(raw,speaker,dictating=false){
+  if(typeof raw!=='string'||raw.length>240||/\?/u.test(raw))return '';
+  const t=norm(canonicalSpeech(raw)).replace(/ пожалуйста$/u,'');
+  const person='(?:рустам(?:а|у)?|rustam|диан(?:а|у|е|ы)|diana)';
+  const named=new RegExp('^(?:переключись|переключи(?: пользователя| профиль| собеседника)?|смени(?: пользователя| профиль| собеседника)?|сменить(?: пользователя| профиль| собеседника)?|перейди) (?:на )?'+person+'$','u');
+  const handover=new RegExp('^(?:передаю слово|передай слово) '+person+'$','u');
+  if(named.test(t)||handover.test(t))return actorOf(t);
+  if(/^(?:переключись|переключи|смени) (?:на )?(?:другого пользователя|другого собеседника|другой профиль)$/u.test(t))return otherActor(speaker);
+  if(dictating)return '';
+  return introActor(t)||new RegExp('^(?:теперь|сейчас)(?: говорит| говорю| с тобой говорит)? '+person+'$','u').test(t)&&actorOf(t)||'';
+}
 function workContextPending(p){return ['work_actor','work_context'].includes(p?.phase);}
 function queryContext(p){return p&&readOps.has(p.op)&&isActor(p.actor)?{op:p.op,actor:p.actor}:null;}
 function reply(req,text,pending){
@@ -596,6 +608,19 @@ async function handleAliceSupplement(req,options={}){
   if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'||pending?.phase==='supplement_confirm'||pending?.supplementPin?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
   const helpPending=validPending(state.pending);
   const helpDictation=helpPending?.phase==='extra_input'&&['note-add','message-add'].includes(helpPending.extra?.op);
+  const switchTo=speakerSwitch(raw,state.speaker,helpDictation);
+  if(switchTo){
+    const interrupted=Boolean(state.aiProposal||state.confirmation||blocksQueue(helpPending)&&helpPending.phase!=='speaker_intro'||queuedCommands(state.queue).length);
+    const changed=state.speaker!==switchTo;
+    const response=reply(req,(interrupted?'Предыдущую незавершенную команду отменил. ':'')+'Запомнил тебя, '+switchTo+'. Что хочешь сделать или узнать?',null);
+    response.session_state.rudiSpeaker=switchTo;
+    const switched={...state,speaker:switchTo,pending:null,confirmation:null,aiProposal:null,queue:[],lastQuery:null,
+      lastAction:changed?null:state.lastAction,undoStack:changed?[]:actionStack(state),undoBarrier:changed||interrupted?true:Boolean(state.undoBarrier),
+      messageId:number,response};
+    try{await cache.set(key,switched,{ttl:TTL});}
+    catch(e){console.warn('RUDI_ALICE_SWITCH_WRITE',String(e?.message||'error').slice(0,100));return reply(req,'Не удалось переключить собеседника. Повтори команду смены профиля. Не подтверждай предыдущую операцию.',null);}
+    return response;
+  }
   if(!helpDictation&&capabilitiesQuestion(raw)){
     let tail='';
     if(state.aiProposal||state.confirmation||['voice_confirm','extra_confirm','supplement_confirm'].includes(helpPending?.phase))tail=' Незавершенную операцию не менял. Ответь да или нет.';
@@ -709,4 +734,4 @@ async function handleAliceSupplement(req,options={}){
   return combined;
 }
 
-module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion,supplementSuggestions,learnableSupplementAlias};
+module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion,supplementSuggestions,learnableSupplementAlias,speakerSwitch};

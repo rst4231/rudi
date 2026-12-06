@@ -1,18 +1,19 @@
 {
-  "current": "v5.7",
+  "current": "v5.8",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-06",
-  "basedOnProduction": "v5.6",
+  "basedOnProduction": "v5.7",
   "notes": [
-    "Выполненные дела в календаре партнера остаются в списке и зачеркнуты.",
-    "Личные дела по-прежнему без названия. Счетчики активных задач не изменены."
+    "Смена собеседника во время активного голосового сеанса без перезапуска.",
+    "Незавершенные подтверждения и очередь предыдущего собеседника сбрасываются.",
+    "Обновлены обе инструкции."
   ],
   "changes": [
-    "Include completed shared occurrences in partner monthly agenda only",
-    "Preserve completion status through privacy projection and cache",
-    "Strike through completed titles"
+    "Explicit local speaker switch before AI and confirmation handling",
+    "Isolate dialog context and undo history on speaker change",
+    "Regression coverage"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
