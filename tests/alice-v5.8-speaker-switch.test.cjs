@@ -17,6 +17,12 @@ async function runSwitch(H,Extra,assert){
   await say('да');assert.equal(writes,0);
   assert.match((await say('Сколько у меня звезд?')).response.text,/stars Диана/);
   assert.equal((await say('Теперь говорит Рустам')).session_state.rudiSpeaker,'Рустам');
+  assert.equal((await say('Теперь я Диана')).session_state.rudiSpeaker,'Диана');
+  assert.equal((await say('Теперь я Рустам')).session_state.rudiSpeaker,'Рустам');
+  assert.equal((await say('Это Диана')).session_state.rudiSpeaker,'Диана');
+  assert.equal((await say('Это Рустам')).session_state.rudiSpeaker,'Рустам');
+  assert.equal((await say('Теперь говорит Диана')).session_state.rudiSpeaker,'Диана');
+  assert.equal((await say('Переключись на Рустама')).session_state.rudiSpeaker,'Рустам');
   assert.equal((await say('Я Диана')).session_state.rudiSpeaker,'Диана');
   assert.equal(H.speakerSwitch('Сколько звезд у Рустама?','Диана'),'');
   assert.equal(H.speakerSwitch('Я Рустам','Диана',true),'');
