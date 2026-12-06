@@ -33,9 +33,9 @@ test('local context and profile-scoped learning survive new voice sessions',asyn
 
 test('AI providers fail over on limit, invalid JSON and unknown intent',async()=>{
  for(const [first,env,expected] of [
-  ['limit',{GROQ_API_KEY:'fake',GEMINI_API_KEY:'fake'},'gemini'],
+  ['limit',{GROQ_API_KEY:'fake',RUDI_ALICE_CF_ACCOUNT_ID:'a'.repeat(32),RUDI_ALICE_CF_API_TOKEN:'fake'},'cloudflare'],
   ['invalid',{GROQ_API_KEY:'fake',RUDI_ALICE_CF_ACCOUNT_ID:'a'.repeat(32),RUDI_ALICE_CF_API_TOKEN:'fake'},'cloudflare'],
-  ['unknown',{GROQ_API_KEY:'fake',GEMINI_API_KEY:'fake'},'gemini']
+  ['unknown',{GROQ_API_KEY:'fake',RUDI_ALICE_CF_ACCOUNT_ID:'a'.repeat(32),RUDI_ALICE_CF_API_TOKEN:'fake'},'cloudflare']
  ]){
   const calls=[];
   const result=await AI.classify('Нужно докупить молоко',{speaker:'Рустам',env,timeoutSignal:()=>undefined,fetchImpl:async url=>{
@@ -48,4 +48,10 @@ test('AI providers fail over on limit, invalid JSON and unknown intent',async()=
   }});
   assert.equal(result.provider,expected);assert.equal(result.intent.command,'добавь молоко');assert.equal(calls.length,2);
  }
+});
+
+test('Gemini is never called by the voice classifier, even if a key exists',async()=>{
+ const calls=[];
+ const result=await AI.classify('Нужно докупить молоко',{speaker:'Рустам',env:{GROQ_API_KEY:'fake',GEMINI_API_KEY:'fake'},timeoutSignal:()=>undefined,fetchImpl:async url=>{calls.push(url);return {ok:false,status:429};}});
+ assert.equal(result,null);assert.equal(calls.length,1);assert.match(calls[0],/api\.groq\.com/);
 });
