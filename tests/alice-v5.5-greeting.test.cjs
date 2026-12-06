@@ -7,7 +7,7 @@ async function regressGreeting({H,assert}){
  for(const name of ['Рустам','Диана']){state=null;n=0;
  const hello=await say('');assert.equal(hello.response.text,'Привет! Кто со мной говорит?');assert.equal(hello.response.tts,hello.response.text);assert.equal(hello.response.end_session,false);assert.equal(state.pending.phase,'speaker_intro');
  assert.equal((await say('Не знаю')).response.text,'Кто со мной говорит?');
- const answer=await say(name);assert.equal(answer.response.text,'Запомнил тебя, '+name+'.');assert.equal(state.speaker,name);assert.equal(state.pending,null);
+ const answer=await say(name);assert.equal(answer.response.text,'Запомнил тебя, '+name+'. Что хочешь сделать или узнать?');assert.equal(state.speaker,name);assert.equal(state.pending,null);assert.equal(answer.response.end_session,false);assert.equal(answer.response.tts,answer.response.text);
  }
 }
 

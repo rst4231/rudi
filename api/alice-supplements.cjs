@@ -254,13 +254,13 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   if(intro&&secure(req,env)){
     if(speaker&&speaker!==intro){undoStack=[];lastAction=null;lastQuery=null;undoBarrier=false;}
     speaker=intro;
-    if(!pending||pending.phase==='work_context')return finish('Запомнил тебя, '+speaker+'.');
+    if(!pending||pending.phase==='work_context')return finish('Запомнил тебя, '+speaker+'. Что хочешь сделать или узнать?');
   }
   if(pending?.phase==='speaker_intro'){
     const identified=introActor(text)||(actorAnswer(text)?actorOf(text):'');
     if(!identified)return finish('Кто со мной говорит?',pending);
     speaker=identified;lastQuery=null;
-    return finish('Запомнил тебя, '+speaker+'.');
+    return finish('Запомнил тебя, '+speaker+'. Что хочешь сделать или узнать?');
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(noAnswer(text)&&text!=='нет')return finish('Отменил.');

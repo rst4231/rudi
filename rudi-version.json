@@ -1,18 +1,18 @@
 {
-  "current": "v5.5",
+  "current": "v5.6",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-06",
-  "basedOnProduction": "v5.4",
+  "basedOnProduction": "v5.5",
   "notes": [
-    "Короткое приветствие при запуске голосового навыка: «Привет! Кто со мной говорит?»",
-    "После определения собеседника короткое подтверждение без дополнительного вопроса.",
+    "Короткое приветствие при запуске сохранено: «Привет! Кто со мной говорит?»",
+    "После определения собеседника возвращен вопрос «Что хочешь сделать или узнать?»",
     "Обновлены обе инструкции."
   ],
   "changes": [
-    "Single-question voice greeting",
-    "Short identity confirmation",
+    "Restore follow-up question after identity confirmation",
+    "Preserve short launch greeting",
     "Regression coverage"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
