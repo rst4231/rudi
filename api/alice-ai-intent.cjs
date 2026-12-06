@@ -65,7 +65,7 @@ async function classify(raw,{speaker,context='',env=process.env,fetchImpl=global
    try{
      const body={model:p.model,messages,max_completion_tokens:512,temperature:0,response_format:{type:'json_object'}};
      if(p.name==='groq'&&p.model.startsWith('openai/gpt-oss'))body.reasoning_effort='low';
-     if(p.name==='gemini'){delete body.max_completion_tokens;body.max_tokens=256;body.reasoning_effort='none';}
+     if(p.name==='gemini'){delete body.max_completion_tokens;body.max_tokens=256;body.reasoning_effort='low';}
      const response=await fetchImpl(p.url,{method:'POST',headers:{Authorization:'Bearer '+p.key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:timeoutSignal(Math.max(100,Math.min(remaining,i<providers.length-1?Math.max(300,Math.min(1100,Math.floor(remaining/(providers.length-i)))):remaining)))});
      if(!response.ok){console.warn('RUDI_VOICE_AI_STATUS',p.name,Number(response.status)||0);continue;}
      const json=await response.json(),data=parse(json?.choices?.[0]?.message?.content);
