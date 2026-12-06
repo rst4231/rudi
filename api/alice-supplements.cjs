@@ -106,9 +106,21 @@ function supplementSuggestions(items,query){
    return words.every(t=>terms.some(w=>closeWord(t,w)));
  });
 }
-function supplementPin(item,actor,speaker,date){return {id:String(item.id),name:String(item.name),actor,speaker,date};}
+// Remember only a narrow, explicitly confirmed alias of a single drug name.
+// Never infer a dose, generalize a learned phrase, or carry it across profiles.
+const SUPPLEMENT_ALIAS_TTL=365*86400;
+function learnableSupplementAlias(query,item,all,actor,speaker){
+ const q=nameKey(query),name=nameKey(item?.name);
+ if(!isActor(actor)||actor!==speaker||q===name||!/^[a-zа-я]{5,40}$/u.test(q)||!/^[a-zа-я]{5,40}$/u.test(name)||!closeWord(q,name))return '';
+ const candidates=supplementSuggestions(all,q);
+ if(candidates.length!==1||candidates[0].id!==item.id||matchItems(all,q).some(i=>i.id!==item.id))return '';
+ return q;
+}
+function supplementAliasKey(actor,q){return actor+':'+createHash('sha256').update(q).digest('hex');}
+function supplementAliasStore(env){return createStrictRuntimeCache({namespace:'rudi-alice-supplement-alias-v1',timeoutMs:400,env});}
+function supplementPin(item,actor,speaker,date,alias=''){return {id:String(item.id),name:String(item.name),actor,speaker,date,...(alias?{alias}:{})};}
 function validSupplementPin(p){
- return !!p&&typeof p.id==='string'&&p.id.length>0&&p.id.length<=96&&typeof p.name==='string'&&p.name.length>0&&p.name.length<=120&&isActor(p.actor)&&isActor(p.speaker)&&/^\d{4}-\d{2}-\d{2}$/u.test(p.date);
+ return !!p&&typeof p.id==='string'&&p.id.length>0&&p.id.length<=96&&typeof p.name==='string'&&p.name.length>0&&p.name.length<=120&&isActor(p.actor)&&isActor(p.speaker)&&/^\d{4}-\d{2}-\d{2}$/u.test(p.date)&&(p.alias===undefined||typeof p.alias==='string'&&/^[a-zа-я]{5,40}$/u.test(p.alias));
 }
 // Use the existing shopping webhook without a separate key or account link.
 // Optional device allowlist remains available if explicitly configured later.
@@ -194,7 +206,7 @@ function shoppingCommand(text){
 function actorAnswer(text){
   return Boolean(actorOf(text))&&!stripActor(text).replace(/(?:^| )(?:мне|для|это|я|у|отметь|пожалуйста)(?= |$)/gu,' ').trim();
 }
-async function handleSingle(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork,walkAction=runAliceWalk,taskLookup=findTasks,taskComplete=finishTask}={}){
+async function handleSingle(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork,walkAction=runAliceWalk,taskLookup=findTasks,taskComplete=finishTask,supplementAliasCache}={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(canonicalSpeech(req.body.request.command||raw)).slice(0,240);
@@ -266,6 +278,8 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   }
   if(pending?.phase==='voice_confirm')return finish('Подтверждение устарело. Повтори команду.');
   let confirmedSupplement=null;
+  let aliasStore=supplementAliasCache;
+  const aliasDb=()=>aliasStore||(aliasStore=supplementAliasStore(env));
   if(pending?.phase==='supplement_confirm'||pending?.phase==='slot'&&pending.supplementPin){
     const pin=pending.supplementPin;
     if(!persisted?.pending||persisted.pending.phase!==pending.phase||!validSupplementPin(pin)||pin.speaker!==speaker||pin.actor!==pending.actor||pin.date!==store.moscowDateKey(now))return finish('Уточнение приема устарело. Повтори название препарата. Ничего не отметил.');
@@ -464,6 +478,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
       const active=state.items.filter(i=>i.status==='active'&&course.canMark(i,date));
       let matches=confirmedSupplement?active.filter(i=>i.id===confirmedSupplement.id&&i.name===confirmedSupplement.name):matchItems(active,target);
       if(confirmedSupplement&&!matches.length){undoBarrier=true;return finish('Препарат или его статус изменился. Ничего не отметил. Повтори команду.');}
+      let learnedPin=null;
       if(!confirmedSupplement){
         const exact=matches.filter(i=>nameKey(i.name)===nameKey(target));
         if(!exact.length){
@@ -471,9 +486,21 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
           if(suggested.length===1){
             const item=suggested[0];
             if(!isActor(speaker))return finish('Сначала представься, затем повтори название препарата.',{phase:'speaker_intro',actor:'',target:''});
-            const pin=supplementPin(item,actor,speaker,date);
-            if(!validSupplementPin(pin))return finish('Не удалось однозначно определить препарат. Ничего не отметил.');
-            return finish([...reports,'Ты имеешь в виду '+item.name+' у '+who+'? Скажи да или нет.'].join(' '),context('supplement_confirm',{target:item.name,remaining:[],reports:[],supplementPin:pin,...(slot===undefined?{}:{slot})}));
+            const alias=remaining.length?'':learnableSupplementAlias(target,item,state.items,actor,speaker);
+            if(alias){
+              try{
+                const saved=await aliasDb().get(supplementAliasKey(actor,alias));
+                if(saved?.actor===actor&&saved?.id===item.id&&saved?.name===item.name&&saved?.alias===alias){
+                  learnedPin=supplementPin(item,actor,speaker,date);
+                  matches=[item];
+                }
+              }catch{console.warn('RUDI_ALICE_SUPPLEMENT_ALIAS_READ');}
+            }
+            if(!learnedPin){
+              const pin=supplementPin(item,actor,speaker,date,alias);
+              if(!validSupplementPin(pin))return finish('Не удалось однозначно определить препарат. Ничего не отметил.');
+              return finish([...reports,'Ты имеешь в виду '+item.name+' у '+who+'? Скажи да или нет.'].join(' '),context('supplement_confirm',{target:item.name,remaining:[],reports:[],supplementPin:pin,...(slot===undefined?{}:{slot})}));
+            }
           }
           if(suggested.length>1)matches=suggested;
           else if(!matches.length){
@@ -492,12 +519,20 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
       }else{
         const item=matches[0],count=Math.max(1,Math.min(12,Math.round(Number(item.schedule?.timesPerDay)||1)));
         if(!seen.has(item.id)){
-          if(count>1&&slot===undefined)return finish([...reports,item.name+': '+count+' приема в день. Какой прием отметить? Назови номер.'].join(' '),context('slot',{target:item.name,reports:[],...(confirmedSupplement?{supplementPin:confirmedSupplement}:{})}));
-          if(slot!==undefined&&slot>=count)return finish([...reports,'Такого номера приема нет. Назови номер от 1 до '+count+'.'].join(' '),context('slot',{target:item.name,reports:[],...(confirmedSupplement?{supplementPin:confirmedSupplement}:{})}));
+          if(count>1&&slot===undefined)return finish([...reports,item.name+': '+count+' приема в день. Какой прием отметить? Назови номер.'].join(' '),context('slot',{target:item.name,reports:[],...((confirmedSupplement||learnedPin)?{supplementPin:confirmedSupplement||learnedPin}:{})}));
+          if(slot!==undefined&&slot>=count)return finish([...reports,'Такого номера приема нет. Назови номер от 1 до '+count+'.'].join(' '),context('slot',{target:item.name,reports:[],...((confirmedSupplement||learnedPin)?{supplementPin:confirmedSupplement||learnedPin}:{})}));
           try{
             const result=await store.markSupplementTaken(actor,item.id,{now,slot:slot??0,requireActive:true});
             if(!result.duplicate)rememberAction({type:'supplement',actor,id:item.id,date:result.date,slot:slot??0,at:new Date(now).toISOString()});else undoBarrier=true;
             if(result.state)state=result.state;
+            // Learn only after successful validation of the requested intake.
+            // A duplicate is also a valid confirmation of the name; failed writes are not.
+            if(confirmedSupplement?.alias&&learnableSupplementAlias(confirmedSupplement.alias,item,state.items,actor,speaker)===confirmedSupplement.alias){
+              try{
+                const alias=confirmedSupplement.alias;
+                await aliasDb().set(supplementAliasKey(actor,alias),{actor,id:item.id,name:item.name,alias},{ttl:SUPPLEMENT_ALIAS_TTL});
+              }catch{console.warn('RUDI_ALICE_SUPPLEMENT_ALIAS_WRITE');}
+            }
             reports.push(item.name+(result.duplicate?' уже отмечен у ':' отмечен у ')+who+'.');
             seen.add(item.id);
           }catch(e){
@@ -674,4 +709,4 @@ async function handleAliceSupplement(req,options={}){
   return combined;
 }
 
-module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion,supplementSuggestions};
+module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion,supplementSuggestions,learnableSupplementAlias};
