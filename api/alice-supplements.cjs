@@ -146,8 +146,8 @@ function canonicalSpeech(value){
 // explicit corrections and actual instructions retain their existing handling.
 function nonActionSpeech(t,raw=''){
  if(/\?/u.test(raw)||correctionSpeech(t))return '';
- if(/^(?:я |мы )?(?:еще |пока |сегодня )*не (?:выпил[аи]?|принял[аи]?|пил[аи]?|принимал[аи]?)(?: |$)/u.test(t)||/^(?:я |мы )?(?:выпью|приму|буду принимать)(?: |$)/u.test(t)||/^(?:я |мы )?(?:хочу|хотим|планирую|собираюсь|надо|нужно) (?:еще |потом |завтра |сегодня )*(?:выпить|принять)(?: |$)/u.test(t))return 'Понял, прием еще не состоялся. Ничего не отметил. Когда примешь, скажи мне.';
- if(/^(?:я |мы )?(?:еще |пока )*не (?:погулял[аи]?|выгулял[аи]?|гулял[аи]?)(?: |$)/u.test(t)||/^(?:я |мы )?(?:хочу|хотим|планирую|планируем|собираюсь|собираемся|буду|будем|надо|нужно) (?:еще |завтра |послезавтра |сегодня |вечером |потом )*(?:погулять|гулять|выгулять)(?: |$)/u.test(t)||/^(?:я |мы )?(?:завтра |послезавтра |потом )?(?:погуляю|погуляем|выгуляю|выгуляем)(?: |$)/u.test(t))return 'Понял, это еще не выполненная прогулка. В журнал ничего не записал.';
+ if(/^(?:я |мы )?(?:еще |пока |сегодня )*не (?:выпил[аи]?|принял[аи]?|пил[аи]?|принимал[аи]?)(?: |$)/u.test(t)||/^(?:я |мы )?(?:выпью|приму|буду принимать)(?: |$)/u.test(t)||/^(?:я |мы )?(?:хочу|хотим|планирую|собираюсь|надо|нужно) (?:еще |потом |завтра |сегодня )*(?:выпить|принять)(?: |$)/u.test(t))return 'Прием еще не состоялся. Ничего не отметил.';
+ if(/^(?:я |мы )?(?:еще |пока )*не (?:погулял[аи]?|выгулял[аи]?|гулял[аи]?)(?: |$)/u.test(t)||/^(?:я |мы )?(?:хочу|хотим|планирую|планируем|собираюсь|собираемся|буду|будем|надо|нужно) (?:еще |завтра |послезавтра |сегодня |вечером |потом )*(?:погулять|гулять|выгулять)(?: |$)/u.test(t)||/^(?:я |мы )?(?:завтра |послезавтра |потом )?(?:погуляю|погуляем|выгуляю|выгуляем)(?: |$)/u.test(t))return 'Прогулка еще не состоялась. В журнал ничего не записал.';
  if(/^(?:я |мы )?(?:еще |пока )*не (?:выполнил[аи]?|сделал[аи]?|закончил[аи]?)(?: |$)/u.test(t))return 'Понял, дело еще не выполнено. Ничего не отметил.';
  return '';
 }
@@ -177,6 +177,38 @@ function speakerSwitch(raw,speaker,dictating=false){
   if(/^(?:переключись|переключи|смени) (?:на )?(?:другого пользователя|другого собеседника|другой профиль)$/u.test(t))return otherActor(speaker);
   if(dictating)return '';
   return introActor(t)||new RegExp('^(?:теперь|сейчас)(?: я| говорит| говорю| с тобой говорит)? '+person+'$','u').test(t)&&actorOf(t)||'';
+}
+function speakerQuestion(raw){
+ const t=norm(canonicalSpeech(raw)).replace(/ пожалуйста$/u,'');
+ return /^(?:с кем (?:ты |руди )?(?:сейчас )?(?:разговариваешь|говоришь|общаешься)|кто (?:сейчас )?(?:говорит|с тобой говорит)|кто я|как меня зовут|какой (?:сейчас )?профиль|кто (?:сейчас )?собеседник|чей (?:сейчас )?профиль)$/u.test(t);
+}
+function contextualSubject(text,speaker,lastQuery,pending){
+ const actor=partnerFollowup(text,speaker,lastQuery?.actor||pending?.actor);
+ if(actor)return actor;
+ const t=norm(text);
+ if(/^(?:а|и) (?:я|сам|сама)$/u.test(t))return speaker;
+ if(/^(?:а|и) (?:он|она)$/u.test(t))return t.endsWith('она')?'Диана':'Рустам';
+ if(!pending&&lastQuery&&/^(?:(?:а|и) )?(?:сколько осталось|сколько еще осталось|что еще осталось|что осталось|а сколько еще|а сколько)$/u.test(t)&&['fasting-status','supplements-left'].includes(lastQuery.op))return lastQuery.actor;
+ if(!pending&&lastQuery&&/^(?:повтори(?: вопрос| ответ)?|скажи еще раз|еще раз)$/u.test(t))return lastQuery.actor;
+ return '';
+}
+// A learned phrase is a bounded, profile-scoped, hashed lookup, not a transcript.
+// Only unambiguous standalone classifications may persist. Writes always reconfirm.
+const VOICE_ALIAS_TTL=180*86400;
+function aliasKey(actor,phrase,data){
+ if(!isActor(actor)||typeof phrase!=='string'||phrase.length<5||phrase.length>120||!/[а-я]/u.test(phrase)||/(?:^| )(?:он|она|ему|ей|его|ее|партнеру|партнерше|это|то|так|там|тогда|завтра|вчера|сегодня|потом|следующ\w*|парол[ья]|токен|секрет|паспорт|карта|послание|сообщение|заметка)(?: |$)/u.test(phrase)||/^\s*(?:а|и|ну)\s/u.test(phrase)||/\d/u.test(phrase))return '';
+ if(data&&(!['add','delete','task','supplement','mood_set'].includes(data.op)||(data.target||'self')!=='self'||!VoiceAI.renderIntent(data,actor)?.write))return '';
+ return actor+':'+createHash('sha256').update(phrase).digest('hex');
+}
+function cleanAlias(data,actor){
+ if(!VoiceAI.renderIntent(data,actor)?.write)return null;
+ return {op:data.op,target:data.target||'self',arg:typeof data.arg==='string'?data.arg:''};
+}
+function voiceAliasStore(options){
+ if(options.aiAliasCache)return options.aiAliasCache;
+ const env=options.env||process.env;
+ if(!env.RUDI_D1_API_URL)return null;
+ return createStrictRuntimeCache({namespace:'rudi-alice-voice-alias-v1',timeoutMs:350,env});
 }
 function workContextPending(p){return ['work_actor','work_context'].includes(p?.phase);}
 function queryContext(p){return p&&readOps.has(p.op)&&isActor(p.actor)?{op:p.op,actor:p.actor}:null;}
@@ -246,7 +278,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   let speaker=isActor(persisted?.speaker)?persisted.speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'';
   let lastQuery=persisted?queryContext(persisted.lastQuery):queryContext(client.rudiQuery);
   const intro=noteDictation?'':introActor(text);
-  const contextual=!fresh&&!noteDictation&&(!pending||pending.phase==='work_context')?partnerFollowup(text,speaker,lastQuery?.actor||pending?.actor):'';
+  const contextual=!fresh&&!noteDictation&&(!pending||pending.phase==='work_context')?contextualSubject(text,speaker,lastQuery,pending):'';
   let undoStack=actionStack(persisted),lastAction=undoStack.at(-1)||null,undoBarrier=Boolean(persisted?.undoBarrier);
   function rememberAction(action){if(action){undoStack=[...undoStack,action].slice(-MAX_UNDO);lastAction=action;lastQuery=null;undoBarrier=false;}}
   async function finish(message,next=null,action=undefined){
@@ -608,6 +640,14 @@ async function handleAliceSupplement(req,options={}){
   if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'||pending?.phase==='supplement_confirm'||pending?.supplementPin?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
   const helpPending=validPending(state.pending);
   const helpDictation=helpPending?.phase==='extra_input'&&['note-add','message-add'].includes(helpPending.extra?.op);
+  if(!helpDictation&&speakerQuestion(raw)){
+    const response=reply(req,isActor(state.speaker)?'Сейчас говорю с '+(state.speaker==='Рустам'?'Рустамом':'Дианой')+'.':'Пока не знаю. Кто со мной говорит?',helpPending||(!isActor(state.speaker)?{phase:'speaker_intro',actor:'',target:''}:null));
+    if(isActor(state.speaker))response.session_state.rudiSpeaker=state.speaker;
+    if(queryContext(state.lastQuery))response.session_state.rudiQuery=state.lastQuery;
+    if(helpPending?.phase==='extra_confirm'||helpPending?.phase==='supplement_confirm'||helpPending?.supplementPin)response.session_state.rudiSupplement={phase:'speaker_intro',actor:'',target:''};
+    try{await cache.set(key,{...state,messageId:number,response},{ttl:TTL});}catch{}
+    return response;
+  }
   const switchTo=speakerSwitch(raw,state.speaker,helpDictation);
   if(switchTo){
     const interrupted=Boolean(state.aiProposal||state.confirmation||blocksQueue(helpPending)&&helpPending.phase!=='speaker_intro'||queuedCommands(state.queue).length);
@@ -633,7 +673,7 @@ async function handleAliceSupplement(req,options={}){
     try{await cache.set(key,{...state,messageId:number,response},{ttl:TTL})}catch(e){console.warn('RUDI_ALICE_DIALOG_WRITE',String(e?.message||'error').slice(0,100))}
     return response;
   }
-  let aiApproved=false,aiAttempted=false;
+  let aiApproved=false,aiAttempted=false,approvedAlias=null;
   if(state.aiProposal){
     const proposal=state.aiProposal,t=norm(raw);
     state={...state,aiProposal:null};dirty=true;
@@ -649,6 +689,8 @@ async function handleAliceSupplement(req,options={}){
         raw=valid.command;aiApproved=true;
         const aliases=Array.isArray(state.aiAliases)?state.aiAliases.slice(-7):[];
         state.aiAliases=[...aliases,{actor:state.speaker,phrase:proposal.phrase,data:proposal.data}];
+        const alias=aliasKey(state.speaker,proposal.phrase,proposal.data),clean=cleanAlias(proposal.data,state.speaker);
+        if(alias&&clean)approvedAlias={key:alias,actor:state.speaker,data:clean};
       }else{
         const response=reply(req,noAnswer(t)?'Отменил. Ничего не изменил.':'Подтверждение устарело. Повтори просьбу.',null);
         if(isActor(state.speaker))response.session_state.rudiSpeaker=state.speaker;
@@ -694,12 +736,16 @@ async function handleAliceSupplement(req,options={}){
       const cached=learned&&VoiceAI.renderIntent(learned.data,state.speaker);
       let found=cached?{data:learned.data,intent:cached}:null;
       if(!found){
-        try{found=await (options.aiClassify||VoiceAI.classify)(next,{speaker:state.speaker,context:state.lastQuery?.op||(existing?.phase==='work_context'?'work':''),env:options.env||process.env});}catch{}
+        const alias=aliasKey(state.speaker,phrase);
+        if(alias){try{const saved=await voiceAliasStore(options)?.get(alias);if(saved?.actor===state.speaker&&aliasKey(state.speaker,phrase,saved.data)===alias){const intent=VoiceAI.renderIntent(saved.data,state.speaker);if(intent?.write)found={data:saved.data,intent};}}catch{}}
+      }
+      if(!found){
+        try{found=await (options.aiClassify||VoiceAI.classify)(next,{speaker:state.speaker,context:state.lastQuery?{op:state.lastQuery.op,actor:state.lastQuery.actor}:existing?.phase==='work_context'?{op:'work',actor:existing.actor,day:existing.work?.day,mode:existing.work?.mode}:null,env:options.env||process.env});}catch{}
       }
       const intent=found&&VoiceAI.renderIntent(found.data,state.speaker);
       if(intent&&intent.write){
         state={...state,pending:null,aiProposal:{actor:state.speaker,data:found.data,phrase,at:now}};dirty=true;queue=[];
-        result=reply(req,'Правильно понял: '+intent.command+'? Скажи да или нет.',null);
+        result=reply(req,''+intent.command+'? Скажи да или нет.',null);
       }else if(intent&&!intent.write&&chainKnown(intent.command,now)){
         const rewritten={...subReq,body:{...subReq.body,request:{...subReq.body.request,command:intent.command,original_utterance:intent.command}}};
         state={...state,pending:null};dirty=true;
@@ -716,7 +762,7 @@ async function handleAliceSupplement(req,options={}){
     }
     if(!result){
       if(!reports.length&&!dirty&&!queue.length&&!options.shoppingAction)return null;
-      result=reply(req,'Я могу помочь с покупками, календарем, Лулу, заметками, звездами и другими функциями Руди. Эту просьбу не смог распознать. Ничего не изменил.',null);queue=[];state={...state,pending:null};dirty=true;
+      result=reply(req,'Не понял просьбу. Скажи иначе. Ничего не изменил.',null);queue=[];state={...state,pending:null};dirty=true;
     }
     reports.push(result.response?.text||'');
     step++;
@@ -724,6 +770,11 @@ async function handleAliceSupplement(req,options={}){
     if(state.pending?.phase==='supplement_confirm'){queue=[];break;}
     if(blocksQueue(state.pending)||!queue.length)break;
     next=queue.shift();
+  }
+  // Learn only after explicit confirmation and a recognized execution path.
+  // Never let an unavailable cache delay or invalidate the command itself.
+  if(approvedAlias&&state.speaker===approvedAlias.actor&&reports.length&& !/не удалось|не смог|не нашел|не нашёл|не уверен|ничего не изменил|нет действия|не распознать/iu.test(reports.join(' '))){
+    try{await voiceAliasStore(options)?.set(approvedAlias.key,{actor:approvedAlias.actor,data:approvedAlias.data},{ttl:VOICE_ALIAS_TTL});}catch{}
   }
   const pending=validPending(state.pending);
   const combined=reply(req,reports.filter(Boolean).join(' ')+(queue.length&&blocksQueue(pending)?' После уточнения продолжу остальные команды.':''),pending);
@@ -734,4 +785,4 @@ async function handleAliceSupplement(req,options={}){
   return combined;
 }
 
-module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion,supplementSuggestions,learnableSupplementAlias,speakerSwitch};
+module.exports={handleAliceSupplement,splitCommands,partnerFollowup,introActor,commandOf,actorOf,targetOf,matchItems,slotOf,splitTargets,sessionKey,fastingCommand,walkIntent,toiletAnswer,nonActionSpeech,canonicalSpeech,capabilitiesQuestion,supplementSuggestions,learnableSupplementAlias,speakerSwitch,speakerQuestion,contextualSubject,aliasKey};

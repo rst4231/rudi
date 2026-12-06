@@ -36,7 +36,7 @@ function workIntent(text,now=Date.now()){
 function workFollowup(text,now=Date.now(),previous=null){
   const input=String(text||'').replace(/^(?:а |и |ну |пожалуйста )+/u,'');
   const location=/(?:^| )где(?: |$)/u.test(input);
-  const s=input.replace(/(?:^| )(?:у|рустам[ауе]?|rustam|диан[аеуы]|diana|он|она|пожалуйста|где)(?= |$)/gu,' ').trim().replace(/\s+/g,' ');
+  const s=input.replace(/(?:^| )(?:у|рустам[ауе]?|rustam|диан[аеуы]|diana|он|она|я|меня|мне|пожалуйста|где)(?= |$)/gu,' ').trim().replace(/\s+/g,' ');
   if(location&&!s&&previous)return {nearest:false,day:previous.day,mode:'location'};
   if(!/^(?:сегодня|завтра|послезавтра|вчера|через (?:(?:\d{1,3}|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать) )?(?:день|дня|дней|неделю|недели|недель)|на следующей неделе|(?:в|во|на) (?:следующ[а-я]+ )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье))$/u.test(s))return null;
   const day=dateOffset(s,now);

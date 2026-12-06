@@ -1,19 +1,21 @@
 {
-  "current": "v5.8",
+  "current": "v5.9",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-06",
-  "basedOnProduction": "v5.7",
+  "basedOnProduction": "v5.8",
   "notes": [
-    "Смена собеседника во время активного голосового сеанса без перезапуска.",
-    "Незавершенные подтверждения и очередь предыдущего собеседника сбрасываются.",
-    "Обновлены обе инструкции."
+    "Уточнения по предыдущему личному вопросу и текущий собеседник.",
+    "Подтвержденные фразы отдельных действий запоминаются на 180 дней отдельно для каждого профиля.",
+    "Короткие ответы на неизвестные команды и не состоявшиеся действия.",
+    "Groq, опциональный Cloudflare Workers AI, Gemini при наличии ключа; все провайдеры используют ограниченный общий таймаут."
   ],
   "changes": [
-    "Explicit local speaker switch before AI and confirmation handling",
-    "Isolate dialog context and undo history on speaker change",
-    "Regression coverage"
+    "Contextual read-only followups",
+    "Profile-scoped hashed confirmed intent aliases",
+    "Local speaker status command",
+    "Bounded AI failover and shorter messages"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
