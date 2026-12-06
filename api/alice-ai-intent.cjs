@@ -53,8 +53,6 @@ async function classify(raw,{speaker,context='',env=process.env,fetchImpl=global
  if(/(?:https?:\/\/|@|парол[ья]|токен|секрет|api.?key|номер карты|паспорт|(?:\d[ -]?){12,})/iu.test(raw))return null;
  const providers=[];
  if(env.GROQ_API_KEY)providers.push({name:'groq',key:env.GROQ_API_KEY,url:'https://api.groq.com/openai/v1/chat/completions',model:env.RUDI_ALICE_GROQ_MODEL||'openai/gpt-oss-120b'});
- const account=env.RUDI_ALICE_CF_ACCOUNT_ID||env.CLOUDFLARE_ACCOUNT_ID||'',token=env.RUDI_ALICE_CF_API_TOKEN||env.CLOUDFLARE_API_TOKEN;
- if(/^[a-f0-9]{32}$/i.test(account)&&token)providers.push({name:'cloudflare',key:token,url:'https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/v1/chat/completions',model:env.RUDI_ALICE_CF_MODEL||'@cf/openai/gpt-oss-20b'});
  if(!providers.length){console.warn('RUDI_VOICE_AI_NOT_CONFIGURED');return null;}
  const deadline=Date.now()+2100;
  const messages=[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify({speaker,previousIntent:typeof context==='object'&&context?{op:String(context.op||'').slice(0,30),actor:['Рустам','Диана'].includes(context.actor)?context.actor:'',day:Number.isInteger(context.day)?context.day:undefined,mode:['status','location'].includes(context.mode)?context.mode:undefined}:String(context||'').slice(0,40),utterance:raw})}];
@@ -63,7 +61,7 @@ async function classify(raw,{speaker,context='',env=process.env,fetchImpl=global
    try{
      const body={model:p.model,messages,max_completion_tokens:512,temperature:0,response_format:{type:'json_object'}};
      if(p.name==='groq'&&p.model.startsWith('openai/gpt-oss'))body.reasoning_effort='low';
-     const response=await fetchImpl(p.url,{method:'POST',headers:{Authorization:'Bearer '+p.key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:timeoutSignal(Math.max(100,Math.min(remaining,i<providers.length-1?Math.max(300,Math.min(1100,Math.floor(remaining/(providers.length-i)))):remaining)))});
+     const response=await fetchImpl(p.url,{method:'POST',headers:{Authorization:'Bearer '+p.key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:timeoutSignal(Math.max(100,remaining))});
      if(!response.ok){console.warn('RUDI_VOICE_AI_STATUS',p.name,Number(response.status)||0);continue;}
      const json=await response.json(),data=parse(json?.choices?.[0]?.message?.content);
      if(!data){console.warn('RUDI_VOICE_AI_INVALID_JSON',p.name);continue;}

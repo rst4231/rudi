@@ -1,21 +1,19 @@
 {
-  "current": "v5.9",
+  "current": "v5.10",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-06",
-  "basedOnProduction": "v5.8",
+  "basedOnProduction": "v5.9",
   "notes": [
-    "Уточнения по предыдущему личному вопросу и текущий собеседник.",
-    "Подтвержденные фразы отдельных действий запоминаются на 180 дней отдельно для каждого профиля.",
-    "Короткие ответы на неизвестные команды и не состоявшиеся действия.",
-    "Groq и опциональный Cloudflare Workers AI; оба провайдера используют ограниченный общий таймаут. Gemini исключен из голосового помощника."
+    "Единственный провайдер голосового ИИ — Groq.",
+    "Резервный Cloudflare Workers AI удален; база D1 и инфраструктура Cloudflare не изменены.",
+    "Контекст, обучение, определение собеседника и локальные команды сохранены."
   ],
   "changes": [
-    "Contextual read-only followups",
-    "Profile-scoped hashed confirmed intent aliases",
-    "Local speaker status command",
-    "Bounded AI failover and shorter messages"
+    "Remove unused AI fallback",
+    "Keep existing local recognition and confirmed phrase learning",
+    "One bounded Groq request per AI classification"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

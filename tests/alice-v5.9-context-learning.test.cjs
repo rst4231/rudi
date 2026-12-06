@@ -31,27 +31,20 @@ test('local context and profile-scoped learning survive new voice sessions',asyn
  }finally{Extra.run=old;}
 });
 
-test('AI providers fail over on limit, invalid JSON and unknown intent',async()=>{
- for(const [first,env,expected] of [
-  ['limit',{GROQ_API_KEY:'fake',RUDI_ALICE_CF_ACCOUNT_ID:'a'.repeat(32),RUDI_ALICE_CF_API_TOKEN:'fake'},'cloudflare'],
-  ['invalid',{GROQ_API_KEY:'fake',RUDI_ALICE_CF_ACCOUNT_ID:'a'.repeat(32),RUDI_ALICE_CF_API_TOKEN:'fake'},'cloudflare'],
-  ['unknown',{GROQ_API_KEY:'fake',RUDI_ALICE_CF_ACCOUNT_ID:'a'.repeat(32),RUDI_ALICE_CF_API_TOKEN:'fake'},'cloudflare']
- ]){
+test('Groq is the only voice AI provider, regardless of other configured keys',async()=>{
+ const env={GROQ_API_KEY:'fake',GEMINI_API_KEY:'fake',ANTHROPIC_API_KEY:'fake',RUDI_ALICE_CF_ACCOUNT_ID:'a'.repeat(32),RUDI_ALICE_CF_API_TOKEN:'fake'};
+ for(const scenario of ['success','limit','invalid','unknown','network']){
   const calls=[];
   const result=await AI.classify('Нужно докупить молоко',{speaker:'Рустам',env,timeoutSignal:()=>undefined,fetchImpl:async url=>{
    calls.push(url);
-   if(calls.length===1){
-    if(first==='limit')return {ok:false,status:429};
-    return {ok:true,json:async()=>({choices:[{message:{content:first==='invalid'?'bad json':'{"op":"unknown"}'}}]})};
-   }
-   return {ok:true,json:async()=>({choices:[{message:{content:'{"op":"add","arg":"молоко"}'}}]})};
+   if(scenario==='network')throw Error('network');
+   if(scenario==='limit')return {ok:false,status:429};
+   return {ok:true,json:async()=>({choices:[{message:{content:scenario==='invalid'?'bad json':scenario==='unknown'?'{"op":"unknown"}':'{"op":"add","arg":"молоко"}'}}]})};
   }});
-  assert.equal(result.provider,expected);assert.equal(result.intent.command,'добавь молоко');assert.equal(calls.length,2);
+  assert.equal(calls.length,1);assert.match(calls[0],/api\.groq\.com/);
+  if(scenario==='success'){assert.equal(result.provider,'groq');assert.equal(result.intent.command,'добавь молоко');}
+  else assert.equal(result,null);
  }
-});
-
-test('Gemini is never called by the voice classifier, even if a key exists',async()=>{
- const calls=[];
- const result=await AI.classify('Нужно докупить молоко',{speaker:'Рустам',env:{GROQ_API_KEY:'fake',GEMINI_API_KEY:'fake'},timeoutSignal:()=>undefined,fetchImpl:async url=>{calls.push(url);return {ok:false,status:429};}});
- assert.equal(result,null);assert.equal(calls.length,1);assert.match(calls[0],/api\.groq\.com/);
+ const result=await AI.classify('Нужно докупить молоко',{speaker:'Рустам',env:{...env,GROQ_API_KEY:''},fetchImpl:async()=>{throw Error('Unexpected request')}});
+ assert.equal(result,null);
 });
