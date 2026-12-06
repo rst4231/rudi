@@ -1,19 +1,18 @@
 {
-  "current": "v5.6",
+  "current": "v5.7",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-06",
-  "basedOnProduction": "v5.5",
+  "basedOnProduction": "v5.6",
   "notes": [
-    "Короткое приветствие при запуске сохранено: «Привет! Кто со мной говорит?»",
-    "После определения собеседника возвращен вопрос «Что хочешь сделать или узнать?»",
-    "Обновлены обе инструкции."
+    "Выполненные дела в календаре партнера остаются в списке и зачеркнуты.",
+    "Личные дела по-прежнему без названия. Счетчики активных задач не изменены."
   ],
   "changes": [
-    "Restore follow-up question after identity confirmation",
-    "Preserve short launch greeting",
-    "Regression coverage"
+    "Include completed shared occurrences in partner monthly agenda only",
+    "Preserve completion status through privacy projection and cache",
+    "Strike through completed titles"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

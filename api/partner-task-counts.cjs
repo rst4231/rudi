@@ -107,13 +107,14 @@ function partnerCalendarRows(events,month,partner,shared){
  const result=[],seen=new Set(),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7),0)).getUTCDate();
  for(const event of Array.isArray(events)?events:[]){
   const date=String(event?.date||'');
-  if(!date.startsWith(month+'-')||!/^\d{4}-\d{2}-\d{2}$/.test(date)||+date.slice(-2)<1||+date.slice(-2)>last||event.completed||event.deleted||Number(event.status||0)!==0)continue;
+  if(!date.startsWith(month+'-')||!/^\d{4}-\d{2}-\d{2}$/.test(date)||+date.slice(-2)<1||+date.slice(-2)>last||event.deleted||(!event.completed&&Number(event.status||0)!==0))continue;
   if(event.responsible&&event.responsible!==partner)continue;
   if(shared&&(event.personal!==false||event.privateLocal||event.projectId!=='native-shared'))continue;
   const key=event.id||event.seriesId;
   if(key){const occurrence=String(key)+'@'+date;if(seen.has(occurrence))continue;seen.add(occurrence)}
   const startTime=event.allDay?'':calendarTime(event.startTime),endTime=startTime?calendarTime(event.endTime):'';
   const safe={date,startTime,endTime};
+  if(event.completed===true)safe.completed=true;
   if(shared){safe.title=String(event.title||'Совместное дело');safe.assigned=Boolean(event.responsible);}
   result.push(safe);
  }
@@ -125,7 +126,7 @@ async function partnerTaskCalendar(actor,options={}){
  const next=new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),1)).toISOString().slice(0,7);
  const source=partner==='Рустам'?rustamTasks(options):null;
  const months=await Promise.all([today.slice(0,7),next].map(async month=>{
-  const [personal,shared]=await Promise.allSettled([personalEvents(partner,month,now,options,source),occurrences(month,partner,options)]);
+  const [personal,shared]=await Promise.allSettled([personalEvents(partner,month,now,options,source),occurrences(month,partner,{...options,includeCompleted:true})]);
   return {month,privateAvailable:personal.status==='fulfilled',sharedAvailable:shared.status==='fulfilled',
    privateTasks:personal.status==='fulfilled'?partnerCalendarRows(personal.value,month,partner,false):[],
    sharedTasks:shared.status==='fulfilled'?partnerCalendarRows(shared.value,month,partner,true):[]};

@@ -48,7 +48,7 @@
     if(task.date!==date)continue;
     const start=normalize(task.startTime),end=start?normalize(task.endTime):'',hour=start?+start.slice(0,2):-1;
     const group=hour<0?'untimed':hour<12?'morning':hour<18?'day':'evening';
-    groups[group].push({title:privateTask?'Личное дело':String(task.title||'Совместное дело'),time:start+(end&&end!==start?'–'+end:''),privateTask});
+    groups[group].push({title:privateTask?'Личное дело':String(task.title||'Совместное дело'),time:start+(end&&end!==start?'–'+end:''),privateTask,completed:task.completed===true});
    }
   }
   for(const rows of Object.values(groups))rows.sort((a,b)=>a.time.localeCompare(b.time));
@@ -64,7 +64,7 @@
    return data?.work?.available!==false&&[current,next].every(m=>data?.calendar?.some(r=>r.month===m&&r.sharedAvailable===true&&r.privateAvailable===true));
   };
   const safeData=data=>{
-   const safeTime=row=>({date:row.date,startTime:row.startTime||'',endTime:row.endTime||''});
+   const safeTime=row=>({date:row.date,startTime:row.startTime||'',endTime:row.endTime||'',completed:row.completed===true});
    const calendar=(Array.isArray(data?.calendar)?data.calendar:[]).map(m=>({month:m.month,privateAvailable:m.privateAvailable===true,sharedAvailable:m.sharedAvailable===true,privateTasks:(m.privateTasks||[]).map(safeTime),sharedTasks:(m.sharedTasks||[]).map(row=>({...safeTime(row),title:String(row.title||'Совместное дело'),assigned:!!row.assigned}))}));
    const work=data?.work||{},days=(work.days||[]).map(d=>({date:d.date,working:d.working,events:(d.events||[]).map(row=>({allDay:!!row.allDay,startTime:row.startTime||'',endTime:row.endTime||''}))}));
    const together=new Map();
@@ -131,7 +131,7 @@
     const head=document.createElement('h4');head.textContent=label;section.append(head);
     if(!rows.length){const empty=document.createElement('p');empty.className='partner-calendar-empty';empty.textContent=!loaded?'…':detail.sharedAvailable&&detail.privateAvailable?'—':'Нет доступных дел';if(loaded&&detail.sharedAvailable&&detail.privateAvailable)empty.setAttribute('aria-label','Нет дел');section.append(empty)}
     for(const task of rows){
-     const row=document.createElement('div');row.className='partner-calendar-task';if(task.privateTask)row.classList.add('is-private');
+     const row=document.createElement('div');row.className='partner-calendar-task';if(task.privateTask)row.classList.add('is-private');if(task.completed)row.classList.add('is-completed');
      const name=document.createElement('span');name.textContent=task.title;row.append(name);
      if(task.time){const clock=document.createElement('time');clock.textContent=task.time;row.append(clock)}
      section.append(row);
@@ -494,7 +494,7 @@
   tile.classList.add('partner-profile-card');
   const viewer=document.body.dataset.rudiActor,expected=actor==='Диана'?'Рустам':'Диана';
   let storage=null;try{if(viewer===expected)storage=window.sessionStorage}catch(_){}
-  const plansCache=createPartnerPlansCache(actor,loadPlans,{storage,key:'rudi:partner-plans:v1:'+expected+':'+actor});
+  const plansCache=createPartnerPlansCache(actor,loadPlans,{storage,key:'rudi:partner-plans:v2:'+expected+':'+actor});
   function open(trigger){
    if(active)return;
    // Remove leftovers from a previously mounted profile before reusing Home's nodes.

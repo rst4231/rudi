@@ -46,3 +46,10 @@ test('partner plans cache deduplicates, stays fresh for five minutes, and retain
  fail=false;await cache.load();assert.equal(calls,3);
  time=Date.parse('2027-01-01T10:00:00Z');assert.equal(cache.read(),null);
 });
+
+
+test('partner agenda retains completed flags without revealing private titles',()=>{
+ const data={calendar:[{month:'2026-12',sharedAvailable:true,privateAvailable:true,sharedTasks:[{date:'2026-12-04',startTime:'09:00',title:'Готово',completed:true},{date:'2026-12-04',startTime:'10:00',title:'Еще нет'}],privateTasks:[{date:'2026-12-04',startTime:'11:00',title:'SECRET',completed:true}]}]};
+ const rows=ctx.partnerSelectedDay(data,'2026-12-04').groups.morning;
+ assert.deepEqual(Array.from(rows,r=>r.completed),[true,false,true]);assert.equal(rows[2].title,'Личное дело');assert.doesNotMatch(JSON.stringify(rows),/SECRET/);assert.match(s,/if\(task.completed\)row.classList.add\('is-completed'\)/);
+});

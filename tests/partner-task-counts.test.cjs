@@ -159,11 +159,13 @@ test('monthly partner tasks strictly redact private details and preserve shared 
  {id:'a',date:'2026-12-04',startTime:'12:00',title:'Вместе в магазин',personal:false,projectId:'native-shared'},
  {id:'b',date:'2026-12-04',startTime:'18:00',title:'Только партнёр',responsible:'Диана',personal:false,projectId:'native-shared'},
  {id:'c',date:'2026-12-04',title:'Чужое',responsible:'Рустам',personal:false,projectId:'native-shared'},
- {id:'d',date:'2026-12-04',title:'PRIVATE LEAK',personal:true,projectId:'native-shared'}]});
+ {id:'d',date:'2026-12-04',title:'PRIVATE LEAK',personal:true,projectId:'native-shared'},
+ {id:'done-shared',date:'2026-12-04',startTime:'21:00',title:'Завершено',personal:false,projectId:'native-shared',completed:true}]});
  const result=await f.partnerTaskCalendar('Рустам',{now:'2026-12-04T09:00:00Z'}),data=result.months[0];
  assert.deepEqual(result.months.map(m=>m.month),['2026-12','2027-01']);
- assert.deepEqual(data.privateTasks,[{date:'2026-12-04',startTime:'',endTime:''},{date:'2026-12-04',startTime:'09:30',endTime:'10:15'}]);
- assert.deepEqual(data.sharedTasks.map(x=>x.title),['Вместе в магазин','Только партнёр']);
+ assert.deepEqual(data.privateTasks,[{date:'2026-12-04',startTime:'',endTime:''},{date:'2026-12-04',startTime:'',endTime:'',completed:true},{date:'2026-12-04',startTime:'09:30',endTime:'10:15'}]);
+ assert.deepEqual(data.sharedTasks.map(x=>x.title),['Вместе в магазин','Только партнёр','Завершено']);
+ assert.equal(data.sharedTasks.at(-1).completed,true);
  assert.doesNotMatch(JSON.stringify(result),/СЕКРЕТ|SECRET|PRIVATE|private-id|Чужое/);
  await assert.rejects(()=>f.partnerTaskCalendar('Неизвестный',{now:'2026-12-04T09:00:00Z'}),/rudi-access-denied/);
 });

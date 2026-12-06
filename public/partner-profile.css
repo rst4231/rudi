@@ -837,3 +837,6 @@ html .partner-profile-page .partner-profile-layout .partner-today>.home-cycle-su
 html .partner-profile-page .partner-profile-layout .partner-today>.profile-supplement-intakes[hidden]{display:none!important}
 
 html:not([data-theme="dark"]) .partner-profile-page .partner-profile-layout>.profile-person-details>.partner-today{background:var(--health-bg)!important;border:1px solid var(--health-edge)!important;padding:14px!important;box-shadow:none!important}
+
+/* Completed items stay visible without exposing private task names. */
+.partner-profile-page .partner-calendar-task.is-completed>span{text-decoration:line-through;color:var(--pp-muted);-webkit-text-fill-color:var(--pp-muted)}
