@@ -1,21 +1,19 @@
 {
-  "current": "v5.4",
+  "current": "v5.5",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-05",
-  "basedOnProduction": "v5.3",
+  "createdAt": "2026-12-06",
+  "basedOnProduction": "v5.4",
   "notes": [
-    "Запоминание однозначных подтвержденных вариантов названий препаратов в профиле между разговорами.",
-    "Повторная проверка ID, имени, активности и уникальности перед применением сохраненного названия.",
-    "Срок памяти 365 дней; точные команды не создают дополнительных запросов.",
-    "Обновлены обе инструкции и тесты."
+    "Короткое приветствие при запуске голосового навыка: «Привет! Кто со мной говорит?»",
+    "После определения собеседника короткое подтверждение без дополнительного вопроса.",
+    "Обновлены обе инструкции."
   ],
   "changes": [
-    "Persistent per-profile confirmed supplement aliases",
-    "Revalidated uniqueness and active item identity",
-    "No AI or background calls",
-    "Regression tests"
+    "Single-question voice greeting",
+    "Short identity confirmation",
+    "Regression coverage"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

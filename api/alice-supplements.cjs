@@ -254,13 +254,13 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   if(intro&&secure(req,env)){
     if(speaker&&speaker!==intro){undoStack=[];lastAction=null;lastQuery=null;undoBarrier=false;}
     speaker=intro;
-    if(!pending||pending.phase==='work_context')return finish('Привет, '+speaker+'! Запомнил тебя на этот разговор. Что хочешь сделать или узнать?');
+    if(!pending||pending.phase==='work_context')return finish('Запомнил тебя, '+speaker+'.');
   }
   if(pending?.phase==='speaker_intro'){
     const identified=introActor(text)||(actorAnswer(text)?actorOf(text):'');
-    if(!identified)return finish('Сначала скажи, кто со мной говорит: Рустам или Диана?',pending);
+    if(!identified)return finish('Кто со мной говорит?',pending);
     speaker=identified;lastQuery=null;
-    return finish('Привет, '+speaker+'! Я запомнил тебя. Что хочешь сделать или узнать?');
+    return finish('Запомнил тебя, '+speaker+'.');
   }
   if(!secure(req,env))return finish('Эта команда пока недоступна на этом устройстве.');
   if(noAnswer(text)&&text!=='нет')return finish('Отменил.');
@@ -307,7 +307,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
   if(/^(?:отмена|отмени|не надо|забудь|стоп)$/u.test(text))return finish('Отменил.');
   async function undoRecent(count){
     if(undoBarrier)return finish('Последняя попытка ничего не изменила. Более ранние записи не трогал.');
-    if(!isActor(speaker))return finish('Сначала скажи, кто со мной говорит: Рустам или Диана.',{phase:'speaker_intro',actor:'',target:''});
+    if(!isActor(speaker))return finish('Кто со мной говорит?',{phase:'speaker_intro',actor:'',target:''});
     if(!undoStack.length)return finish('Нет недавних голосовых действий для отмены.');
     let undone=0,reason='';
     for(let i=0;i<count&&undoStack.length;i++){
@@ -345,7 +345,7 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
           const body=raw.trim();if(!body||/^(?:да|нет)$/u.test(norm(body)))return finish('Продиктуй само послание.',pending);
           return finish('Послание для '+(speaker==='Рустам'?'Дианы':'Рустама')+': «'+body+'». Отправить? Скажи да или нет.',{phase:'extra_confirm',actor:speaker,target:'',extra:{op:'message-add',text:body}});
         }
-        if(!speaker)return finish('Сначала скажи, кто со мной говорит: Рустам или Диана.',{phase:'speaker_intro',actor:'',target:''});
+        if(!speaker)return finish('Кто со мной говорит?',{phase:'speaker_intro',actor:'',target:''});
         const recipient=actorOf(text);
         if(recipient===speaker)return finish('Послание можно оставить только партнеру. Скажи: оставь послание '+(speaker==='Рустам'?'Диане':'Рустаму')+'.');
         return finish('Какое послание оставить '+(speaker==='Рустам'?'Диане':'Рустаму')+'? Продиктуй текст.',{phase:'extra_input',actor:speaker,target:'',extra:{op:'message-add'}});
@@ -580,7 +580,7 @@ async function handleAliceSupplement(req,options={}){
   if(!raw){
     if(req.body?.session?.new!==true)return null;
     if(!secure(req,options.env||process.env))return reply(req,'Эта команда пока недоступна на этом устройстве.',null);
-    const pending={phase:'speaker_intro',actor:'',target:''},response=reply(req,'Привет! Кто со мной говорит, Рустам или Диана?',pending);
+    const pending={phase:'speaker_intro',actor:'',target:''},response=reply(req,'Привет! Кто со мной говорит?',pending);
     if(key){const cache=options.dialogCache||createStrictRuntimeCache({namespace:'rudi-alice-dialog-v1',timeoutMs:850});try{await cache.set(key,{pending,speaker:'',lastQuery:null,lastAction:null,queue:[],messageId:number,response},{ttl:TTL});}catch(e){console.warn('RUDI_ALICE_INTRO_WRITE',String(e?.message||'error').slice(0,100));}}
     return response;
   }
@@ -657,7 +657,7 @@ async function handleAliceSupplement(req,options={}){
     }else{
       result=await handleSingle(subReq,{...options,now,dialogCache:bridge});
       if(!result&&options.shoppingAction){
-        if(!isActor(state.speaker)){result=reply(req,'Сначала скажи, кто со мной говорит: Рустам или Диана?',{phase:'speaker_intro',actor:'',target:''});state={...state,pending:{phase:'speaker_intro',actor:'',target:''}};dirty=true;queue=[];}
+        if(!isActor(state.speaker)){result=reply(req,'Кто со мной говорит?',{phase:'speaker_intro',actor:'',target:''});state={...state,pending:{phase:'speaker_intro',actor:'',target:''}};dirty=true;queue=[];}
         else answer=await options.shoppingAction(subReq,{chain:pieces.length>1||queue.length>0||step>0,actor:state.speaker,lastAction:actionStack(state).at(-1)||null,now});
       }
     }
