@@ -7716,6 +7716,48 @@
         return '☁️';
       }
 
+      function homeWeatherMonthExtreme(data,monthly,today){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(today))return null;
+        const month=today.slice(0,7),[year,monthNumber]=month.split('-').map(Number);
+        const end=new Date(Date.UTC(year,monthNumber,0)).toISOString().slice(0,10);
+        const days=new Map();
+        const add=(date,min,max)=>{
+          if(typeof date==='string'&&date.slice(0,7)===month&&date>=today&&date<=end&&Number.isFinite(min)&&Number.isFinite(max)&&min<=max)days.set(date,{min,max});
+        };
+        for(const row of monthly?.days||[])add(row.date,row.min,row.max);
+        const daily=data?.daily||{};
+        for(const [i,date] of (daily.time||[]).entries())add(date,daily.temperature_2m_min?.[i],daily.temperature_2m_max?.[i]);
+        const remaining=Number(end.slice(8))-Number(today.slice(8))+1;
+        if(days.size!==remaining||!days.has(today))return null;
+        if(days.size<2)return 'none';
+        const current=days.get(today),values=[...days.values()];
+        const cold=current.min===Math.min(...values.map(day=>day.min));
+        const warm=current.max===Math.max(...values.map(day=>day.max));
+        return cold&&warm?'both':cold?'cold':warm?'warm':'none';
+      }
+
+      const homeWeatherMonthRequests=new Map();
+      async function updateHomeWeatherMonthExtreme(data,summary){
+        if(!summary)return;
+        const today=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        let extreme=homeWeatherMonthExtreme(data,null,today);
+        if(extreme===null){
+          const city=data.location?.city;
+          if(!city||typeof window.RUDI_WEATHER?.getMonthly!=='function')return;
+          let cached=homeWeatherMonthRequests.get(city);
+          if(!cached||cached.date!==today||Date.now()-cached.at>=15*60*1000){
+            cached={date:today,at:Date.now(),promise:Promise.resolve().then(()=>window.RUDI_WEATHER.getMonthly({city})).catch(()=>null)};
+            homeWeatherMonthRequests.set(city,cached);
+          }
+          const monthly=await cached.promise;
+          extreme=homeWeatherMonthExtreme(data,monthly,today);
+        }
+        if(homeWeatherCurrent!==summary)return;
+        summary.monthExtreme=extreme;
+        const dashboardDate=document.getElementById('homeDashboardDate');
+        if(dashboardDate)renderHomeDashboardDateWeather(dashboardDate);
+      }
+
       function homeWeatherInlineLabel(){
         const temperature=homeWeatherCurrent?.temperature;
         const code=homeWeatherCurrent?.code;
@@ -7759,7 +7801,15 @@
         if(city)add(button,'home-hero-weather-city',city);
         const conditions=add(button,'home-hero-weather-conditions','');
         const temperature=Math.round(homeWeatherCurrent.temperature);
-        add(conditions,'home-hero-weather-temperature',homeWeatherEmoji(homeWeatherCurrent.code)+'\u00a0'+(temperature>0?'+':'')+temperature+'°');
+        const temperatureNode=add(conditions,'home-hero-weather-temperature',homeWeatherEmoji(homeWeatherCurrent.code)+'\u00a0'+(temperature>0?'+':'')+temperature+'°');
+        const extreme=homeWeatherCurrent.monthExtreme;
+        if(extreme==='cold'||extreme==='warm'||extreme==='both'){
+          const label=extreme==='both'?'Самая низкая и высокая температура оставшейся части месяца':extreme==='cold'?'Самый холодный день до конца месяца':'Самый тёплый день до конца месяца';
+          temperatureNode.classList.add('weather-temperature-chip',extreme==='cold'?'is-cold':'is-warm');
+          temperatureNode.style.cssText='border-radius:8px;color:#17243a;-webkit-text-fill-color:#17243a;font-weight:750;'+(extreme==='both'?'background:linear-gradient(110deg,#9bd3ff 0%,#ffe06b 100%);':'');
+          temperatureNode.title=label+' (по прогнозу)';
+          button.setAttribute('aria-label',button.getAttribute('aria-label')+'. '+label+' (по прогнозу)');
+        }
         if(Number.isFinite(homeWeatherCurrent.probability))
           add(conditions,'home-hero-weather-rain','☔\u00a0'+Math.round(homeWeatherCurrent.probability)+'%');
         if(Number.isFinite(homeWeatherCurrent.wind))
@@ -14390,7 +14440,10 @@
           homeWeatherCurrent=Number.isFinite(currentTemperature)&&Number.isFinite(currentWeatherCode)
             ?(window.RUDI_WEATHER?.currentSummary?.(data)||{temperature:currentTemperature,code:currentWeatherCode})
             :null;
-          if(homeWeatherCurrent)homeWeatherCurrent.city=window.RUDI_WEATHER.locations?.[data.location?.city]?.label||cfg?.city||'';
+          if(homeWeatherCurrent){
+            homeWeatherCurrent.city=window.RUDI_WEATHER.locations?.[data.location?.city]?.label||cfg?.city||'';
+            if(cfg?.enabled)void updateHomeWeatherMonthExtreme(data,homeWeatherCurrent).catch(()=>{});
+          }
           const dashboardDate=document.getElementById('homeDashboardDate');
           if(dashboardDate) renderHomeDashboardDateWeather(dashboardDate);
           renderHomeSunEvent();
