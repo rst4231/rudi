@@ -7727,9 +7727,7 @@
         for(const row of monthly?.days||[])add(row.date,row.min,row.max);
         const daily=data?.daily||{};
         for(const [i,date] of (daily.time||[]).entries())add(date,daily.temperature_2m_min?.[i],daily.temperature_2m_max?.[i]);
-        const remaining=Number(end.slice(8))-Number(today.slice(8))+1;
-        if(days.size!==remaining||!days.has(today))return null;
-        if(days.size<2)return 'none';
+        if(!days.has(today)||days.size<2)return 'none';
         const current=days.get(today),values=[...days.values()];
         const cold=current.min===Math.min(...values.map(day=>day.min));
         const warm=current.max===Math.max(...values.map(day=>day.max));
@@ -7741,7 +7739,16 @@
         if(!summary)return;
         const today=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
         let extreme=homeWeatherMonthExtreme(data,null,today);
-        if(extreme===null){
+        const apply=()=>{
+          if(homeWeatherCurrent!==summary)return;
+          summary.monthExtreme=extreme;
+          const dashboardDate=document.getElementById('homeDashboardDate');
+          if(dashboardDate)renderHomeDashboardDateWeather(dashboardDate);
+        };
+        apply();
+        const [year,month]=today.slice(0,7).split('-').map(Number);
+        const last=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
+        if(!(data.daily?.time||[]).includes(last)){
           const city=data.location?.city;
           if(!city||typeof window.RUDI_WEATHER?.getMonthly!=='function')return;
           let cached=homeWeatherMonthRequests.get(city);
@@ -7752,10 +7759,7 @@
           const monthly=await cached.promise;
           extreme=homeWeatherMonthExtreme(data,monthly,today);
         }
-        if(homeWeatherCurrent!==summary)return;
-        summary.monthExtreme=extreme;
-        const dashboardDate=document.getElementById('homeDashboardDate');
-        if(dashboardDate)renderHomeDashboardDateWeather(dashboardDate);
+        apply();
       }
 
       function homeWeatherInlineLabel(){
@@ -7806,7 +7810,7 @@
         if(extreme==='cold'||extreme==='warm'||extreme==='both'){
           const label=extreme==='both'?'Самая низкая и высокая температура оставшейся части месяца':extreme==='cold'?'Самый холодный день до конца месяца':'Самый тёплый день до конца месяца';
           temperatureNode.classList.add('weather-temperature-chip',extreme==='cold'?'is-cold':'is-warm');
-          temperatureNode.style.cssText='border-radius:8px;color:#17243a;-webkit-text-fill-color:#17243a;font-weight:750;'+(extreme==='both'?'background:linear-gradient(110deg,#9bd3ff 0%,#ffe06b 100%);':'');
+          temperatureNode.style.cssText='border-radius:8px;color:#17243a;-webkit-text-fill-color:#17243a;font-weight:750;background:'+(extreme==='both'?'linear-gradient(110deg,#9bd3ff 0%,#ffe06b 100%)':extreme==='cold'?'#9bd3ff':'#ffe06b')+';';
           temperatureNode.title=label+' (по прогнозу)';
           button.setAttribute('aria-label',button.getAttribute('aria-label')+'. '+label+' (по прогнозу)');
         }

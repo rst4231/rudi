@@ -1,19 +1,17 @@
 {
-  "current": "v5.10",
+  "current": "v5.11",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-06",
-  "basedOnProduction": "v5.9",
+  "createdAt": "2026-12-07",
+  "basedOnProduction": "v5.10",
   "notes": [
-    "Единственный провайдер голосового ИИ — Groq.",
-    "Резервный Cloudflare Workers AI удален; база D1 и инфраструктура Cloudflare не изменены.",
-    "Контекст, обучение, определение собеседника и локальные команды сохранены."
+    "Главная карточка использует те же доступные дни прогноза, что и календарь.",
+    "Обновление кэша приложения для отображения температурных рекордов."
   ],
   "changes": [
-    "Remove unused AI fallback",
-    "Keep existing local recognition and confirmed phrase learning",
-    "One bounded Groq request per AI classification"
+    "Align home weather extremes with forecast calendar",
+    "Refresh PWA cache"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
