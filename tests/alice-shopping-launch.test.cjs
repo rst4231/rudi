@@ -17,13 +17,14 @@ test('new Alice session with a spoken product reaches the products chat flow', (
   assert.equal(isAliceShoppingLaunch(req), false);
 });
 
-test('launch response asks for products and keeps Alice session open', () => {
+test('launch response asks who is speaking and keeps Alice session open', () => {
   assert.deepEqual(buildAliceShoppingLaunchResponse({ body: { version: '1.0' } }), {
     response: {
-      text: 'Какие продукты вы хотите добавить?',
-      tts: 'Какие продукты вы хотите добавить?',
+      text: 'Я здесь. Кто говорит и что сделать?',
+      tts: 'Я здесь. Кто говорит и что сделать?',
       end_session: false,
     },
+    session_state: { rudiSupplement: { phase: 'speaker_intro', actor: '', target: '' } },
     version: '1.0',
   });
 });
