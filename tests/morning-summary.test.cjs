@@ -447,3 +447,29 @@ test('Rustam sees his explicitly selected workplace in his morning summary',()=>
  assert.match(buildMorningSummary('Рустам',{tasks:[],rustamWorkplace:'home'}),/Ты сегодня работаешь дома/);
  assert.doesNotMatch(buildMorningSummary('Рустам',{tasks:[]}),/Ты сегодня работаешь (?:дома|в коворкинге)/);
 });
+
+test('monthly temperature alert follows calendar and appears for both actors without wash advice',()=>{
+ const {monthlyTemperatureExtreme}=require('../api/morning-summary.cjs');
+ const today='2026-12-07',dates=[today,'2026-12-08','2026-12-09'];
+ const daily=(mins,maxs)=>({daily:{time:dates,temperature_2m_min:mins,temperature_2m_max:maxs}});
+ assert.equal(monthlyTemperatureExtreme(daily([-1,-3,-5],[6,2,1]),null,today),'warm');
+ assert.equal(monthlyTemperatureExtreme(daily([-9,-3,-5],[0,2,1]),null,today),'cold');
+ assert.equal(monthlyTemperatureExtreme(daily([-9,-3,-5],[6,2,1]),null,today),'both');
+ assert.equal(monthlyTemperatureExtreme(daily([-1,-3,-5],[6,2,1]),{days:[{date:'2026-12-22',min:-8,max:9}]},today),'none');
+ assert.equal(monthlyTemperatureExtreme(daily([null,-3,-5],[6,2,1]),null,today),'none');
+ for(const actor of ['Рустам','Диана']){
+  for(const [extreme,pattern] of [['warm',/Сегодня самый тёплый день в месяце/],['cold',/Сегодня самый холодный день в месяце/]]){
+   const text=buildMorningSummary(actor,{tasks:[],environment:{weather:{monthExtreme:extreme}},carTasksToday:[{title:'Мойка машины'}]});
+   assert.match(text,pattern);assert.doesNotMatch(text,/Мойка машины|Мойка:/);
+  }
+  assert.doesNotMatch(buildMorningSummary(actor,{tasks:[],environment:{weather:{monthExtreme:'none'}}}),/самый (?:тёплый|холодный) день/);
+ }
+});
+test('morning weather loads monthly forecast once and retains available-day fallback',async()=>{
+ const {loadEnvironmentSnapshot}=require('../api/morning-summary.cjs');
+ let calls=0;
+ const options={now:new Date('2026-12-07T03:00:00Z'),readSmartHomeImpl:async()=>({}),getWeatherImpl:async()=>({current:{temperature_2m:3,weather_code:3},daily:{time:['2026-12-07','2026-12-08'],temperature_2m_min:[-1,-3],temperature_2m_max:[6,2],precipitation_sum:[0,0]}}),getMonthlyWeatherImpl:async()=>{calls++;return {days:[{date:'2026-12-29',min:-5,max:3}]}}};
+ assert.equal((await loadEnvironmentSnapshot(options)).weather.monthExtreme,'warm');
+ assert.equal(calls,1);
+ assert.equal((await loadEnvironmentSnapshot({...options,getMonthlyWeatherImpl:async()=>{throw Error('offline')}})).weather.monthExtreme,'warm');
+});

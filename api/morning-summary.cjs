@@ -21,6 +21,7 @@ const { readSharedTaskMetaState } = require('./shared-task-meta-store.cjs');
 const sharedNativeTasks = require('./shared-native-tasks.cjs');
 const { telegramSendMessage, escapeTelegramHtml } = require('./telegram-notifications.cjs');
 const { readSmartHomeSnapshot } = require('./smart-home-client.cjs');
+const { getWeather, getMonthlyWeather, createWeatherService, createMonthlyWeatherService } = require('./weather.cjs');
 const { loadCarTasks, serviceScheduleForMileage } = require('./car-client.cjs');
 const { readCarState } = require('./car-store.cjs');
 const { readUiPreferences } = require('./ui-preferences-store.cjs');
@@ -315,6 +316,31 @@ function tyreAdviceForWeather(weather) {
   return 'Температура около порога +7°C — с переобувкой лучше ориентироваться на устойчивые значения выше или ниже +7°C.';
 }
 
+function monthlyTemperatureExtreme(data, monthly, today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return 'none';
+  const days = new Map(), month = today.slice(0,7);
+  const add = (date,min,max) => {
+    if (typeof date === 'string' && date.slice(0,7) === month && date >= today &&
+        Number.isFinite(min) && Number.isFinite(max) && min <= max) days.set(date,{min,max});
+  };
+  for (const row of monthly?.days || []) add(row.date,row.min,row.max);
+  const daily = data?.daily || {};
+  for (const [i,date] of (daily.time || []).entries()) add(date,daily.temperature_2m_min?.[i],daily.temperature_2m_max?.[i]);
+  const current = days.get(today), values = [...days.values()];
+  if (!current || values.length < 2) return 'none';
+  const cold = current.min === Math.min(...values.map(day=>day.min));
+  const warm = current.max === Math.max(...values.map(day=>day.max));
+  return cold && warm ? 'both' : cold ? 'cold' : warm ? 'warm' : 'none';
+}
+
+function monthlyTemperatureSummary(weather) {
+  const extreme = weather?.monthExtreme;
+  const lines = [];
+  if (extreme === 'warm' || extreme === 'both') lines.push('☀️ <b>Сегодня самый тёплый день в месяце</b>');
+  if (extreme === 'cold' || extreme === 'both') lines.push('❄️ <b>Сегодня самый холодный день в месяце</b>');
+  return lines.length ? lines.join('\n') + '\nПо доступному прогнозу до конца месяца.' : '';
+}
+
 async function loadEnvironmentSnapshot(options = {}) {
   if (typeof options.loadEnvironmentImpl === 'function') {
     return options.loadEnvironmentImpl(options);
@@ -329,11 +355,19 @@ async function loadEnvironmentSnapshot(options = {}) {
 
   const weatherPromise = (async () => {
     try {
-      const fetchImpl = options.weatherFetchImpl || globalThis.fetch;
-      const url = 'https://api.open-meteo.com/v1/forecast?latitude=59.9386&longitude=30.3141&current=temperature_2m,weather_code&daily=temperature_2m_min,temperature_2m_max,precipitation_sum&forecast_days=7&timezone=Europe%2FMoscow';
-      const response = await fetchImpl(url, { cache:'no-store' });
-      if (!response.ok) throw new Error('weather-http-' + response.status);
-      const data = await response.json();
+      const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
+      const today = moscowDateKey(now);
+      const forecast = options.weatherFetchImpl ? createWeatherService({fetchImpl:options.weatherFetchImpl,now:()=>now.getTime()}) : getWeather;
+      const monthlyForecast = options.weatherFetchImpl ? createMonthlyWeatherService({fetchImpl:options.weatherFetchImpl,now:()=>now.getTime()}) : getMonthlyWeather;
+      const data = await (options.getWeatherImpl || forecast)();
+      const [year,month] = today.slice(0,7).split('-').map(Number);
+      const last = new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
+      let monthly = null;
+      if (!(data.daily?.time || []).includes(last)) {
+        try { monthly = await (options.getMonthlyWeatherImpl || monthlyForecast)(); }
+        catch (_) { /* Same available-days fallback as the forecast calendar. */ }
+      }
+      const monthExtreme = monthlyTemperatureExtreme(data,monthly,today);
       const mins = (data.daily?.temperature_2m_min || []).map(Number).filter(Number.isFinite);
       const maxs = (data.daily?.temperature_2m_max || []).map(Number).filter(Number.isFinite);
       const means = mins.map((min,index) => (min + Number(maxs[index])) / 2).filter(Number.isFinite);
@@ -353,6 +387,7 @@ async function loadEnvironmentSnapshot(options = {}) {
         avgMean: means.length ? means.reduce((a,b)=>a+b,0) / means.length : null,
         precipitationSum: precipitation.length ? precipitation.reduce((a,b)=>a+b,0) : 0,
         daily,
+        monthExtreme,
       };
     } catch (error) {
       console.warn('RUDI_MORNING_WEATHER_WARN', String(error?.message || error));
@@ -507,6 +542,9 @@ function buildMorningSummary(actor, data = {}) {
   const blocks = [
     '☀️ <b>' + actor + ', доброе утро</b>\n' + escapeTelegramHtml(String(data.dateLabel || '')) + (data.moonPhaseLabel ? ' · ' + escapeTelegramHtml(String(data.moonPhaseLabel)) : ''),
   ];
+
+  const temperatureSummary = monthlyTemperatureSummary(data.environment?.weather);
+  if (temperatureSummary) blocks.push(temperatureSummary);
 
   if (actor === 'Рустам') {
     if (data.rustamWorkplace === 'coworking') blocks.push('💼 Ты сегодня работаешь в коворкинге');
@@ -717,8 +755,6 @@ async function collectMorningData(options = {}) {
     products,
     feed,
     environment,
-    carTasksToday,
-    carState,
     holidays,
     obligationsByActor,
     luluMorning,
@@ -733,8 +769,6 @@ async function collectMorningData(options = {}) {
     (options.readProductsImpl || readProductList)(options).catch(() => ({ items: [] })),
     (options.readFeedImpl || readFeedSnapshot)({ ...options, now }).catch(() => ({ sections: {} })),
     loadEnvironmentSnapshot({ ...options, now }).catch(() => ({ home:null, weather:null })),
-    loadTodayCarTasks({ ...options, now }).catch(() => []),
-    loadMorningCarState({ ...options, now }).catch(() => null),
     loadTodayHolidays({ ...options, now }).catch(() => []),
     loadDueObligationsByActor({ ...options, now }).catch(() => ({ 'Рустам':[], 'Диана':[] })),
     loadLuluIntakes(date,'morning',options).catch(()=>[]),
@@ -758,8 +792,8 @@ async function collectMorningData(options = {}) {
     productCount: Array.isArray(products?.items) ? products.items.length : 0,
     feedLines: feedSummaryLines(feed, date),
     environment: environment || {home:null,weather:null},
-    carTasksToday: Array.isArray(carTasksToday) ? carTasksToday : [],
-    carState: carState && typeof carState === 'object' ? carState : null,
+    carTasksToday: [],
+    carState: null,
     obligationsByActor: obligationsByActor && typeof obligationsByActor === 'object' ? obligationsByActor : { 'Рустам':[], 'Диана':[] },
   };
 }
@@ -893,6 +927,8 @@ module.exports = {
   shortTyreAdvice,
   shortCarRecommendations,
   loadTodayHolidays,
+  monthlyTemperatureExtreme,
+  monthlyTemperatureSummary,
   loadEnvironmentSnapshot,
   loadTodayCarTasks,
   loadMorningCarState,

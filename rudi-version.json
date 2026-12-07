@@ -1,17 +1,17 @@
 {
-  "current": "v5.11",
+  "current": "v5.12",
   "versionBranch": "release/rudi-alice-context",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-07",
-  "basedOnProduction": "v5.10",
+  "basedOnProduction": "v5.11",
   "notes": [
-    "Главная карточка использует те же доступные дни прогноза, что и календарь.",
-    "Обновление кэша приложения для отображения температурных рекордов."
+    "Утренняя сводка сообщает о самых тёплых и холодных днях по прогнозу до конца месяца.",
+    "Убрана загрузка данных автомобиля для утренней сводки."
   ],
   "changes": [
-    "Align home weather extremes with forecast calendar",
-    "Refresh PWA cache"
+    "Morning monthly temperature records",
+    "Remove unused morning car data"
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

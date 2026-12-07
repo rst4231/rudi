@@ -70,4 +70,4 @@ async function handleWeatherRequest(req, res) {
     return res.status(503).json({error: 'Weather temporarily unavailable'});
   }
 }
-module.exports = {createMonthlyWeatherService, createWeatherService, getWeather, handleWeatherRequest, normalizeForecast};
+module.exports = {createMonthlyWeatherService, createWeatherService, getWeather, getMonthlyWeather:monthlyServices.spb, handleWeatherRequest, normalizeForecast};
