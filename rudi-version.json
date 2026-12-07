@@ -1,17 +1,15 @@
 {
-  "current": "v5.11",
-  "versionBranch": "release/rudi-alice-context",
+  "current": "v5.12",
+  "versionBranch": "feature/products-copy-all-20261207",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-07",
-  "basedOnProduction": "v5.10",
+  "basedOnProduction": "v5.11",
   "notes": [
-    "Главная карточка использует те же доступные дни прогноза, что и календарь.",
-    "Обновление кэша приложения для отображения температурных рекордов."
+    "Кнопка копирования всей корзины одной строкой через запятую. Работает с текущим локальным списком, без новых запросов к серверу."
   ],
   "changes": [
-    "Align home weather extremes with forecast calendar",
-    "Refresh PWA cache"
+    "Add copy-all button to shopping basket using existing iOS clipboard fallback."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

@@ -21181,6 +21181,25 @@
         }
       }
 
+      function productsCopyLine(items){
+        return (Array.isArray(items)?items:[]).map(item=>String(item?.text||'').replace(/\s+/g,' ').trim()).filter(Boolean).join(', ');
+      }
+
+      async function copyAllProducts(button){
+        const value=productsCopyLine(window.RUDI_PRODUCTS_CURRENT?.items);
+        if(!value||button.disabled)return;
+        const label=button.querySelector('span');
+        const copied=await copySmartSaveText(value);
+        if(label)label.textContent=copied?'Скопировано':'Не удалось';
+        button.classList.toggle('copied',copied);
+        clearTimeout(button._copyAllReset);
+        button._copyAllReset=setTimeout(()=>{
+          if(label)label.textContent='Копировать всё';
+          button.classList.remove('copied');
+        },1600);
+        try{tg?.HapticFeedback?.notificationOccurred?.(copied?'success':'error')}catch(_){}
+      }
+
       function productIconButton(label,svg){
         const button=document.createElement('button');
         button.type='button';
@@ -21201,6 +21220,8 @@
         const unchanged=renderSignature===latestProductsRenderSignature;
         latestProductsRenderSignature=renderSignature;
         window.RUDI_PRODUCTS_CURRENT={items,history};
+        const copyAll=document.getElementById('productsCopyAll');
+        if(copyAll)copyAll.disabled=!productsCopyLine(items);
         window.dispatchEvent(new Event('rudi-products-update'));
         const previousProductCount=homeDashboardState.productCount;
         homeDashboardState.productCount=items.length;
@@ -22411,6 +22432,11 @@
         const recoveryText=document.getElementById('productsRecoveryText');
         const historyToggle=document.getElementById('productsHistoryToggle');
         if(!form||!input||!add||!boughtAll) return;
+        const copyAll=document.getElementById('productsCopyAll');
+        if(copyAll){
+          copyAll.disabled=!productsCopyLine(window.RUDI_PRODUCTS_CURRENT?.items);
+          copyAll.addEventListener('click',()=>copyAllProducts(copyAll));
+        }
         boughtAll.textContent=currentActor==='Диана'?'Купила':'Купил';
 
         historyToggle?.addEventListener('click',()=>{
