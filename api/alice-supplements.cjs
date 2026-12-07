@@ -638,6 +638,15 @@ async function handleAliceSupplement(req,options={}){
   }
   const client=req.body.session.new===true?{}:(req.body?.state?.session||{});
   if(!state){const pending=validPending(client.rudiSupplement);state={pending:pending?.phase==='extra_confirm'||pending?.phase==='supplement_confirm'||pending?.supplementPin?{phase:'speaker_intro',actor:'',target:''}:pending,speaker:isActor(client.rudiSpeaker)?client.rudiSpeaker:'',lastQuery:queryContext(client.rudiQuery)};}
+  // A name plus an instruction is a single turn only while identifying the speaker.
+  if(validPending(state.pending)?.phase==='speaker_intro'){
+    const match=canonicalSpeech(raw).match(/^(?:(?:это я|это|я|говорит|с тобой говорит)\s+)?(рустам|rustam|диана|diana)(?=$|[\s,.:;!?—–-])[\s,.:;!?—–-]*(.*)$/isu);
+    const command=match?.[2]?.trim().replace(/^и\s+/iu,'').trim();
+    if(command&&norm(command)&&! /^(?:или|и)\s+(?:рустам|rustam|диана|diana)(?:\s|$)/iu.test(match[2].trim())&&!/^(?:рустам|rustam|диана|diana)$/iu.test(norm(command))){
+      state={...state,speaker:actorOf(match[1]),pending:null,confirmation:null,aiProposal:null,queue:[],lastQuery:null,lastAction:null,undoStack:[],undoBarrier:false};
+      raw=command;dirty=true;
+    }
+  }
   const helpPending=validPending(state.pending);
   const helpDictation=helpPending?.phase==='extra_input'&&['note-add','message-add'].includes(helpPending.extra?.op);
   if(!helpDictation&&speakerQuestion(raw)){
