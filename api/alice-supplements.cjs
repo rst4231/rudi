@@ -64,9 +64,21 @@ function commandOf(text){
   const s=norm(text).replace(/^(?:пожалуйста |алиса |руди )+/u,'');
   return /^(?:отметь(?:те)?|отметить|зафиксируй(?:те)?)(?: |$)|^(?:я )?(?:выпил[аи]?|принял[аи]?)(?: |$)|^запиши(?:те)? (?:прием|бад|(?:что )?(?:я )?(?:выпил[аи]?|принял[аи]?))(?: |$)/u.test(s);
 }
+// Normalize explicit vitamin identifiers, not dosage or arbitrary numbers.
+const VITAMIN_NUMBERS={один:'1',два:'2',три:'3',четыре:'4',пять:'5',шесть:'6',семь:'7',восемь:'8',девять:'9',десять:'10',одиннадцать:'11',двенадцать:'12'};
+const VITAMIN_LETTERS={б:'b',бэ:'b',би:'b',в:'b',вэ:'b',ве:'b',b:'b',д:'d',дэ:'d',ди:'d',d:'d',к:'k',ка:'k',кей:'k',k:'k'};
 function nameKey(s){
-  const cleaned=norm(s).replace(/(?:^| )(?:эль|эл|л|l) (?:теанин[ау]?|theanine)(?= |$)/gu,' l теанин').replace(/(?:^| )l theanine(?= |$)/gu,' l теанин').replace(/(?:^| )theanine(?= |$)/gu,' теанин').replace(/(?:^| )zoloft(?= |$)/gu,' золофт').trim();
-  return cleaned.split(' ').map(w=>w.replace(/^магни(?:й|я|ю|ем)$/u,'магний').replace(/^теанин(?:а|у|ом)?$/u,'теанин').replace(/^золофт(?:а|у|ом)?$/u,'золофт').replace(/^витамин(?:а|у|ом)?$/u,'витамин').replace(/^омег[ау]$/u,'омега').replace(/^д(?=\d*$)/u,'d').replace(/^б(?=\d+$)/u,'b')).join(' ');
+  const cleaned=norm(s)
+    .replace(/(?:^| )(бэ|би|вэ|ве|б|в|b|дэ|ди|д|d|кей|ка|к|k) *(1[012]|[1-9]|одиннадцать|двенадцать|десять|четыре|восемь|девять|шесть|семь|пять|три|два|один)(?= |$)/gu,(_m,l,n)=>' '+VITAMIN_LETTERS[l]+(VITAMIN_NUMBERS[n]||n))
+    .replace(/(?:^| )(?:витамин(?:а|у|ом)?|vitamin) (?:с|си|цэ|ц|c)(?= |$)/gu,' c')
+    .replace(/(?:^| )(?:витамин(?:а|у|ом)?|vitamin) (?=[bdk]\d+(?: |$))/gu,' ')
+    .replace(/(?:^| )(?:омег[ау]|omega) (?:три|3)(?= |$)/gu,' омега 3')
+    .replace(/(?:^| )(?:эль|эл|л|l) (?:теанин(?:а|у|ом)?|theanine)(?= |$)/gu,' l теанин')
+    .replace(/(?:^| )theanine(?= |$)/gu,' теанин')
+    .replace(/(?:^| )zoloft(?= |$)/gu,' золофт')
+    .replace(/(?:^| )железо (?:с )?(?:витамином )?(?:c|с|си|цэ)(?= |$)/gu,' железо c')
+    .replace(/(?:^| )(d3|железо) плюс (k2|c)(?= |$)/gu,' $1 $2').trim().replace(/\s+/g,' ');
+  return cleaned.split(' ').map(w=>w.replace(/^магни(?:й|я|ю|ем)$/u,'магний').replace(/^теанин(?:а|у|ом)?$/u,'теанин').replace(/^золофт(?:а|у|ом)?$/u,'золофт').replace(/^(атаракс|бринтеликс|ламотриджин|колофорт|триптофан|креатин|нобен|тирозин)(?:а|у|ом|е)?$/u,'$1').replace(/^витамин(?:а|у|ом)?$/u,'витамин').replace(/^омег[ау]$/u,'омега').replace(/^д(?=\d*$)/u,'d').replace(/^б(?=\d+$)/u,'b')).join(' ');
 }
 function matchItems(items,query){
   const q=nameKey(query);if(!q)return [];
@@ -79,7 +91,20 @@ function matchItems(items,query){
   });
 }
 // Conservative local spelling/brand lookup. Never auto-record a guessed medicine.
-const SUPPLEMENT_ALIASES=[/^(?:з[оа]л[оа]фт|з[оа]л[оа]вт|аллофт|алофт|з[оа]л[оа]г|золофт[ау]|zoloft|сертралин[ау]?|серталин[ау]?|сертролин[ау]?|sertraline|sertralin)$/u];
+const SUPPLEMENT_ALIASES=[
+ /^(?:з[оа]л[оа]фт|з[оа]л[оа]вт|аллофт|алофт|з[оа]л[оа]г|золофт[ау]|zoloft|сертралин[ау]?|серталин[ау]?|сертролин[ау]?|sertraline|sertralin)$/u,
+ /^(?:атаракс|аторакс|атараксс|атарак|atarax)$/u,
+ /^(?:бринтеликс|бринтелликс|брентеликс|брентелликс|бринтиликс|бринтэликс|бринтелекс|brintellix)$/u,
+ /^(?:ламотриджин|ламотригин|ламотриджен|ламотрежин|ламотреджин|lamotrigine)$/u,
+ /^(?:колофорт|калофорт|колофорд|калофорд|colofort)$/u,
+ /^(?:триптофан|трептофан|триптафан|триптофон|tryptophan)$/u,
+ /^(?:креатин|криатин|креотин|креатен|creatine)$/u,
+ /^(?:теанин|тианин|теонин|тионин|теянин|тиянин|theanine)$/u,
+ /^(?:магний|магнии|магни|магней|magnesium)$/u,
+ /^(?:нобен|набен|нобэн|noben)$/u,
+ /^(?:тирозин|терозин|тиразин|тирозен|tyrosine)$/u,
+ /^(?:рыбий|рыбный|рыбьи|рыбьего)$/u
+];
 function aliasGroup(word){return SUPPLEMENT_ALIASES.findIndex(re=>re.test(word));}
 function editDistance(a,b){
   let row=Array.from({length:b.length+1},(_,i)=>i);
@@ -236,7 +261,15 @@ function sessionKey(req){
   return createHash('sha256').update(JSON.stringify([String(s.skill_id||''),id,String(s.application?.application_id||s.user_id||'')])).digest('hex');
 }
 function splitTargets(text){
-  return String(text||'').split(/\s*(?:[,;]+|\s+(?:и|плюс)\s+)\s*/u).map(targetOf).filter(Boolean).slice(0,12);
+  const parts=String(text||'').split(/\s*([,;]+|\s+(?:и|плюс)\s+)\s*/u),out=[];
+  for(let i=0;i<parts.length;i+=2){
+    const target=targetOf(parts[i]);if(!target)continue;
+    const prev=out.at(-1),left=nameKey(prev),right=nameKey(target);
+    // Explicit plus in a known compound name is not a second intake command.
+    if(norm(parts[i-1])==='плюс'&&((left==='d3'&&right==='k2')||(left==='железо'&&right==='c'))){out[out.length-1]=prev+' '+target;continue;}
+    out.push(target);
+  }
+  return out.slice(0,12);
 }
 function fastingCommand(text){
   const s=stripActor(text).replace(/^(?:пожалуйста |алиса |руди )+/u,'').replace(/^(?:я )/u,'').trim();
