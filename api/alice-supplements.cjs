@@ -79,7 +79,7 @@ function matchItems(items,query){
   });
 }
 // Conservative local spelling/brand lookup. Never auto-record a guessed medicine.
-const SUPPLEMENT_ALIASES=[/^(?:з[оа]л[оа]фт|з[оа]л[оа]вт|аллофт|алофт|золофт[ау]|zoloft|сертралин[ау]?|серталин[ау]?|сертролин[ау]?|sertraline|sertralin)$/u];
+const SUPPLEMENT_ALIASES=[/^(?:з[оа]л[оа]фт|з[оа]л[оа]вт|аллофт|алофт|з[оа]л[оа]г|золофт[ау]|zoloft|сертралин[ау]?|серталин[ау]?|сертролин[ау]?|sertraline|sertralin)$/u];
 function aliasGroup(word){return SUPPLEMENT_ALIASES.findIndex(re=>re.test(word));}
 function editDistance(a,b){
   let row=Array.from({length:b.length+1},(_,i)=>i);
