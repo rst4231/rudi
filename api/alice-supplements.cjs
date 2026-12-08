@@ -8,10 +8,12 @@ const {workIntent,workFollowup,runAliceWork}=require('./alice-work.cjs');
 const {taskIntent,findTasks,finishTask}=require('./alice-shared-tasks.cjs');
 const Extra=require('./alice-extra-actions.cjs');
 const VoiceAI=require('./alice-ai-intent.cjs');
+const WALK_TOILET_PROMPT='Писала или какала?';
 function walkIntent(text){
   const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
   if(/^(?:кто|когда|где|сколько|зачем|почему|была|был|будет|нужно|надо|пора|не|купи|купить|удали|убери)(?: |$)/u.test(s))return false;
   if(/^(?:я )?(?:уже )?погулял[аи]?$/u.test(s))return true;
+  if(/^(?:отметь|отметить) прогулку$/u.test(s))return true;
   if(/(?:^| )(?:не|завтра|послезавтра|буду|надо|нужно|хочу)(?: |$)/u.test(s))return false;
   return /(?:^| )(?:лулу|lulu)(?: |$)/u.test(s)&&/(?:^| )(?:прогулк[ауи]|погулял[аи]?|гулял[аи]?|выгулял[аи]?|выгул|выгуляли)(?: |$)/u.test(s)&&(/^(?:отметь|отметить|запиши|записать|добавь|добавить|зафиксируй)(?: |$)/u.test(s)||/(?:^| )(?:погулял[аи]?|гулял[аи]?|выгулял[аи]?)(?: |$)/u.test(s));
 }
@@ -448,9 +450,9 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
     if(!walk&&pending.phase==='walk_actor'&&actor&&!speaker)speaker=actor;
     if(!actor)return finish('Кто гулял с Лулу, Рустам или Диана?',{phase:'walk_actor',actor:'',target:''});
     const next={phase:'walk_toilet',actor,target:''};
-    if(walk||pending.phase==='walk_actor')return finish('Лулу писала или какала? Можно ответить: писала и какала.',next);
+    if(walk||pending.phase==='walk_actor')return finish(WALK_TOILET_PROMPT,next);
     const toilet=toiletAnswer(text);
-    if(!toilet)return finish('Скажи: писала, какала или и то и другое. Можно сказать отмена.',next);
+    if(!toilet)return finish(WALK_TOILET_PROMPT,next);
     if(!toilet.peed&&!toilet.pooped)return finish('Прогулку без туалета пока нельзя отметить в журнале. Отменил.');
     try{
       const offlineOperationId=key&&number!==null?'alice-walk-v2-'+key.slice(0,40)+'-'+number:undefined;
