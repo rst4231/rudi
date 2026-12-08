@@ -8,7 +8,7 @@ const {workIntent,workFollowup,runAliceWork}=require('./alice-work.cjs');
 const {taskIntent,findTasks,finishTask}=require('./alice-shared-tasks.cjs');
 const Extra=require('./alice-extra-actions.cjs');
 const VoiceAI=require('./alice-ai-intent.cjs');
-const WALK_TOILET_PROMPT='Писала или какала?';
+const WALK_TOILET_PROMPT='Она писала или какала?';
 function walkIntent(text){
   const s=String(text||'').replace(/^(?:(?:алиса|руди|пожалуйста) )+/u,'').trim();
   if(/^(?:кто|когда|где|сколько|зачем|почему|была|был|будет|нужно|надо|пора|не|купи|купить|удали|убери)(?: |$)/u.test(s))return false;
@@ -655,6 +655,9 @@ function blocksQueue(p){return !!p&&p.phase!=='work_context';}
 async function handleAliceSupplement(req,options={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
   let raw=String(req.body.request.original_utterance||req.body.request.command||'').trim();
+  // Some Alice requests retain the spoken wake word and comma in the raw text.
+  const unprefixedWalk=raw.replace(/^(?:алиса|руди)[, ]+\s*/iu,'');
+  if(unprefixedWalk!==raw&&walkIntent(norm(unprefixedWalk)))raw=unprefixedWalk;
   const now=options.now??Date.now(),key=sessionKey(req),number=req.body?.session?.message_id;
   if(!raw){
     if(req.body?.session?.new!==true)return null;

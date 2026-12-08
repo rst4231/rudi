@@ -25,8 +25,8 @@ test('the Alice walk command asks the short question and still accepts both outc
   const {say,writes}=dialogue();
   await say('');
   await say('Рустам');
-  assert.equal(await say('отметь прогулку Лулу'),'Писала или какала?');
-  assert.equal(await say('не расслышал'),'Писала или какала?');
+  assert.equal(await say('Алиса, отметь прогулку с Лулу'),'Она писала или какала?');
+  assert.equal(await say('не расслышал'),'Она писала или какала?');
   assert.equal(writes.length,0);
   assert.match(await say('писала и какала'),/Прогулка Лулу отмечена/);
   assert.deepEqual(writes,[{actor:'Рустам',peed:true,pooped:true}]);
@@ -36,10 +36,13 @@ test('bare walk command works and keeps single-outcome and no-outcome behavior',
   const {say,writes}=dialogue();
   await say('');
   await say('Диана');
-  assert.equal(await say('отметь прогулку'),'Писала или какала?');
+  assert.equal(await say('отметь прогулку'),'Она писала или какала?');
   assert.match(await say('какала'),/Прогулка Лулу отмечена/);
   assert.deepEqual(writes,[{actor:'Диана',peed:false,pooped:true}]);
-  assert.equal(await say('отметь прогулку'),'Писала или какала?');
+  assert.equal(await say('отметь прогулку с Лулу'),'Она писала или какала?');
+  assert.match(await say('писала'),/Прогулка Лулу отмечена/);
+  assert.deepEqual(writes[1],{actor:'Диана',peed:true,pooped:false});
+  assert.equal(await say('отметь прогулку'),'Она писала или какала?');
   assert.match(await say('ни то ни другое'),/Отменил/);
-  assert.equal(writes.length,1);
+  assert.equal(writes.length,2);
 });
