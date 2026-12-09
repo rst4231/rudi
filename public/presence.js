@@ -6,7 +6,7 @@
  const MIN_REQUEST_GAP_MS=10000;
  const ACTIVE_WINDOW_MS=110000;
  let timer=0,busy=false,lastResponse=0,lastAttempt=null;
- const EDGE_URL='https://rudi-presence.cpateammail.workers.dev/presence';
+ const EDGE_URL='https://rudi-presence.rudi-services.workers.dev/presence';
  let edge=null,edgeActor='',edgeRetryAt=0;
  function resetEdge(){edge=null;edgeActor='';edgeRetryAt=0;}
  async function presenceRequest(url,init,ms){
