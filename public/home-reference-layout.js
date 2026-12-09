@@ -408,7 +408,11 @@ function mountRecap(){
   if(offHome&&open){open=false;paint()}
   if(seen()&&!open){
     const question=document.getElementById('dailyQuestionTile');
-    if(question?.parentElement===host){if(question.nextElementSibling!==root)question.after(root)}
+    if(question?.parentElement===host){
+      const next = question.nextElementSibling;
+      const anchor = next?.id === 'rudiWinterTree' ? next : question;
+      if(anchor.nextElementSibling!==root)anchor.after(root);
+    }
     else if(host.lastElementChild!==root)host.append(root);
   }else if(!seen()&&host.firstElementChild!==root)host.prepend(root);
   else if(root.parentElement!==host)host.append(root);
