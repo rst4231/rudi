@@ -1,15 +1,15 @@
 {
-  "current": "v5.17",
-  "versionBranch": "fix/winter-tree-transparent-20261209",
+  "current": "v5.18",
+  "versionBranch": "fix/winter-tree-contact-shadows-20261209",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-09",
-  "basedOnProduction": "v5.16",
+  "basedOnProduction": "v5.17",
   "notes": [
-    "Ёлка теперь на прозрачном фоне и выглядит естественно в светлой и тёмной темах."
+    "У ёлки и подарков появились мягкие тени без отдельной фоновой подложки."
   ],
   "changes": [
-    "Remove independent tree backdrop so the active theme shows through."
+    "Add theme-aware local contact shadows under trunk and gifts."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
