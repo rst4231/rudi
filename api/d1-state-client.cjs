@@ -10,7 +10,7 @@ function withD1ReadCoalescing(handler) {
     return scopedD1Reads.getStore()?invoke():scopedD1Reads.run(new Map(),invoke);
   };
 }
-const DEFAULT_D1_API_URL='https://rudi-db-api.cpateammail.workers.dev';
+const DEFAULT_D1_API_URL='https://rudi-db-api.rudi-services.workers.dev';
 const DEFAULT_TIMEOUT_MS=5000;
 const DEFAULT_READ_TIMEOUT_MS=6500;
 
