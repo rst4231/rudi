@@ -32,8 +32,8 @@ function createTimeoutSignal(timeoutMs){
 function createD1StateClient(options={}){
   const env=options.env||process.env;
   const fetchImpl=options.fetchImpl||globalThis.fetch;
-  const baseUrl=cleanText(options.baseUrl||env.RUDI_D1_API_URL||DEFAULT_D1_API_URL).replace(/\/+$/,'');
-  const secret=cleanText(options.secret||env.RUDI_API_SECRET);
+  const baseUrl=cleanText(options.baseUrl||env.RUDI_PERSONAL_D1_API_URL||env.RUDI_D1_API_URL||DEFAULT_D1_API_URL).replace(/\/+$/,'');
+  const secret=cleanText(options.secret||env.RUDI_PERSONAL_API_SECRET||env.RUDI_API_SECRET);
   const timeoutMs=Math.max(500,Number(options.timeoutMs||DEFAULT_TIMEOUT_MS));
   const readTimeoutMs=Math.max(500,Number(options.timeoutMs||DEFAULT_READ_TIMEOUT_MS));
   if(typeof fetchImpl!=='function')throw new Error('rudi-d1-fetch-unavailable');
