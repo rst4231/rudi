@@ -246,8 +246,8 @@
 <script defer src="/notes-center.js?v=4.64"></script>
   <link rel="stylesheet" href="/settings-ios.css?v=4.81">
 <style id="rudiWinterTreeStyle">
-#rudiWinterTree[hidden]{display:none!important}
-#rudiWinterTree{margin:14px 0 0;overflow:hidden;border-radius:20px;isolation:isolate;background:#101b2d;box-shadow:inset 0 0 0 1px #ffffff18}
+#rudiWinterTree[hidden],#dailyQuestionTile[hidden] + #rudiWinterTree,body[data-app-tab]:not([data-app-tab="home"]) #rudiWinterTree{display:none!important}
+#rudiWinterTree{margin:0;overflow:hidden;border-radius:20px;isolation:isolate;background:#101b2d;box-shadow:inset 0 0 0 1px #ffffff18}
 #rudiWinterTree svg{display:block;width:100%;height:auto;max-height:254px}
 #rudiWinterTree .rwt-light{animation:rwt-twinkle var(--rwt-period,3.8s) ease-in-out infinite alternate;animation-delay:var(--rwt-delay,0s)}
 #rudiWinterTree .rwt-halo{animation:rwt-halo 5s ease-in-out infinite alternate}
@@ -1388,7 +1388,9 @@
           <div id="dailyQuestionStatus" class="daily-question-status" aria-live="polite"></div>
         </div>
       </div>
-      <div id="rudiWinterTree" hidden>
+    </section>
+
+    <div id="rudiWinterTree" hidden>
 <svg viewBox="0 0 380 265" role="img" aria-label="Новогодняя ёлка с разноцветной гирляндой и подарками" xmlns="http://www.w3.org/2000/svg">
 <defs>
  <radialGradient id="rwtNight" cx=".49" cy=".58" r=".67"><stop stop-color="#214749"/><stop offset=".57" stop-color="#192a42"/><stop offset="1" stop-color="#11182c"/></radialGradient>
@@ -1466,6 +1468,8 @@
   const end = Date.parse('2027-01-08T00:00:00+03:00');
   let timer;
   function refresh() {
+    const question = document.getElementById('dailyQuestionTile');
+    if (question?.parentElement && question.nextElementSibling !== tree) question.after(tree);
     clearTimeout(timer);
     const now = Date.now();
     tree.hidden = now < start || now >= end;
@@ -1473,11 +1477,12 @@
     if (now < boundary) timer = setTimeout(refresh, Math.min(2147483647, boundary - now + 20));
   }
   window.addEventListener('pageshow', refresh);
+  document.addEventListener('rudi:home-tiles-ready', refresh);
+  document.addEventListener('rudi:home-order-change', refresh);
   document.addEventListener('visibilitychange', refresh);
   refresh();
 })();
 </script>
-    </section>
 
 <section id="smartHomeTile" class="panel smart-home-tile is-compact" data-app-tab-section="home" data-home-tile="smart-home" aria-labelledby="smartHomeTitle">
       <div class="smart-home-head">
