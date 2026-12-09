@@ -7,6 +7,7 @@
  const ACTIVE_WINDOW_MS=110000;
  let timer=0,busy=false,lastResponse=0,lastAttempt=null;
  const EDGE_URL='https://rudi-presence.rudi-services.workers.dev/presence';
+ const USE_EDGE=false; // Keep dedicated Worker private; use the authenticated same-origin API.
  let edge=null,edgeActor='',edgeRetryAt=0;
  function resetEdge(){edge=null;edgeActor='';edgeRetryAt=0;}
  async function presenceRequest(url,init,ms){
@@ -95,12 +96,12 @@
    try{
      const initData=window.Telegram?.WebApp?.initData||'';
      let body=null;
-     if(edge&&actor&&Date.now()<edge.expiresAt-30000&&Date.now()>=edgeRetryAt){
+     if(USE_EDGE&&edge&&actor&&Date.now()<edge.expiresAt-30000&&Date.now()>=edgeRetryAt){
        try{body=await presenceRequest(EDGE_URL,{method:'POST',credentials:'omit',headers:{Authorization:'Bearer '+edge.token}},4000);}
        catch(_){edge=null;edgeRetryAt=Date.now()+5*60000;}
      }
      if(!body){
-       body=await presenceRequest('/api/partner-message?rudiAction=presence',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData,edgePresence:Date.now()>=edgeRetryAt})},7000);
+       body=await presenceRequest('/api/partner-message?rudiAction=presence',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData,edgePresence:USE_EDGE&&Date.now()>=edgeRetryAt})},7000);
        if(body.edge&&actor&&typeof body.edge.token==='string'&&Number(body.edge.expiresAt)>Date.now()+30000){edge=body.edge;edgeActor=actor;}
      }
      if(String(document.body.dataset.rudiActor||'')!==actor||!document.body.classList.contains('auth-ok')){resetEdge();return;}
