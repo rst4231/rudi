@@ -1,15 +1,15 @@
 {
-  "current": "v5.14",
-  "versionBranch": "perf/passive-refresh-20261209",
+  "current": "v5.15",
+  "versionBranch": "feat/home-winter-tree-20261209",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-09",
-  "basedOnProduction": "v5.13",
+  "basedOnProduction": "v5.14",
   "notes": [
-    "Новогодние гирлянды и колпачки на главной до 7 января включительно."
+    "Разноцветная анимированная ёлка под «Вопросом недели» по 7 января включительно."
   ],
   "changes": [
-    "Static home-only holiday decor, automatic Moscow-time expiration, no snow or network requests."
+    "Home-only glowing tree, Moscow-date scheduling and static reduced-motion rendering."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
