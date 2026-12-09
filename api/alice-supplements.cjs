@@ -286,7 +286,7 @@ function shoppingCommand(text){
 function actorAnswer(text){
   return Boolean(actorOf(text))&&!stripActor(text).replace(/(?:^| )(?:мне|для|это|я|у|отметь|пожалуйста)(?= |$)/gu,' ').trim();
 }
-async function handleSingle(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork,walkAction=runAliceWalk,taskLookup=findTasks,taskComplete=finishTask,supplementAliasCache}={}){
+async function handleSingle(req,{env=process.env,store=Store,course=Course,now=Date.now(),dialogCache,fastingAction=runAliceFasting,workAction=runAliceWork,walkAction=runAliceWalk,taskLookup=findTasks,taskComplete=finishTask,supplementAliasCache,aiSupplementName=VoiceAI.resolveSupplementName}={}){
   if(req.body?.request?.type!=='SimpleUtterance')return null;
   const raw=String(req.body.request.original_utterance||req.body.request.command||'').slice(0,240);
   const text=norm(canonicalSpeech(req.body.request.command||raw)).slice(0,240);
@@ -584,7 +584,20 @@ async function handleSingle(req,{env=process.env,store=Store,course=Course,now=D
           }
           if(suggested.length>1)matches=suggested;
           else if(!matches.length){
+            // Explicit intake reached this handler, so the general intent fallback will not run.
+            // Send only a small name fragment; never give the name resolver a profile or inventory.
             const inactive=matchItems(state.items,target);
+            if(!inactive.length&&fresh&&n===0&&!pending&&!remaining.length&&slot===undefined&&active.length&&isActor(speaker)&&actor===speaker&&
+               commandOf(text)&&!VoiceAI.unsafeSupplementSpeech(raw)&&VoiceAI.safeSupplementFragment(target)){
+              let resolved=null;
+              try{resolved=await aiSupplementName(target,{env});}catch{}
+              const name=typeof resolved==='string'&&nameKey(resolved);
+              const candidates=name?active.filter(i=>nameKey(i.name)===name):[];
+              if(candidates.length===1){
+                const item=candidates[0],pin=supplementPin(item,actor,speaker,date);
+                if(validSupplementPin(pin))return finish('Ты имеешь в виду '+item.name+' у '+who+'? Скажи да или нет.',context('supplement_confirm',{target:item.name,remaining:[],reports:[],supplementPin:pin}));
+              }
+            }
             const list=active.slice(0,8).map(i=>i.name).join(', ');
             undoBarrier=true;
             const msg=inactive.length?'Нашел препарат, но он сейчас не активен или курс недоступен.':('Не распознал название: '+target+'.');
