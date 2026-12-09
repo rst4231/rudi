@@ -6871,7 +6871,8 @@
           next='home';
         }
         if(next!=='home'&&homeLayoutEditing) setHomeLayoutEditing(false);
-        const changed=next!==currentAppTab;
+        const previous=currentAppTab;
+        const changed=next!==previous;
         if(changed&&currentAppTab==='finances'&&next!=='finances'&&
           (financeWalletEditMode||financeCategoryEditMode))setFinanceOrderEditMode(false);
         // Leaving Finances must release nested category viewport locks and hidden panels.
@@ -6910,7 +6911,11 @@
           section.hidden=section.dataset.appTabSection!==next||!available||(section.dataset.homeEmpty==='1');
         });
 
-        if(changed&&!appViewTransitionActive){
+        // iOS switches primary sections immediately; starting the new section at 1%
+        // opacity after hiding the previous one creates a dark frame on every switch.
+        const instantIosPrimarySwitch=PRIMARY_NAV_TABS.has(previous)&&PRIMARY_NAV_TABS.has(next)&&
+          /iPhone|iPad|iPod/i.test(navigator.userAgent||'');
+        if(changed&&!appViewTransitionActive&&!instantIosPrimarySwitch){
           document.querySelectorAll('[data-app-tab-section="'+next+'"]:not([hidden])').forEach(animateRudiView);
         }
 

@@ -1,15 +1,15 @@
 {
-  "current": "v5.19",
-  "versionBranch": "infra/rudi-personal-cloudflare-20261209",
+  "current": "v5.20",
+  "versionBranch": "release/rudi-ios-primary-tabs-v5-20-20261209",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-09",
-  "basedOnProduction": "v5.18",
+  "basedOnProduction": "v5.19",
   "notes": [
-    "Сервисы RUDI подготовлены к переносу на личный Cloudflare."
+    "Убрана тёмная вспышка при переключении основных вкладок на iPhone."
   ],
   "changes": [
-    "Use personal Cloudflare Worker routes for presence and the default D1 API."
+    "Skip the fallback enter fade on iOS primary-to-primary navigation while retaining scroll and active tab state."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
