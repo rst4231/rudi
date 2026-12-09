@@ -249,6 +249,8 @@
 #rudiWinterTree[hidden],#dailyQuestionTile[hidden] + #rudiWinterTree,body[data-app-tab]:not([data-app-tab="home"]) #rudiWinterTree{display:none!important}
 #rudiWinterTree{margin:0;overflow:hidden;isolation:isolate;background:transparent}
 #rudiWinterTree svg{display:block;width:100%;height:auto;max-height:254px}
+#rudiWinterTree .rwt-contact{fill:#15191e;opacity:.38}
+html[data-theme="dark"] #rudiWinterTree .rwt-contact{fill:#575351;opacity:.33}
 #rudiWinterTree .rwt-light{animation:rwt-twinkle var(--rwt-period,3.8s) ease-in-out infinite alternate;animation-delay:var(--rwt-delay,0s)}
 #rudiWinterTree .rwt-halo{animation:rwt-halo 5s ease-in-out infinite alternate}
 @keyframes rwt-twinkle{0%,16%{opacity:.42}54%{opacity:1}100%{opacity:.67}}
@@ -1396,8 +1398,15 @@
  <radialGradient id="rwtGlow"><stop stop-color="#ffda91" stop-opacity=".87"/><stop offset=".36" stop-color="#ffb571" stop-opacity=".42"/><stop offset="1" stop-color="#ffb571" stop-opacity="0"/></radialGradient>
  <linearGradient id="rwtGreen" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#85d7ad"/><stop offset=".38" stop-color="#238d72"/><stop offset=".76" stop-color="#14624e"/><stop offset="1" stop-color="#0d443e"/></linearGradient>
  <linearGradient id="rwtGold" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fff5c3"/><stop offset=".55" stop-color="#ffce6d"/><stop offset="1" stop-color="#e98648"/></linearGradient>
+ <filter id="rwtContactBlur" x="-35%" y="-75%" width="170%" height="250%"><feGaussianBlur stdDeviation="2.25"/></filter>
  <filter id="rwtLight" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="3.1"/></filter>
 </defs>
+<g class="rwt-contact" filter="url(#rwtContactBlur)" aria-hidden="true">
+ <ellipse cx="191" cy="235" rx="14" ry="2.25"/>
+ <ellipse cx="134.5" cy="246.2" rx="20" ry="2.5"/>
+ <ellipse cx="239" cy="244.2" rx="18" ry="2.4"/>
+ <ellipse cx="220" cy="248" rx="14" ry="2.4"/>
+</g>
 <path d="M184 196h13v38h-13z" fill="#895246"/>
 <g fill="url(#rwtGreen)" stroke="#92ceb0" stroke-opacity=".24" stroke-linejoin="round">
  <path d="M190 99c-17 33-38 49-57 69l17-4c-9 12-29 31-49 43l24-2-9 8c34 7 49 2 72-3 25 7 51 9 77 2l-12-8 26 1c-22-12-36-28-49-43l14 5c-19-19-36-43-54-68z"/>
