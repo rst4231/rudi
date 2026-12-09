@@ -1,15 +1,15 @@
 {
-  "current": "v5.13",
+  "current": "v5.14",
   "versionBranch": "perf/passive-refresh-20261209",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-09",
-  "basedOnProduction": "v5.12",
+  "basedOnProduction": "v5.13",
   "notes": [
-    "Сокращены повторные фоновые проверки статуса обзора и настроек при возврате в приложение."
+    "Новогодние гирлянды и колпачки на главной до 7 января включительно."
   ],
   "changes": [
-    "Coalesce passive report status reads and de-duplicate recent per-profile foreground settings sync."
+    "Static home-only holiday decor, automatic Moscow-time expiration, no snow or network requests."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

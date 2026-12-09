@@ -599,3 +599,23 @@ mountRecap();
  if(typeof MutationObserver==='function')new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class','data-rudi-actor','data-app-tab']});
  schedule();
 })();
+
+
+// RUDI seasonal home decorations: fixed holiday window, Moscow time.
+(()=>{'use strict';
+ const start=Date.parse('2026-12-09T00:00:00+03:00');
+ const end=Date.parse('2027-01-08T00:00:00+03:00');
+ let timer;
+ function sync(){
+   clearTimeout(timer);
+   const now=Date.now();
+   const active=now>=start&&now<end;
+   if(active)document.body.dataset.rudiNewYear='1';
+   else delete document.body.dataset.rudiNewYear;
+   const next=now<start?start:active?end:null;
+   if(next!==null)timer=setTimeout(sync,Math.min(next-now,2147483647));
+ }
+ window.addEventListener('pageshow',sync);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+ sync();
+})();
