@@ -1421,6 +1421,7 @@
       let uiPreferencesServerUpdatedAt=0;
       let uiPreferencesLastLocalMutationAt=0;
       let uiPreferencesLastSyncAt=0;
+      let uiPreferencesLastSyncActor='';
 
       function uiPreferencesLocalSettling(){
         return uiPreferencesLastLocalMutationAt>0
@@ -1493,6 +1494,7 @@
         pendingUiPreferencesPatch={};
         const backupContext=backupRequestContext();
         const writeMutationRevision=uiPreferencesMutationRevision;
+        const writeActor=currentActor;
         uiPreferencesWritePromise=(async()=>{
           try{
             const response=await fetch('/api/partner-message?rudiAction=ui-preferences',{
@@ -1515,6 +1517,7 @@
             if(savedVersion) uiPreferencesServerVersion=Math.max(uiPreferencesServerVersion,savedVersion);
             if(savedTime) uiPreferencesServerUpdatedAt=Math.max(uiPreferencesServerUpdatedAt,savedTime);
             uiPreferencesLastSyncAt=Date.now();
+            uiPreferencesLastSyncActor=writeActor;
             return payload;
           }catch(_){
             pendingUiPreferencesPatch=mergeUiPreferencesPatch(patch,pendingUiPreferencesPatch);
@@ -1578,9 +1581,10 @@
 
       async function syncUiPreferencesFromServer({force=false}={}){
         if(!currentActor||uiPreferencesDirty||uiPreferencesLocalSettling()) return null;
-        if(!force&&uiPreferencesLastSyncAt&&Date.now()-uiPreferencesLastSyncAt<UI_PREFERENCES_SYNC_DEDUPE_MS) return null;
+        if(!force&&uiPreferencesLastSyncActor===currentActor&&uiPreferencesLastSyncAt&&Date.now()-uiPreferencesLastSyncAt<UI_PREFERENCES_SYNC_DEDUPE_MS) return null;
         if(uiPreferencesSyncPromise) return uiPreferencesSyncPromise;
         const requestMutationRevision=uiPreferencesMutationRevision;
+        const requestActor=currentActor;
         uiPreferencesSyncPromise=(async()=>{
           try{
             const response=await fetch('/api/partner-message?rudiAction=ui-preferences',{
@@ -1593,7 +1597,10 @@
               cache:'no-store'
             });
             const payload=await response.json().catch(()=>({}));
-            if(response.ok&&payload.ok) uiPreferencesLastSyncAt=Date.now();
+            if(response.ok&&payload.ok){
+              uiPreferencesLastSyncAt=Date.now();
+              uiPreferencesLastSyncActor=requestActor;
+            }
             if(
               response.ok
               &&payload.ok
@@ -23592,6 +23599,8 @@
         if(!appAccessReady||!currentActor||!appVisibleForRefresh()) return;
         const now=Date.now();
         if(now-lastForegroundUiSyncAt<30000) return;
+        const ageSinceSync=now-uiPreferencesLastSyncAt;
+        if(uiPreferencesLastSyncActor===currentActor&&ageSinceSync>=0&&ageSinceSync<60000) return;
         lastForegroundUiSyncAt=now;
         syncUiPreferencesFromServer({force:true});
       }

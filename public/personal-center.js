@@ -15,9 +15,12 @@ let centerCloseTimer=0,sheetCloseTimer=0;
 let selfProfileObserver=null,selfProfileSource=null,selfProfileFrame=0;
 const cachePrefix='rudi-personal-center-session:';
 const HALO_CHECK_INTERVAL_MS=90*1000;
+const HALO_CHECK_MIN_GAP_MS=5000;
+let lastStatusActor='',statusFlight=null;
 function setStatus(t){if($('pcStatus'))$('pcStatus').textContent=String(t||'')}
 async function call(operation,extra={}){
- const res=await fetch(API,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({operation,initData:String(window.Telegram?.WebApp?.initData||''),...extra})});
+ const signal=operation==='status'&&typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(10000):undefined;
+ const res=await fetch(API,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({operation,initData:String(window.Telegram?.WebApp?.initData||''),...extra}),signal});
  const result=await res.json().catch(()=>null);
  if(!res.ok||!result?.ok)throw new Error(res.status===401?'Требуется вход':'Не удалось получить данные');
  return result;
@@ -203,10 +206,24 @@ function attach(){
  });
 }
 async function checkStatus(force=false){
- if(open||document.hidden||document.body.classList.contains('auth-pending'))return;
- if(!force&&Date.now()-lastStatus<HALO_CHECK_INTERVAL_MS)return;
- lastStatus=Date.now();
- try{const res=await call('status');if(who&&res.actor!==who){data=null;report=null;cycleInfo=null;overviewAt=0;}who=res.actor;markHalo(res.unread);}catch(e){lastStatus=0;}
+ if(open||document.hidden||navigator.onLine===false||document.body.classList.contains('auth-pending'))return;
+ const actor=document.body.dataset.rudiActor||'';
+ if(statusFlight?.actor===actor)return statusFlight.promise;
+ const now=Date.now();
+ if(lastStatusActor===actor&&now-lastStatus<(force?HALO_CHECK_MIN_GAP_MS:HALO_CHECK_INTERVAL_MS))return;
+ lastStatus=now;lastStatusActor=actor;
+ const flight={actor,promise:null};
+ statusFlight=flight;
+ flight.promise=(async()=>{
+  try{
+   const res=await call('status');
+   if(statusFlight!==flight||(document.body.dataset.rudiActor||'')!==actor||open||(actor&&res.actor!==actor))return;
+   if(who&&res.actor!==who){data=null;report=null;cycleInfo=null;overviewAt=0;}
+   who=res.actor;markHalo(res.unread);
+  }catch(e){if(statusFlight===flight)lastStatus=0;}
+  finally{if(statusFlight===flight)statusFlight=null;}
+ })();
+ return flight.promise;
 }
 function cacheKey(){return cachePrefix+who;}
 function showOffline(){

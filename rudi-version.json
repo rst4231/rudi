@@ -1,15 +1,15 @@
 {
-  "current": "v5.12",
-  "versionBranch": "feature/products-copy-all-20261207",
+  "current": "v5.13",
+  "versionBranch": "perf/passive-refresh-20261209",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-07",
-  "basedOnProduction": "v5.11",
+  "createdAt": "2026-12-09",
+  "basedOnProduction": "v5.12",
   "notes": [
-    "Кнопка копирования всей корзины одной строкой через запятую. Работает с текущим локальным списком, без новых запросов к серверу."
+    "Сокращены повторные фоновые проверки статуса обзора и настроек при возврате в приложение."
   ],
   "changes": [
-    "Add copy-all button to shopping basket using existing iOS clipboard fallback."
+    "Coalesce passive report status reads and de-duplicate recent per-profile foreground settings sync."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
