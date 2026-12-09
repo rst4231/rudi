@@ -6,7 +6,7 @@ const TRANSIENT_HTTP=new Set([500,502,503,504,520,521,522,523,524]);
 const MARKET_PATH=/^\/v5\/market\/(?:tickers|kline|mark-price-kline|funding\/history)\?/;
 
 function createMarketRequest({fetchImpl=globalThis.fetch,
-  origin=process.env.RUDI_BYBIT_PUBLIC_API_URL,timeoutMs=7500}={}){
+  origin=process.env.RUDI_RETIRE_CF_CRYPTO_MARKET==='1'?undefined:process.env.RUDI_BYBIT_PUBLIC_API_URL,timeoutMs=7500}={}){
   const hosts=[...new Set([origin,...OFFICIAL_HOSTS].filter(Boolean)
     .map(value=>String(value).replace(/\/+$/,'')).filter(value=>value.startsWith('https://')))];
   let preferred=null;
