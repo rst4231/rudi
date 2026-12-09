@@ -1,15 +1,15 @@
 {
-  "current": "v5.18",
-  "versionBranch": "fix/winter-tree-contact-shadows-20261209",
+  "current": "v5.19",
+  "versionBranch": "infra/rudi-personal-cloudflare-20261209",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-09",
-  "basedOnProduction": "v5.17",
+  "basedOnProduction": "v5.18",
   "notes": [
-    "У ёлки и подарков появились мягкие тени без отдельной фоновой подложки."
+    "Сервисы RUDI подготовлены к переносу на личный Cloudflare."
   ],
   "changes": [
-    "Add theme-aware local contact shadows under trunk and gifts."
+    "Use personal Cloudflare Worker routes for presence and the default D1 API."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
