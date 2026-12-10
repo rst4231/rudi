@@ -3,8 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const app=fs.readFileSync('public/app.js','utf8');
 function setup(){
- const first=app.indexOf('// Per-account iPhone Face ID unlock:');
- const last=app.indexOf('function showIphoneFaceIdErrorRetry',first);
+ const first=app.indexOf('// Per-account iPhone PIN unlock:');
+ const last=app.indexOf('async function ensureIphonePinAccess',first);
  assert.ok(first>=0&&last>first);
  const local=new Map(),store={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,String(v)),removeItem:k=>local.delete(k)};
  let clock=2e12;
@@ -12,8 +12,8 @@ function setup(){
   start(actor){
    const ctx={currentActor:actor,navigator:{userAgent:'iPhone'},localStorage:store,
     Date:class extends Date{static now(){return clock}},Number,Object,String,Math,JSON,
-    appAccessReady:false,setTimeout:()=>{},clearTimeout:()=>{},requireIphoneFaceIdLock:()=>{},telegramInitData:()=>''};
-   return new Function('ctx','with(ctx){'+app.slice(first,last)+';return {interval:iphoneFaceIdInterval,grant:grantIphoneFaceIdWindow,deadline:iphoneFaceIdDeadline,save:saveIphoneFaceIdInterval}}')(ctx);
+    appAccessReady:false,setTimeout:()=>{},clearTimeout:()=>{},requireIphonePinLock:()=>{},telegramInitData:()=>''};
+   return new Function('ctx','with(ctx){'+app.slice(first,last)+';return {interval:iphonePinInterval,grant:grantIphonePinWindow,deadline:iphonePinDeadline,save:saveIphonePinInterval}}')(ctx);
   },
   advance(ms){clock+=ms}
  };
@@ -41,18 +41,18 @@ test('Diana and Rustam have independent settings and active sessions',()=>{
  assert.equal(s.start('Рустам').deadline(),0);
  assert.ok(s.start('Диана').deadline()>0);
 });
-test('Face ID setup and fallback PIN bind to selected identity',()=>{
- assert.match(app,/finished=true;grantIphoneFaceIdWindow\(lockedActor\)/);
- assert.match(app,/if\(actor!==lockedActor\)throw new Error\('rudi-actor-mismatch'\)/);
- assert.match(app,/browserAuthRequest\('login',\{actor:lockedActor,pin:value\}\)/);
+test('PIN reauthentication binds to the locked identity',()=>{
+ assert.match(app,/grantIphonePinWindow\(actor\)/);
+ assert.match(app,/String\(data.actor\|\|''\)!==actor/);
+ assert.match(app,/browserAuthRequest\('login',\{actor,pin\}\)/);
 });
 test('security settings offer all four intervals and installed PWA hides reinstall item',()=>{
  for(const value of ['immediate','10m','1h','5h'])assert.ok(app.includes('<option value="'+value+'"'));
- assert.match(app,/settingsFaceIdIntervalRow/);
+ assert.match(app,/settingsPinIntervalRow/);
  assert.match(app,/pwaRow\.hidden=browser\|\|isStandalonePwa\(\)/);
 });
 
-test('raising Face ID interval from one to five hours ignores the obsolete one-hour expiry',()=>{
+test('raising PIN interval from one to five hours ignores the obsolete one-hour expiry',()=>{
  const s=setup(),auth=s.start('Рустам');auth.save('1h');auth.grant('Рустам');
  s.advance(10*60000);auth.save('5h');
  s.advance(51*60000);
@@ -60,7 +60,7 @@ test('raising Face ID interval from one to five hours ignores the obsolete one-h
  s.advance(5*3600000-61*60000+1);
  assert.equal(s.start('Рустам').deadline(),0,'five hours must expire from last verification');
 });
-test('shortening Face ID interval to one hour does not prolong the session',()=>{
+test('shortening PIN interval to one hour does not prolong the session',()=>{
  const s=setup(),auth=s.start('Рустам');auth.save('5h');auth.grant('Рустам');
  auth.save('1h');s.advance(3600001);
  assert.equal(s.start('Рустам').deadline(),0);

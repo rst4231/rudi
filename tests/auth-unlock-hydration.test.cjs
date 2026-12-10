@@ -9,14 +9,14 @@ function authFixture(){
  const show=new Function('ctx','with(ctx){'+source+';return showAuthenticatedApp;}')(ctx);
  return {ctx,events,show,classes};
 }
-test('PIN/Face ID unlock does not publish auth-ready before actor and profile nodes exist',()=>{
+test('PIN unlock does not publish auth-ready before actor and profile nodes exist',()=>{
  const f=authFixture();assert.equal(f.show(),true);assert.deepEqual(f.events,[]);
  f.classes.delete('auth-ok');f.ctx.document.body.dataset.rudiActor='Рустам';f.ctx.document.body.dataset.profileSplitReady='1';
  f.show();assert.deepEqual(f.events,['rudi:auth-ready']);f.show();assert.equal(f.events.length,1);
 });
-test('a protected lock never publishes readiness before Face ID completes',()=>{
- const f=authFixture();f.ctx.isProtectedIphoneAccount=()=>true;f.ctx.iphoneFaceIdDeadline=()=>0;
- let locks=0;f.ctx.requireIphoneFaceIdLock=()=>{locks++;return Promise.resolve()};
+test('a protected lock never publishes readiness before PIN completes',()=>{
+ const f=authFixture();f.ctx.isProtectedIphoneAccount=()=>true;f.ctx.iphonePinDeadline=()=>0;
+ let locks=0;f.ctx.requireIphonePinLock=()=>{locks++;return Promise.resolve()};
  assert.equal(f.show(),false);assert.equal(locks,1);assert.deepEqual(f.events,[]);
 });
 function homeFixture(){

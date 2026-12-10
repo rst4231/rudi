@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const app=fs.readFileSync('public/app.js','utf8');
-const actorSource=app.slice(app.indexOf('function iphoneFaceIdActor(){'),app.indexOf('function isProtectedIphoneAccount(){'));
+const actorSource=app.slice(app.indexOf('function iphonePinActor(){'),app.indexOf('function isProtectedIphoneAccount(){'));
 
 function context(actor,initData){
  const calls={pin:0,face:0,auth:0};
@@ -10,11 +10,11 @@ function context(actor,initData){
   appAccessReady:false,currentStateBackupToken:'',appBootstrapPromise:null,DAY:86400000,
   document:{body:{dataset:{}}},localStorage:{getItem:()=>null,setItem:()=>{}},window:{},
   readLocalStateBackupToken:()=>'',restoreHomeFromDisk:async()=>{},appPushSupported:()=>false,
-  clearIphoneFaceIdWindow:()=>{calls.face++},ensureIphoneFaceIdAccess:async()=>{calls.face++},
+  clearIphonePinWindow:()=>{calls.face++},ensureIphonePinAccess:async()=>{calls.face++},
   ensureTelegramPin:async()=>{calls.pin++},showAuthenticatedApp:()=>{},loadAppBootstrap:async()=>{},
   fetchWithTimeout:async(_url,options)=>{calls.auth++;assert.equal(JSON.parse(options.body).initData,initData);return {ok:true,json:async()=>({ok:true,actor})}},
   denyApp:()=>{},console,Date,String,JSON,Number};
- ctx.isProtectedIphoneAccount=new Function('ctx','with(ctx){'+actorSource+';return ()=>Boolean(iphoneFaceIdActor());}')(ctx);
+ ctx.isProtectedIphoneAccount=new Function('ctx','with(ctx){'+actorSource+';return ()=>Boolean(iphonePinActor());}')(ctx);
  const start=app.indexOf('async function authenticateApp(){');
  const end=app.indexOf('const preventGestureZoom',start);
  const authenticate=new Function('ctx','with(ctx){'+app.slice(start,end)+';return authenticateApp;}')(ctx);
@@ -22,7 +22,7 @@ function context(actor,initData){
 }
 
 for(const actor of ['Рустам','Диана']){
- test(actor+': Telegram launch verifies access without Face ID or PIN prompts',async()=>{
+ test(actor+': Telegram launch verifies access without a PIN prompt',async()=>{
   const {ctx,calls,authenticate}=context(actor,'signed-telegram-launch');
   assert.equal(await authenticate(),true);
   assert.equal(calls.auth,1);

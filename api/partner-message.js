@@ -21,8 +21,8 @@ const { resolveTelegramBotToken } = require('./products-bought.cjs');
 const { readPartnerMessage, writePartnerMessage, togglePartnerMessageLike } = require('./partner-message-store.cjs');
 const { assertAllowedTelegramUser } = require('./rudi-access.cjs');
 const { authorizeWithSession, setSessionCookie, clearSessionCookie, savePin, verifyPin, restorePinRecord, readPinRecord } = require('./rudi-session.cjs');
-const { passkeyStatus, registrationOptions, verifyRegistration, authenticationOptions, verifyAuthentication, restorePasskeys, readPasskeys, writePasskeys } = require('./rudi-passkeys.cjs');
-const { readAuthRecord, savePinRecord: saveDurablePinRecord, savePasskeys: saveDurablePasskeys, revokePasskeys: revokeDurablePasskeys } = require('./rudi-auth-db.cjs');
+const { restorePasskeys, readPasskeys, writePasskeys } = require('./rudi-passkeys.cjs');
+const { readAuthRecord, savePinRecord: saveDurablePinRecord, savePasskeys: saveDurablePasskeys } = require('./rudi-auth-db.cjs');
 const { listAuthSessions, recordAuthSession } = require('./rudi-auth-sessions.cjs');
 const { readHolidayHighlights } = require('./holiday-highlights-store.cjs');
 const { getHolidayCalendar } = require('./holiday-calendar.cjs');
@@ -324,13 +324,7 @@ async function hydrateActorAuth(actor, backupToken, options = {}) {
   return { durable, snapshot };
 }
 
-async function hydrateAllDurablePasskeys(backupToken, options = {}) {
-  const result = {};
-  for (const actor of ['Рустам', 'Диана']) {
-    result[actor] = await hydrateActorAuth(actor, backupToken, options);
-  }
-  return result;
-}
+
 
 function backupSnapshotWithPin(snapshot, actor, record) {
   const base = snapshot && typeof snapshot === 'object' ? snapshot : {};
@@ -3588,76 +3582,8 @@ async function handleRudiAction(req, res, action, options = {}) {
   }
 
   if (action === 'passkey') {
-    if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'method-not-allowed' });
-    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-    const operation = String(body.operation || 'status').trim();
-    const botToken = options.botToken || resolveTelegramBotToken(options.env || process.env);
-    const storeOptions = browserAuthStoreOptions(options);
-    try {
-      if (operation === 'auth-options') {
-        await hydrateAllDurablePasskeys(body.backupToken, options);
-        const publicKey = await authenticationOptions(req, storeOptions);
-        return res.status(200).json({ ok: true, publicKey });
-      }
-
-      if (operation === 'auth-verify') {
-        await hydrateAllDurablePasskeys(body.backupToken, options);
-        const verified = await verifyAuthentication(req, body.challenge, body.response, storeOptions);
-        const rows = Array.isArray(verified.passkeys) ? verified.passkeys : await readPasskeys(verified.actor, storeOptions);
-        await saveDurablePasskeys(verified.actor, rows, durableAuthOptions(options));
-        setSessionCookie(res, verified.actor, botToken, { now: options.now || Date.now() });
-        await safelyRecordAuthSession(req, verified.actor, 'face-id', { ...options, clientMode: body.clientMode });
-        const previousSnapshot = backupSnapshotFromToken(body.backupToken, options);
-        const backupToken = await createStateBackup({ ...options, previousSnapshot });
-        return res.status(200).json({ ok: true, actor: verified.actor, source: 'passkey', backupToken });
-      }
-
-      const session = authorizeRequest(req, body.initData, options);
-      if (operation === 'client-error') {
-        // Diagnostic metadata only, never accept or log credentials, challenges, or tokens.
-        const stage = String(body.stage || '').replace(/[^a-z-]/gi, '').slice(0, 30);
-        const name = String(body.name || '').replace(/[^a-z]/gi, '').slice(0, 40);
-        const browserHost = String(body.browserHost || '').replace(/[^a-z0-9.-]/gi, '').slice(0, 120);
-        const requestedRp = String(body.requestedRp || '').replace(/[^a-z0-9.-]/gi, '').slice(0, 120);
-        console.warn('RUDI_PASSKEY_CLIENT_ERROR', JSON.stringify({stage,name,browserHost,requestedRp,rpMismatch: Boolean(requestedRp && browserHost && requestedRp !== browserHost)}));
-        return res.status(200).json({ok:true});
-      }
-      await hydrateActorAuth(session.actor, body.backupToken, options);
-
-      if (operation === 'status') {
-        const status = await passkeyStatus(req, session.actor, storeOptions);
-        return res.status(200).json({ ok: true, actor: session.actor, ...status });
-      }
-
-      if (operation === 'disable') {
-        // Revoke durably first: old backup tokens must not re-add these keys.
-        await revokeDurablePasskeys(session.actor, durableAuthOptions(options));
-        await writePasskeys(session.actor, [], storeOptions);
-        return res.status(200).json({ok:true,actor:session.actor,configured:false});
-      }
-
-      if (operation === 'register-options') {
-        const publicKey = await registrationOptions(req, session.actor, storeOptions);
-        return res.status(200).json({ ok: true, actor: session.actor, publicKey });
-      }
-
-      if (operation === 'register-verify') {
-        const result = await verifyRegistration(req, session.actor, body.challenge, body.response, storeOptions);
-        const rows = Array.isArray(result.passkeys) ? result.passkeys : await readPasskeys(session.actor, storeOptions);
-        await saveDurablePasskeys(session.actor, rows, durableAuthOptions(options));
-        const previousSnapshot = backupSnapshotFromToken(body.backupToken, options);
-        const backupToken = await createStateBackup({ ...options, previousSnapshot });
-        const { passkeys: _passkeys, ...publicResult } = result;
-        return res.status(200).json({ ok: true, ...publicResult, backupToken });
-      }
-
-      return res.status(400).json({ ok: false, error: 'passkey-operation-invalid' });
-    } catch (error) {
-      if (operation === 'register-options' || operation === 'register-verify') {
-        console.warn('RUDI_PASSKEY_SETUP_ERROR', operation, String(error?.message || error));
-      }
-      return res.status(statusForError(error)).json({ ok: false, error: String(error?.message || error) });
-    }
+    // Refuse new biometric sessions, including calls from cached clients.
+    return res.status(410).json({ ok: false, error: 'rudi-passkeys-disabled' });
   }
 
   if (action === 'browser-auth') {

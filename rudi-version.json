@@ -1,17 +1,17 @@
 {
-  "current": "v5.21",
-  "versionBranch": "release/rudi-public-data-v5-21-20261210",
+  "current": "v5.22",
+  "versionBranch": "release/rudi-pin-only-v5-22-20261210",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-10",
-  "basedOnProduction": "v5.20",
+  "basedOnProduction": "v5.21",
   "notes": [
-    "Погода по городам и публичные котировки теперь кешируются на Cloudflare с резервом на Vercel.",
-    "Проверка просроченных задач пропускает уже обработанные начисления."
+    "Вход вне Telegram: один экран PIN с цифровой клавиатурой вместо Face ID.",
+    "Интервал блокировки сохранён; РуДи сам выбирает проверку через сервер или на устройстве."
   ],
   "changes": [
-    "Use personal Cloudflare for preset weather and public ticker with same-origin failover.",
-    "Skip redundant durable reads for completely settled overdue-task receipts."
+    "Disable passkey session issuance and registration without deleting legacy credentials.",
+    "Unify online and offline PIN verification behind one keypad, preserving lock intervals."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

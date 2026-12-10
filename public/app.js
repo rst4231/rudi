@@ -9206,56 +9206,6 @@
       }
 
 
-      let settingsFaceIdStatusSequence=0,settingsFaceIdPrepared=null,settingsFaceIdPreparedAt=0,settingsFaceIdConnecting=false;
-      const faceIdReportedErrors=new Set();
-      function reportFaceIdError(error,stage,prepared){
-        const name=String(error?.name||'Error');
-        if(name==='NotAllowedError')return;
-        const browserHost=String(window.location.hostname||'');
-        const requestedRp=String(prepared?.publicKey?.rp?.id||'');
-        const key=String(stage)+':'+name+':'+requestedRp;
-        if(faceIdReportedErrors.has(key))return;
-        faceIdReportedErrors.add(key);
-        fetch('/api/partner-message?rudiAction=passkey',{
-          method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-          body:JSON.stringify({operation:'client-error',initData:telegramInitData(),
-            stage:String(stage),name,browserHost,requestedRp})
-        }).catch(()=>null);
-      }
-      function faceIdConnectionError(error){
-        const name=String(error?.name||'');
-        const code=String(error?.message||error||'');
-        if(name==='NotAllowedError')return 'Face ID отменён или доступ запрещён. Попробуй ещё раз.';
-        if(name==='InvalidStateError')return 'Ключ доступа уже есть на iPhone. Проверь сохранённые ключи и повтори.';
-        if(name==='SecurityError'){
-          const detail=String(error?.message||'');
-          if(/relying.party|domain|origin|rp.id/i.test(detail))return 'Face ID: адрес сайта не совпадает с адресом ключа. Обнови страницу и повтори.';
-          return 'Ошибка безопасности Face ID. Проверь настройки ключей доступа iPhone и повтори.';
-        }
-        if(name==='NotSupportedError')return 'Этот браузер не поддерживает Face ID для входа.';
-        if(name==='AbortError'||/timeout|abort/i.test(code))return 'Время подключения истекло. Проверь интернет и повтори.';
-        if(code==='rudi-passkey-challenge-invalid')return 'Подключение устарело. Нажми «Повторить».';
-        if(code==='rudi-passkey-rp-mismatch')return 'Адрес приложения и Face ID не совпадают. Обнови страницу и повтори.';
-        if(code==='rudi-passkey-confirmation-failed')return 'Ключ создан, но сервер ещё не подтвердил подключение. Повтори проверку.';
-        if(error?.status===401||error?.status===403)return 'Сессия входа истекла. Войди в РуДи ещё раз.';
-        if(error?.status>=500)return 'Сервер временно недоступен. Попробуй чуть позже.';
-        return 'Не удалось подключить Face ID. Нажми «Повторить».';
-      }
-      function renewFaceIdPreparation(sequence,button){
-        settingsFaceIdPrepared=null;
-        // Prepare outside the iOS tap so the next tap can start the native prompt immediately.
-        prepareFaceIdRegistration().then(prepared=>{
-          if(sequence!==settingsFaceIdStatusSequence||settingsFaceIdConnecting)return;
-          settingsFaceIdPrepared=prepared;
-          settingsFaceIdPreparedAt=Date.now();
-        }).catch(error=>{
-          if(sequence!==settingsFaceIdStatusSequence||settingsFaceIdConnecting)return;
-          reportFaceIdError(error,'prepare-retry');
-          console.warn('RUDI_PASSKEY_RETRY_PREPARE',String(error?.message||error));
-        }).finally(()=>{
-          if(sequence===settingsFaceIdStatusSequence&&!settingsFaceIdConnecting&&button)button.disabled=false;
-        });
-      }
       function updateSettingsPlatform149(){
         const browser=!isStandalonePwa()&&!telegramInitData();
         const textRow=document.getElementById('settingsTextSizeRow');
@@ -9263,102 +9213,6 @@
         const pwaRow=document.getElementById('settingsPwaRow');
         if(pwaRow){pwaRow.hidden=browser||isStandalonePwa();pwaRow.style.display=pwaRow.hidden?'none':'';}
       }
-      async function updateSettingsFaceIdUi(options={}){
-        if(settingsFaceIdConnecting)return;
-        const row=document.getElementById('settingsFaceIdRow');
-        const status=document.getElementById('settingsFaceIdStatus');
-        const button=document.getElementById('settingsFaceIdConnect');
-        if(!row||!status||!button)return;
-        const eligible=/iPhone/i.test(navigator.userAgent||'')&&!telegramInitData();
-        row.hidden=!eligible;if(!eligible)return;
-        const sequence=++settingsFaceIdStatusSequence;
-        button.hidden=false;button.disabled=true;button.dataset.faceIdConfigured='0';
-        button.classList.remove('is-enabled');settingsFaceIdPrepared=null;
-        if(!passkeySupported()){status.textContent='Недоступен на этом iPhone';button.hidden=true;return}
-        if(!currentActor){status.textContent='Сначала войди в РуДи';button.hidden=true;return}
-        status.textContent='Проверяю…';
-        try{
-          const result=await passkeyRequest('status');if(sequence!==settingsFaceIdStatusSequence)return;
-          if(result.configured){
-            status.textContent='Включён';button.textContent='Отключить Face ID';
-            button.dataset.faceIdConfigured='1';button.classList.add('is-enabled');button.disabled=false;return;
-          }
-          status.textContent='Подготавливаю Face ID…';
-          const prepared=await prepareFaceIdRegistration();if(sequence!==settingsFaceIdStatusSequence)return;
-          settingsFaceIdPrepared=prepared;settingsFaceIdPreparedAt=Date.now();
-          status.textContent=options.retry?'Готово. Нажми «Подключить Face ID» ещё раз':'Не подключён';button.textContent='Подключить Face ID';button.disabled=false;
-        }catch(error){
-          if(sequence!==settingsFaceIdStatusSequence)return;
-          reportFaceIdError(error,'prepare');
-          status.textContent=faceIdConnectionError(error);button.textContent='Повторить';button.disabled=false;
-        }
-      }
-      async function connectFaceIdFromSettings(){
-        const button=document.getElementById('settingsFaceIdConnect');
-        const status=document.getElementById('settingsFaceIdStatus');
-        if(!button||!status||button.disabled||settingsFaceIdConnecting||!/iPhone/i.test(navigator.userAgent||'')||telegramInitData())return;
-        if(button.dataset.faceIdConfigured==='1'){
-          if(!window.confirm('Отключить Face ID в РуДи? Вход по PIN останется доступен.'))return;
-          const seq=++settingsFaceIdStatusSequence;button.disabled=true;status.textContent='Отключаю…';
-          try{
-            await passkeyRequest('disable');if(seq!==settingsFaceIdStatusSequence)return;
-            if(isProtectedIphoneAccount())clearIphoneFaceIdWindow();
-            status.textContent='Отключён';button.dataset.faceIdConfigured='0';settingsFaceIdPrepared=null;
-            button.classList.remove('is-enabled');await updateSettingsFaceIdUi();
-            if(isProtectedIphoneAccount()&&appAccessReady)void requireIphoneFaceIdLock();
-            try{tg?.HapticFeedback?.notificationOccurred?.('success')}catch(_){}
-          }catch(error){if(seq!==settingsFaceIdStatusSequence)return;status.textContent='Не удалось отключить';button.disabled=false}
-          return;
-        }
-        const prepared=settingsFaceIdPrepared;
-        if(!prepared||Date.now()-settingsFaceIdPreparedAt>5*60*1000){
-          status.textContent='Обновляю Face ID…';updateSettingsFaceIdUi({retry:true});return;
-        }
-        const requestedRp=String(prepared?.publicKey?.rp?.id||'').toLowerCase();
-        if(requestedRp&&requestedRp!==window.location.hostname.toLowerCase()){
-          reportFaceIdError(new Error('rudi-passkey-rp-mismatch'),'rp-check',prepared);
-          status.textContent=faceIdConnectionError(new Error('rudi-passkey-rp-mismatch'));
-          button.textContent='Повторить';button.disabled=true;
-          renewFaceIdPreparation(++settingsFaceIdStatusSequence,button);
-          return;
-        }
-        let credentialPromise;
-        // WebAuthn must be invoked synchronously within the iPhone tap gesture.
-        try{credentialPromise=navigator.credentials.create({publicKey:prepared.publicKey}).catch(error=>{
-          try{error.rudiFaceIdStage='create'}catch(_){}
-          throw error;
-        })}
-        catch(error){
-          reportFaceIdError(error,'create-start',prepared);
-          status.textContent=faceIdConnectionError(error);
-          button.textContent='Повторить';button.disabled=true;
-          renewFaceIdPreparation(++settingsFaceIdStatusSequence,button);
-          return;
-        }
-        const seq=++settingsFaceIdStatusSequence;
-        settingsFaceIdConnecting=true;
-        button.disabled=true;status.textContent='Подтвердите Face ID…';settingsFaceIdPrepared=null;
-        try{
-          await finishFaceIdRegistration(prepared,credentialPromise);
-          const confirmation=await passkeyRequest('status');
-          if(!confirmation.configured)throw new Error('rudi-passkey-confirmation-failed');
-          if(seq!==settingsFaceIdStatusSequence)return;
-          status.textContent='Включён';button.textContent='Отключить Face ID';
-          button.dataset.faceIdConfigured='1';button.classList.add('is-enabled');button.disabled=false;
-        }catch(error){
-          if(seq!==settingsFaceIdStatusSequence)return;
-          reportFaceIdError(error,String(error?.rudiFaceIdStage||'verify'),prepared);
-          console.warn('RUDI_PASSKEY_SETUP_FAILED',String(error?.name||''),String(error?.message||error));
-          status.textContent=faceIdConnectionError(error);
-          button.textContent='Повторить';button.disabled=true;
-        }finally{
-          settingsFaceIdConnecting=false;
-          if(seq===settingsFaceIdStatusSequence&&button.dataset.faceIdConfigured!=='1'){
-            renewFaceIdPreparation(seq,button);
-          }
-        }
-      }
-
       function updateSettingsVersion(){
         const version=document.getElementById('settingsAppVersion');
         if(version) version.textContent=appVersionLabel()||'—';
@@ -9442,8 +9296,8 @@
         return settingsSecuritySessionsFlight;
       }
       function setupOfflinePinSettings(){
-        const anchor=document.getElementById('settingsFaceIdRow');
-        if(!anchor||!iphoneFaceIdActor()||telegramInitData())return;
+        const anchor=document.getElementById('settingsPinIntervalRow');
+        if(!anchor||!iphonePinActor()||telegramInitData())return;
         let row=document.getElementById('settingsOfflinePinRow');
         if(!row){
           row=document.createElement('div');
@@ -9500,9 +9354,8 @@
         updateSettingsPlatform149();
         updateSettingsVersion();
         updatePwaInstallUi();
-        updateSettingsFaceIdUi();
         setupOfflinePinSettings();
-        updateSettingsFaceIdIntervalUi();
+        updateSettingsPinIntervalUi();
         refreshSecuritySessions();
         setupExtendedSettings();
         updateDataSettingsUi();
@@ -9553,15 +9406,10 @@
           pwa.dataset.bound='1';
           pwa.addEventListener('click',installPwa);
         }
-        const face=document.getElementById('settingsFaceIdConnect');
-        if(face&&face.dataset.bound!=='1'){
-          face.dataset.bound='1';
-          face.addEventListener('click',connectFaceIdFromSettings);
-        }
-        const intervalSelect=document.getElementById('settingsFaceIdInterval');
+        const intervalSelect=document.getElementById('settingsPinInterval');
         if(intervalSelect&&intervalSelect.dataset.bound!=='1'){
           intervalSelect.dataset.bound='1';
-          intervalSelect.addEventListener('change',()=>saveIphoneFaceIdInterval(intervalSelect.value));
+          intervalSelect.addEventListener('change',()=>saveIphonePinInterval(intervalSelect.value));
         }
         if(document.documentElement.dataset.settingsEscapeBound!=='1'){
           document.documentElement.dataset.settingsEscapeBound='1';
@@ -10813,11 +10661,10 @@
               '<label class="settings-contact-field"><span>Текущий PIN</span><div class="settings-contact-input"><input id="settingsCurrentPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"></div></label>'+
               '<label class="settings-contact-field"><span>Новый PIN</span><div class="settings-contact-input"><input id="settingsNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="6 цифр"></div></label>'+
               '<label class="settings-contact-field"><span>Повторите новый PIN</span><div class="settings-contact-input"><input id="settingsNewPinRepeat" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="6 цифр"></div></label>'+
-              '<div class="settings-contact-footer"><small id="settingsPinStatus" aria-live="polite"></small><button id="settingsPinSave" class="settings-contact-save" type="button">Сменить PIN</button></div>'+
-              '<div id="settingsFaceIdRow" class="home-settings-row settings-faceid-row" hidden><div class="home-settings-copy"><strong>Face ID</strong><small id="settingsFaceIdStatus" aria-live="polite">Проверяю…</small></div><button id="settingsFaceIdConnect" class="settings-faceid-action" type="button">Подключить Face ID</button></div>'+
-              '<label id="settingsFaceIdIntervalRow" class="home-settings-row settings-startup-row" for="settingsFaceIdInterval" hidden>'+
-                '<span class="home-settings-copy"><strong>Запрашивать Face ID</strong><small>Интервал на этом iPhone</small></span>'+
-                '<select id="settingsFaceIdInterval" class="settings-startup-select" aria-label="Как часто запрашивать Face ID">'+
+              '<div class="settings-contact-footer"><small id="settingsPinStatus" aria-live="polite"></small><button id="settingsPinSave" class="settings-contact-save" type="button">'+(telegramInitData()?'Сохранить PIN':'Сменить PIN')+'</button></div>'+
+              '<label id="settingsPinIntervalRow" class="home-settings-row settings-startup-row" for="settingsPinInterval" hidden>'+
+                '<span class="home-settings-copy"><strong>Запрашивать PIN</strong><small>Интервал на этом iPhone</small></span>'+
+                '<select id="settingsPinInterval" class="settings-startup-select" aria-label="Как часто запрашивать PIN">'+
                   '<option value="immediate">Сразу</option>'+
                   '<option value="10m">Через 10 минут</option>'+
                   '<option value="1h" selected>Через 1 час</option>'+
@@ -11879,7 +11726,8 @@
         const currentPin=String(current.value||'').trim();
         const newPin=String(next.value||'').trim();
         const repeated=String(repeat.value||'').trim();
-        if(!/^\d{6}$/.test(currentPin)||!/^\d{6}$/.test(newPin)){
+        const requestCreate=!currentPin&&Boolean(telegramInitData());
+        if((!requestCreate&&!/^\d{6}$/.test(currentPin))||!/^\d{6}$/.test(newPin)){
           if(status)status.textContent='PIN должен состоять из 6 цифр.';
           return;
         }
@@ -11891,9 +11739,18 @@
         button.textContent='Сохраняю…';
         if(status)status.textContent='';
         try{
-          await browserAuthRequest('change-pin',{currentPin,newPin});
+          if(requestCreate){
+            const configured=await browserAuthRequest('status');
+            if(configured.pinConfigured!==false){
+              if(status)status.textContent='Введи текущий PIN.';
+              return;
+            }
+            await browserAuthRequest('create-pin',{pin:newPin});
+          }else{
+            await browserAuthRequest('change-pin',{currentPin,newPin});
+          }
           current.value='';next.value='';repeat.value='';
-          if(status)status.textContent='PIN изменён.';
+          if(status)status.textContent=requestCreate?'PIN создан.':'PIN изменён.';
           try{tg?.HapticFeedback?.notificationOccurred?.('success')}catch(_){}
         }catch(error){
           const code=String(error?.message||'');
@@ -11901,7 +11758,7 @@
           try{tg?.HapticFeedback?.notificationOccurred?.('error')}catch(_){}
         }finally{
           button.disabled=false;
-          button.textContent='Сменить PIN';
+          button.textContent=telegramInitData()?'Сохранить PIN':'Сменить PIN';
         }
       }
 
@@ -12440,308 +12297,125 @@
         setAuthGate(title,text,'auth-denied');
       }
 
-      // Per-account iPhone Face ID unlock: persisted deadlines, memory-only immediate mode.
-      const IPHONE_FACEID_DEFAULT_INTERVAL='1h';
-      const IPHONE_FACEID_INTERVALS=Object.freeze({immediate:0,'10m':600000,'1h':3600000,'5h':18000000});
-      const IPHONE_FACEID_INTERVAL_KEY_PREFIX='rudi:iphone:faceid-interval:v2:';
-      const IPHONE_FACEID_GRANT_KEY_PREFIX='rudi:iphone:faceid-grant:v2:';
-      let iphoneFaceIdGrant=null,iphoneFaceIdImmediateActor='',iphoneFaceIdTimer=null,iphoneFaceIdGuardPromise=null;
-      function iphoneFaceIdActor(){
+      // Per-account iPhone PIN unlock: persisted deadlines, memory-only immediate mode.
+      const IPHONE_PIN_DEFAULT_INTERVAL='1h';
+      const IPHONE_PIN_INTERVALS=Object.freeze({immediate:0,'10m':600000,'1h':3600000,'5h':18000000});
+      const IPHONE_PIN_INTERVAL_KEY_PREFIX='rudi:iphone:faceid-interval:v2:';
+      const IPHONE_PIN_GRANT_KEY_PREFIX='rudi:iphone:pin-grant:v1:';
+      let iphonePinGrant=null,iphonePinImmediateActor='',iphonePinTimer=null,iphonePinGuardPromise=null;
+      function iphonePinActor(){
         // Telegram has already authenticated the actor through app-auth.
         // Keep the extra device lock for Safari/PWA only, including resume.
         if(telegramInitData())return '';
         const actor=String(currentActor||'');
         return /iPhone/i.test(String(navigator?.userAgent||''))&&['Рустам','Диана'].includes(actor)?actor:'';
       }
-      function isProtectedIphoneAccount(){return Boolean(iphoneFaceIdActor());}
-      function iphoneFaceIdInterval(actor=iphoneFaceIdActor()){
-        if(!['Рустам','Диана'].includes(actor))return IPHONE_FACEID_DEFAULT_INTERVAL;
+      function isProtectedIphoneAccount(){return Boolean(iphonePinActor());}
+      function iphonePinInterval(actor=iphonePinActor()){
+        if(!['Рустам','Диана'].includes(actor))return IPHONE_PIN_DEFAULT_INTERVAL;
         let value='';
-        try{value=String(localStorage.getItem(IPHONE_FACEID_INTERVAL_KEY_PREFIX+actor)||'')}catch(_){}
-        return Object.prototype.hasOwnProperty.call(IPHONE_FACEID_INTERVALS,value)?value:IPHONE_FACEID_DEFAULT_INTERVAL;
+        try{value=String(localStorage.getItem(IPHONE_PIN_INTERVAL_KEY_PREFIX+actor)||'')}catch(_){}
+        return Object.prototype.hasOwnProperty.call(IPHONE_PIN_INTERVALS,value)?value:IPHONE_PIN_DEFAULT_INTERVAL;
       }
-      function iphoneFaceIdDeadline(){
-        const actor=iphoneFaceIdActor();
+      function iphonePinDeadline(){
+        const actor=iphonePinActor();
         if(!actor)return 0;
-        const interval=iphoneFaceIdInterval(actor);
-        if(interval==='immediate')return iphoneFaceIdImmediateActor===actor?Number.MAX_SAFE_INTEGER:0;
+        const interval=iphonePinInterval(actor);
+        if(interval==='immediate')return iphonePinImmediateActor===actor?Number.MAX_SAFE_INTEGER:0;
         let persisted=null;
-        try{persisted=JSON.parse(localStorage.getItem(IPHONE_FACEID_GRANT_KEY_PREFIX+actor)||'null')}catch(_){}
+        try{persisted=JSON.parse(localStorage.getItem(IPHONE_PIN_GRANT_KEY_PREFIX+actor)||'null')}catch(_){}
         // Prefer the latest persisted grant over stale in-memory data from another tab.
-        const grant=persisted?.actor===actor?persisted:(iphoneFaceIdGrant?.actor===actor?iphoneFaceIdGrant:null);
+        const grant=persisted?.actor===actor?persisted:(iphonePinGrant?.actor===actor?iphonePinGrant:null);
         if(!grant||grant.actor!==actor)return 0;
         const confirmedAt=Number(grant.confirmedAt),expiresAt=Number(grant.expiresAt),now=Date.now();
-        // Measure every interval from the last verified Face ID/PIN, not the old
+        // Measure every interval from the last verified PIN, not the old
         // expiresAt saved when a shorter interval was previously selected.
-        const until=confirmedAt+IPHONE_FACEID_INTERVALS[interval];
+        const until=confirmedAt+IPHONE_PIN_INTERVALS[interval];
         if(!Number.isFinite(confirmedAt)||!Number.isFinite(expiresAt)||!Number.isFinite(until))return 0;
-        if(confirmedAt>now||confirmedAt<=0||expiresAt<confirmedAt||expiresAt>confirmedAt+IPHONE_FACEID_INTERVALS['5h'])return 0;
+        if(confirmedAt>now||confirmedAt<=0||expiresAt<confirmedAt||expiresAt>confirmedAt+IPHONE_PIN_INTERVALS['5h'])return 0;
         return until>now?until:0;
       }
-      function clearIphoneFaceIdWindow(){
-        const actor=iphoneFaceIdActor();
-        iphoneFaceIdGrant=null;iphoneFaceIdImmediateActor='';
-        if(iphoneFaceIdTimer!==null){clearTimeout(iphoneFaceIdTimer);iphoneFaceIdTimer=null;}
-        if(actor)try{localStorage.removeItem(IPHONE_FACEID_GRANT_KEY_PREFIX+actor)}catch(_){}
+      function clearIphonePinWindow(){
+        const actor=iphonePinActor();
+        iphonePinGrant=null;iphonePinImmediateActor='';
+        if(iphonePinTimer!==null){clearTimeout(iphonePinTimer);iphonePinTimer=null;}
+        if(actor)try{localStorage.removeItem(IPHONE_PIN_GRANT_KEY_PREFIX+actor)}catch(_){}
       }
-      function grantIphoneFaceIdWindow(actor){
-        // Initial WebAuthn login can finish before currentActor is assigned.
+      function grantIphonePinWindow(actor){
+        // Initial PIN login can finish before currentActor is assigned.
         if(!['Рустам','Диана'].includes(actor)||!/iPhone/i.test(String(navigator?.userAgent||'')))return;
-        const interval=iphoneFaceIdInterval(actor),now=Date.now();
+        const interval=iphonePinInterval(actor),now=Date.now();
         if(interval==='immediate'){
-          iphoneFaceIdImmediateActor=actor;iphoneFaceIdGrant=null;
-          try{localStorage.removeItem(IPHONE_FACEID_GRANT_KEY_PREFIX+actor)}catch(_){}
+          iphonePinImmediateActor=actor;iphonePinGrant=null;
+          try{localStorage.removeItem(IPHONE_PIN_GRANT_KEY_PREFIX+actor)}catch(_){}
         }else{
-          iphoneFaceIdImmediateActor='';
-          iphoneFaceIdGrant={actor,confirmedAt:now,expiresAt:now+IPHONE_FACEID_INTERVALS[interval]};
-          try{localStorage.setItem(IPHONE_FACEID_GRANT_KEY_PREFIX+actor,JSON.stringify(iphoneFaceIdGrant))}catch(_){}
+          iphonePinImmediateActor='';
+          iphonePinGrant={actor,confirmedAt:now,expiresAt:now+IPHONE_PIN_INTERVALS[interval]};
+          try{localStorage.setItem(IPHONE_PIN_GRANT_KEY_PREFIX+actor,JSON.stringify(iphonePinGrant))}catch(_){}
         }
-        scheduleIphoneFaceIdExpiry();
+        scheduleIphonePinExpiry();
       }
-      function saveIphoneFaceIdInterval(value){
-        const actor=iphoneFaceIdActor();
-        if(!actor||!Object.prototype.hasOwnProperty.call(IPHONE_FACEID_INTERVALS,value))return;
-        try{localStorage.setItem(IPHONE_FACEID_INTERVAL_KEY_PREFIX+actor,value)}catch(_){}
-        iphoneFaceIdImmediateActor='';
+      function saveIphonePinInterval(value){
+        const actor=iphonePinActor();
+        if(!actor||!Object.prototype.hasOwnProperty.call(IPHONE_PIN_INTERVALS,value))return;
+        try{localStorage.setItem(IPHONE_PIN_INTERVAL_KEY_PREFIX+actor,value)}catch(_){}
+        iphonePinImmediateActor='';
         // Switching to "immediate" cannot reuse the previous hourly grant.
         if(appAccessReady){
-          if(!iphoneFaceIdDeadline())void requireIphoneFaceIdLock();
-          else scheduleIphoneFaceIdExpiry();
+          if(!iphonePinDeadline())void requireIphonePinLock();
+          else scheduleIphonePinExpiry();
         }
       }
-      function updateSettingsFaceIdIntervalUi(){
-        const row=document.getElementById('settingsFaceIdIntervalRow');
-        const select=document.getElementById('settingsFaceIdInterval');
+      function updateSettingsPinIntervalUi(){
+        const row=document.getElementById('settingsPinIntervalRow');
+        const select=document.getElementById('settingsPinInterval');
         if(!row||!select)return;
-        const eligible=Boolean(iphoneFaceIdActor())&&!telegramInitData();
+        const eligible=Boolean(iphonePinActor())&&!telegramInitData();
         row.hidden=!eligible;row.style.display=eligible?'':'none';
-        if(eligible)select.value=iphoneFaceIdInterval();
+        if(eligible)select.value=iphonePinInterval();
       }
-      function scheduleIphoneFaceIdExpiry(){
-        if(iphoneFaceIdTimer!==null){clearTimeout(iphoneFaceIdTimer);iphoneFaceIdTimer=null;}
+      function scheduleIphonePinExpiry(){
+        if(iphonePinTimer!==null){clearTimeout(iphonePinTimer);iphonePinTimer=null;}
         if(!isProtectedIphoneAccount()||!appAccessReady)return;
-        const until=iphoneFaceIdDeadline();
-        if(!until){void requireIphoneFaceIdLock();return;}
-        if(iphoneFaceIdInterval()==='immediate')return;
-        iphoneFaceIdTimer=setTimeout(()=>{
-          iphoneFaceIdTimer=null;
-          if(!iphoneFaceIdDeadline())void requireIphoneFaceIdLock();
-          else scheduleIphoneFaceIdExpiry();
+        const until=iphonePinDeadline();
+        if(!until){void requireIphonePinLock();return;}
+        if(iphonePinInterval()==='immediate')return;
+        iphonePinTimer=setTimeout(()=>{
+          iphonePinTimer=null;
+          if(!iphonePinDeadline())void requireIphonePinLock();
+          else scheduleIphonePinExpiry();
         },Math.max(1,until-Date.now()+20));
       }
-      function showIphoneFaceIdErrorRetry(error){
-        return new Promise(resolve=>{
-          setAuthGate('Проверка Face ID','Не удалось проверить настройку Face ID. Проверь подключение к интернету и повтори.');
-          const form=document.createElement('div');
-          form.className='rudi-auth-form';
-          const retry=document.createElement('button');
-          retry.type='button';retry.className='rudi-auth-submit';
-          retry.textContent='Повторить';
-          const details=document.createElement('div');
-          details.className='rudi-auth-status';
-          details.textContent=faceIdConnectionError(error);
-          retry.addEventListener('click',()=>resolve());
-          form.append(retry,details);
-          document.querySelector('.app-gate-card')?.appendChild(form);
-        });
-      }
-      function showIphoneFaceIdUnlock(){
-        return new Promise(resolve=>{
-          const lockedActor=iphoneFaceIdActor();
-          setAuthGate('Подтверди вход','Face ID защищает '+lockedActor+' на этом iPhone. Период проверки можно выбрать в настройках.');
-          const form=document.createElement('div');form.className='rudi-auth-form';
-          const faceButton=document.createElement('button');
-          faceButton.type='button';faceButton.className='rudi-auth-submit rudi-auth-faceid';
-          faceButton.textContent='Подготавливаю Face ID…';faceButton.disabled=true;
-          const backupButton=document.createElement('button');
-          backupButton.type='button';backupButton.className='rudi-auth-secondary';
-          backupButton.textContent='Face ID недоступен? Войти по PIN';
-          const pinForm=document.createElement('form');
-          pinForm.className='rudi-iphone-pin-fallback';pinForm.style.display='none';pinForm.style.gap='10px';
-          const pin=pinInputNode();
-          const pinSubmit=document.createElement('button');
-          pinSubmit.type='submit';pinSubmit.className='rudi-auth-submit';
-          pinSubmit.textContent='Подтвердить PIN';
-          pinForm.append(pin,pinSubmit);
-          const status=document.createElement('div');status.className='rudi-auth-status';
-          form.append(faceButton,backupButton,pinForm,status);
-          document.querySelector('.app-gate-card')?.appendChild(form);
-          let prepared=null,working=false,finished=false;
-          const done=()=>{
-            if(finished)return;
-            finished=true;grantIphoneFaceIdWindow(lockedActor);
-            clearAuthGateForm();
-            document.body.classList.remove('auth-login');
-            document.body.classList.add('auth-pending');
-            resolve(true);
-          };
-          const prepare=()=>{
-            prepared=null;faceButton.disabled=true;faceButton.textContent='Подготавливаю Face ID…';
-            prepareFaceIdAuthentication().then(value=>{
-              if(finished||!form.isConnected)return;
-              prepared=value;faceButton.textContent='Войти с Face ID';faceButton.disabled=false;status.textContent='';
-            }).catch(error=>{
-              if(finished||!form.isConnected)return;
-              faceButton.textContent='Повторить Face ID';faceButton.disabled=false;
-              status.textContent=faceIdConnectionError(error);
-            });
-          };
-          faceButton.addEventListener('click',()=>{
-            if(working||finished)return;
-            if(!prepared){prepare();return;}
-            let credentialPromise;
-            try{credentialPromise=navigator.credentials.get({publicKey:prepared.publicKey})}
-            catch(error){status.textContent=faceIdConnectionError(error);prepare();return;}
-            working=true;faceButton.disabled=true;status.textContent='Подтверди Face ID на iPhone…';
-            finishFaceIdAuthentication(prepared,credentialPromise).then(actor=>{
-              if(actor!==lockedActor)throw new Error('rudi-actor-mismatch');
-              done();
-            }).catch(error=>{
-              status.textContent=faceIdConnectionError(error);
-              prepare();
-            }).finally(()=>{working=false;});
-          });
-          backupButton.addEventListener('click',()=>{
-            if(finished)return;
-            const opening=pinForm.style.display==='none';
-            pinForm.style.display=opening?'grid':'none';
-            if(opening)pin.focus();
-          });
-          pinForm.addEventListener('submit',async event=>{
-            event.preventDefault();
-            if(working||finished)return;
-            const value=String(pin.value||'');
-            if(!/^\d{6}$/.test(value)){status.textContent='Введи PIN из 6 цифр.';return;}
-            working=true;pinSubmit.disabled=true;status.textContent='Проверяю PIN…';
-            try{
-              if(window.rudiOfflinePin?.isOffline()){
-                await window.rudiOfflinePin.verify(lockedActor,value);
-              }else{
-                const response=await browserAuthRequest('login',{actor:lockedActor,pin:value});
-                if(String(response.actor||'')!==lockedActor)throw new Error('rudi-actor-mismatch');
-              }
-              done();
-            }catch(error){
-              const message=String(error?.message||'');
-              status.textContent=(message==='rudi-pin-rate-limited'||message==='offline-pin-locked')
-                ?'Слишком много попыток. Попробуй позже.'
-                :message==='rudi-pin-not-configured'
-                  ?'PIN ещё не создан. Открой Руди через Telegram и создай PIN.'
-                  :'Не удалось подтвердить PIN. Проверь код и интернет.';
-              pin.value='';
-            }finally{
-              working=false;pinSubmit.disabled=false;
-            }
-          });
-          if(!passkeySupported()){
-            faceButton.textContent='Face ID недоступен в этом браузере';faceButton.disabled=true;
-            backupButton.hidden=true;
-            pinForm.style.display='grid';
-            status.textContent='Face ID недоступен в этом браузере. Войди по резервному PIN Руди; для подключения Face ID открой Руди в Safari на iPhone.';
-          }else prepare();
-        });
-      }
-      // Offline iPhone access never accepts an identity without local PIN verification.
-      function showIphoneOfflinePinUnlock(){
-        return new Promise(resolve=>{
-          const actor=iphoneFaceIdActor(),verifier=window.rudiOfflinePin;
-          const available=Boolean(verifier?.has(actor));
-          setAuthGate('Вход без интернета',available
-            ?'Введи 6-значный PIN. Он проверяется на iPhone без сервера.'
-            :'PIN для офлайн-входа ещё не настроен. Подключи интернет и открой Настройки → Безопасность.');
-          const form=document.createElement('form');form.className='rudi-auth-form';
-          const status=document.createElement('div');status.className='rudi-auth-status';
-          const button=document.createElement('button');button.className='rudi-auth-submit';button.type='submit';
-          button.textContent=available?'Войти по PIN':'Повторить подключение';
-          const pin=available?pinInputNode():null;
-          if(pin)form.append(pin);
-          form.append(button,status);
-          document.querySelector('.app-gate-card')?.appendChild(form);
-          let busy=false;
-          form.addEventListener('submit',async event=>{
-            event.preventDefault();if(busy)return;
-            if(!available){
-              if(navigator.onLine===false){status.textContent='Чтобы включить офлайн-вход, один раз нужен интернет.';return;}
-              delete document.body.dataset.offlineMode;
-              clearAuthGateForm();resolve(false);return;
-            }
-            const value=String(pin.value||'');
-            if(!/^\d{6}$/.test(value)){status.textContent='Введи PIN из 6 цифр.';return;}
-            busy=true;pin.disabled=true;button.disabled=true;status.textContent='Проверяю PIN…';
-            try{
-              await verifier.verify(actor,value);
-              grantIphoneFaceIdWindow(actor);
-              clearAuthGateForm();
-              document.body.classList.remove('auth-login');
-              document.body.classList.add('auth-pending');
-              resolve(true);
-            }catch(error){
-              const code=String(error?.message||'');
-              status.textContent=code==='offline-pin-locked'?'Слишком много попыток. Попробуй позже.':
-                code==='offline-pin-not-configured'?'Офлайн-PIN нужно настроить с интернетом.':'Неверный PIN.';
-              pin.value='';pin.disabled=false;button.disabled=false;pin.focus();
-            }finally{busy=false;}
-          });
-          pin?.focus();
-        });
-      }
-      async function ensureIphoneFaceIdAccess(){
-        if(!isProtectedIphoneAccount()||iphoneFaceIdDeadline())return true;
-        while(!iphoneFaceIdDeadline()){
-          if(window.rudiOfflinePin?.isOffline()){
-            await showIphoneOfflinePinUnlock();
-            continue;
-          }
-          if(!passkeySupported()){
-            // No WebAuthn on this iPhone browser: require a verified Rustam PIN
-            // instead of trapping the owner on an impossible Face ID setup.
-            await showIphoneFaceIdUnlock();
-            continue;
-          }
-          let configured;
-          try{configured=Boolean((await passkeyRequest('status')).configured)}
-          catch(error){
-            const isNetworkError=['AbortError','TypeError'].includes(String(error?.name||''))||
-              /network|fetch|load failed|timeout|aborted/i.test(String(error?.message||''));
-            if(isNetworkError){
-              document.body.dataset.offlineMode='1';
-              await showIphoneOfflinePinUnlock();
-            }else await showIphoneFaceIdErrorRetry(error);
-            continue;
-          }
-          if(!configured){
-            await showFaceIdSetup({mandatory:true});
-            continue;
-          }
-          await showIphoneFaceIdUnlock();
-        }
+      async function ensureIphonePinAccess(){
+        if(!isProtectedIphoneAccount()||iphonePinDeadline())return true;
+        await showRudiPinLogin(iphonePinActor());
         return true;
       }
-      function requireIphoneFaceIdLock(){
-        if(!isProtectedIphoneAccount()||!appAccessReady||iphoneFaceIdDeadline())return Promise.resolve(true);
-        if(iphoneFaceIdGuardPromise)return iphoneFaceIdGuardPromise;
-        clearIphoneFaceIdWindow();
+      function requireIphonePinLock(){
+        if(!isProtectedIphoneAccount()||!appAccessReady||iphonePinDeadline())return Promise.resolve(true);
+        if(iphonePinGuardPromise)return iphonePinGuardPromise;
+        clearIphonePinWindow();
         document.body.classList.remove('auth-ok');
         document.body.classList.add('auth-login');
-        iphoneFaceIdGuardPromise=ensureIphoneFaceIdAccess()
+        iphonePinGuardPromise=ensureIphonePinAccess()
           .then(()=>{
             if(appAccessReady)showAuthenticatedApp();
             return true;
           }).catch(error=>{
-            console.warn('RUDI_IPHONE_FACEID_GUARD',String(error?.name||''),String(error?.message||''));
+            console.warn('RUDI_IPHONE_PIN_GUARD',String(error?.name||''),String(error?.message||''));
             setAuthGate('Вход заблокирован','Не удалось проверить доступ. Перезапусти Руди.');
             return false;
-          }).finally(()=>{iphoneFaceIdGuardPromise=null;});
-        return iphoneFaceIdGuardPromise;
+          }).finally(()=>{iphonePinGuardPromise=null;});
+        return iphonePinGuardPromise;
       }
       const refreshIphoneLock=()=>{
         if(!isProtectedIphoneAccount()||!appAccessReady)return;
-        if(!iphoneFaceIdDeadline())void requireIphoneFaceIdLock();
-        else scheduleIphoneFaceIdExpiry();
+        if(!iphonePinDeadline())void requireIphonePinLock();
+        else scheduleIphonePinExpiry();
       };
       document.addEventListener('visibilitychange',()=>{
         if(document.hidden){
-          if(isProtectedIphoneAccount()&&iphoneFaceIdInterval()==='immediate'&&appAccessReady&&!iphoneFaceIdGuardPromise)iphoneFaceIdImmediateActor='';
+          if(isProtectedIphoneAccount()&&iphonePinInterval()==='immediate'&&appAccessReady&&!iphonePinGuardPromise)iphonePinImmediateActor='';
         }else refreshIphoneLock();
       });
       window.addEventListener('pageshow',refreshIphoneLock);
@@ -12749,14 +12423,14 @@
 
       function showAuthenticatedApp(){
         if(!currentActor||!appAccessReady) return false;
-        if(isProtectedIphoneAccount()&&!iphoneFaceIdDeadline()){
-          void requireIphoneFaceIdLock();
+        if(isProtectedIphoneAccount()&&!iphonePinDeadline()){
+          void requireIphonePinLock();
           return false;
         }
         const wasAuthenticated=document.body.classList.contains('auth-ok');
         document.body.classList.remove('auth-pending','auth-denied','auth-login');
         document.body.classList.add('auth-ok');
-        if(isProtectedIphoneAccount())scheduleIphoneFaceIdExpiry();
+        if(isProtectedIphoneAccount())scheduleIphonePinExpiry();
         if(!wasAuthenticated&&document.body.dataset.rudiActor===currentActor&&document.body.dataset.profileSplitReady==='1')try{window.dispatchEvent(new Event('rudi:auth-ready'))}catch(_){}
         return true;
       }
@@ -12804,250 +12478,12 @@
         return data;
       }
 
-      let lastBrowserAuthMethod='';
-
-      function passkeySupported(){
-        return Boolean(
-          window.isSecureContext
-          && window.PublicKeyCredential
-          && navigator?.credentials?.create
-          && navigator?.credentials?.get
-        );
-      }
-
-      async function passkeyRequest(operation,payload={}){
-        const backupContext=backupRequestContext();
-        const response=await fetchWithTimeout('/api/partner-message?rudiAction=passkey',{
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({operation,initData:telegramInitData(),backupToken:backupContext.token,clientMode:authClientMode(),...payload}),
-          cache:'no-store'
-        },(operation==='register-verify'||operation==='auth-verify')?25000:12000);
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||!data.ok){
-          const error=new Error(data.error||('passkey-'+response.status));
-          error.status=response.status;
-          throw error;
-        }
-        if(data.backupToken) await storeStateBackupToken(data.backupToken,backupContext);
-        return data;
-      }
-
-      function base64UrlToBytes(value){
-        const text=String(value||'').replace(/-/g,'+').replace(/_/g,'/');
-        const padded=text+'='.repeat((4-text.length%4)%4);
-        const binary=atob(padded);
-        const bytes=new Uint8Array(binary.length);
-        for(let index=0;index<binary.length;index++) bytes[index]=binary.charCodeAt(index);
-        return bytes;
-      }
-
-      function bytesToBase64Url(value){
-        if(value==null) return null;
-        const bytes=value instanceof ArrayBuffer
-          ? new Uint8Array(value)
-          : ArrayBuffer.isView(value)
-            ? new Uint8Array(value.buffer,value.byteOffset,value.byteLength)
-            : new Uint8Array(value);
-        let binary='';
-        for(let index=0;index<bytes.length;index++) binary+=String.fromCharCode(bytes[index]);
-        return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-      }
-
-      function creationOptionsFromJson(value){
-        if(typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON==='function'){
-          return window.PublicKeyCredential.parseCreationOptionsFromJSON(value||{});
-        }
-        const options={...(value||{})};
-        options.challenge=base64UrlToBytes(options.challenge);
-        if(options.user) options.user={...options.user,id:base64UrlToBytes(options.user.id)};
-        if(Array.isArray(options.excludeCredentials)){
-          options.excludeCredentials=options.excludeCredentials.map(row=>({...row,id:base64UrlToBytes(row.id)}));
-        }
-        return options;
-      }
-
-      function requestOptionsFromJson(value){
-        if(typeof window.PublicKeyCredential?.parseRequestOptionsFromJSON==='function'){
-          return window.PublicKeyCredential.parseRequestOptionsFromJSON(value||{});
-        }
-        const options={...(value||{})};
-        options.challenge=base64UrlToBytes(options.challenge);
-        if(Array.isArray(options.allowCredentials)){
-          options.allowCredentials=options.allowCredentials.map(row=>({...row,id:base64UrlToBytes(row.id)}));
-        }
-        return options;
-      }
-
-      function credentialJson(credential){
-        const response=credential?.response;
-        const result={
-          id:String(credential?.id||''),
-          rawId:bytesToBase64Url(credential?.rawId),
-          type:String(credential?.type||'public-key'),
-          authenticatorAttachment:credential?.authenticatorAttachment||undefined,
-          clientExtensionResults:credential?.getClientExtensionResults?.()||{},
-          response:{
-            clientDataJSON:bytesToBase64Url(response?.clientDataJSON)
-          }
-        };
-        if(response?.attestationObject){
-          result.response.attestationObject=bytesToBase64Url(response.attestationObject);
-          if(typeof response.getTransports==='function') result.response.transports=response.getTransports();
-          if(typeof response.getPublicKeyAlgorithm==='function') result.response.publicKeyAlgorithm=response.getPublicKeyAlgorithm();
-          if(typeof response.getPublicKey==='function'){
-            const publicKey=response.getPublicKey();
-            if(publicKey) result.response.publicKey=bytesToBase64Url(publicKey);
-          }
-        }else{
-          result.response.authenticatorData=bytesToBase64Url(response?.authenticatorData);
-          result.response.signature=bytesToBase64Url(response?.signature);
-          result.response.userHandle=response?.userHandle?bytesToBase64Url(response.userHandle):null;
-        }
-        return result;
-      }
-
-      async function prepareFaceIdRegistration(){
-        if(!passkeySupported()) throw new Error('rudi-passkey-browser-unsupported');
-        const setup=await passkeyRequest('register-options');
-        return {setup,publicKey:creationOptionsFromJson(setup.publicKey)};
-      }
-
-      async function finishFaceIdRegistration(prepared,credentialPromise){
-        const credential=await credentialPromise;
-        if(!credential) throw new Error('rudi-passkey-cancelled');
-        await passkeyRequest('register-verify',{
-          challenge:prepared.setup.publicKey.challenge,
-          response:credentialJson(credential)
-        });
-        return true;
-      }
-
-      async function prepareFaceIdAuthentication(){
-        if(!passkeySupported()) throw new Error('rudi-passkey-browser-unsupported');
-        const setup=await passkeyRequest('auth-options');
-        return {setup,publicKey:requestOptionsFromJson(setup.publicKey)};
-      }
-
-      async function finishFaceIdAuthentication(prepared,credentialPromise){
-        const credential=await credentialPromise;
-        if(!credential) throw new Error('rudi-passkey-cancelled');
-        const verified=await passkeyRequest('auth-verify',{
-          challenge:prepared.setup.publicKey.challenge,
-          response:credentialJson(credential)
-        });
-        return String(verified.actor||'');
-      }
-
-      async function faceIdConfigured(){
-        if(!passkeySupported()||!currentActor) return false;
-        try{
-          const status=await passkeyRequest('status');
-          return Boolean(status.configured);
-        }catch(_){
-          return false;
-        }
-      }
-
-      function showFaceIdSetup({mandatory=false}={}){
-        return new Promise(resolve=>{
-          if(!passkeySupported()&&!mandatory) return resolve(false);
-          setAuthGate(mandatory?'Подключи Face ID':'Включить Face ID?',mandatory
-            ?'Для входа в Руди на этом iPhone необходимо подключить Face ID. Пропустить этот шаг нельзя.'
-            :'После этого в Safari можно будет входить без PIN.');
-          const form=document.createElement('div');
-          form.className='rudi-auth-form';
-          const button=document.createElement('button');
-          button.className='rudi-auth-submit rudi-auth-faceid';
-          button.type='button';
-          button.textContent='Готовим Face ID…';
-          button.disabled=true;
-          const skip=document.createElement('button');
-          skip.className='rudi-auth-secondary';
-          skip.type='button';
-          skip.textContent='Не сейчас';
-          const status=document.createElement('div');
-          status.className='rudi-auth-status';
-          if(mandatory)form.append(button,status);
-          else form.append(button,skip,status);
-          document.querySelector('.app-gate-card')?.appendChild(form);
-
-          let prepared=null,registering=false;
-          const prepare=()=>{
-            prepared=null;
-            button.disabled=true;
-            button.textContent='Подготавливаю Face ID…';
-            prepareFaceIdRegistration().then(value=>{
-              if(!form.isConnected)return;
-              prepared=value;
-              status.textContent='';
-              button.textContent='Включить Face ID';
-              button.disabled=false;
-            }).catch(error=>{
-              if(!form.isConnected)return;
-              console.warn('RUDI_PASSKEY_PREPARE_REGISTRATION',String(error?.name||''),String(error?.message||error));
-              status.textContent=faceIdConnectionError(error);
-              button.textContent='Повторить';
-              button.disabled=false;
-            });
-          };
-          prepare();
-
-          if(!mandatory)skip.addEventListener('click',()=>{
-            setLoadingGate();
-            resolve(false);
-          });
-
-          button.addEventListener('click',()=>{
-            if(registering)return;
-            if(!prepared){prepare();return;}
-            registering=true;
-            button.disabled=true;
-            skip.disabled=true;
-            status.textContent='Подтвердите Face ID на iPhone…';
-
-            let credentialPromise;
-            try{
-              credentialPromise=navigator.credentials.create({publicKey:prepared.publicKey});
-            }catch(error){
-              status.textContent='Не удалось запустить Face ID.';
-              registering=false;
-              prepare();
-              skip.disabled=false;
-              return;
-            }
-
-            finishFaceIdRegistration(prepared,credentialPromise).then(()=>{
-              status.textContent='Face ID включён';
-              clearAuthGateForm();
-              document.body.classList.remove('auth-login');
-              document.body.classList.add('auth-pending');
-              resolve(true);
-            }).catch(error=>{
-              console.warn('RUDI_PASSKEY_REGISTER',String(error?.name||''),String(error?.message||error));
-              status.textContent=faceIdConnectionError(error);
-              registering=false;
-              skip.disabled=false;
-              prepare();
-            });
-          });
-        });
-      }
-
-      async function maybeOfferFaceIdSetup(){
-        if(/iPhone/i.test(String(navigator?.userAgent||'')))return false; // Mandatory setup follows authenticated identity on iPhone.
-        if(telegramInitData()||!passkeySupported()||lastBrowserAuthMethod!=='pin') return false;
-        const configured=await faceIdConfigured();
-        if(configured) return false;
-        return showFaceIdSetup();
-      }
-
       function pinInputNode(){
         const input=document.createElement('input');
         input.className='rudi-auth-pin';
         input.type='password';
         input.inputMode='numeric';
-        input.autocomplete='one-time-code';
+        input.autocomplete='off';
         input.pattern='[0-9]*';
         input.maxLength=6;
         input.placeholder='••••••';
@@ -13056,6 +12492,28 @@
           input.value=String(input.value||'').replace(/\D/g,'').slice(0,6);
         });
         return input;
+      }
+
+      function pinKeypad(input){
+        input.inputMode='none';
+        const keypad=document.createElement('div');
+        keypad.className='rudi-pin-keypad';
+        keypad.setAttribute('role','group');
+        keypad.setAttribute('aria-label','Цифровая клавиатура');
+        for(const digit of ['1','2','3','4','5','6','7','8','9','','0','⌫']){
+          const key=document.createElement(digit?'button':'span');
+          keypad.appendChild(key);
+          if(!digit){key.setAttribute('aria-hidden','true');continue;}
+          key.type='button';
+          key.textContent=digit;
+          if(digit==='⌫')key.setAttribute('aria-label','Удалить последнюю цифру');
+          key.addEventListener('click',()=>{
+            if(input.disabled)return;
+            input.value=digit==='⌫'?input.value.slice(0,-1):(input.value+digit).slice(0,6);
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+          });
+        }
+        return keypad;
       }
 
       function showPinSetup(){
@@ -13073,7 +12531,7 @@
           button.textContent='Сохранить PIN';
           const status=document.createElement('div');
           status.className='rudi-auth-status';
-          form.append(actor,input,button,status);
+          form.append(actor,input,pinKeypad(input),button,status);
           document.querySelector('.app-gate-card')?.appendChild(form);
           setTimeout(()=>input.focus(),80);
           form.addEventListener('submit',async event=>{
@@ -13104,126 +12562,101 @@
         });
       }
 
-      function showBrowserLogin(){
+      async function verifyRudiPin(actor,pin){
+        if(navigator.onLine!==false){
+          try{
+            const data=await browserAuthRequest('login',{actor,pin});
+            if(String(data.actor||'')!==actor)throw new Error('rudi-actor-mismatch');
+            return 'online';
+          }catch(error){
+            // Never use a cached PIN after the server explicitly rejects one.
+            const code=String(error?.message||'');
+            const connectionFailure=!error?.status&&(
+              navigator.onLine===false||['TypeError','AbortError','TimeoutError'].includes(String(error?.name||''))||
+              /network|fetch|load failed|aborted|timeout/i.test(code)
+            );
+            if(!connectionFailure)throw error;
+          }
+        }
+        const verifier=window.rudiOfflinePin;
+        if(!verifier?.has(actor))throw new Error('offline-pin-not-configured');
+        await verifier.verify(actor,pin);
+        return 'offline';
+      }
+
+      function showRudiPinLogin(lockedActor=''){
         return new Promise(resolve=>{
-          setAuthGate('Вход в РуДи','Выбери профиль и введи свой PIN.');
+          setAuthGate('Вход по PIN',lockedActor?'Профиль: '+lockedActor:'Выбери профиль и введи свой PIN.');
           const form=document.createElement('form');
           form.className='rudi-auth-form';
-          const faceIdButton=document.createElement('button');
-          faceIdButton.type='button';
-          faceIdButton.className='rudi-auth-submit rudi-auth-faceid';
-          faceIdButton.textContent='Войти с Face ID';
-          faceIdButton.hidden=true;
-          const divider=document.createElement('div');
-          divider.className='rudi-auth-divider';
-          divider.textContent='или PIN';
-          divider.hidden=true;
+          const input=pinInputNode();
           const actors=document.createElement('div');
           actors.className='rudi-auth-actors';
-          let selectedActor='';
-          for(const name of ['Рустам','Диана']){
-            const actorButton=document.createElement('button');
-            actorButton.type='button';
-            actorButton.className='rudi-auth-actor';
-            actorButton.textContent=name;
-            actorButton.addEventListener('click',()=>{
-              selectedActor=name;
-              for(const node of actors.querySelectorAll('.rudi-auth-actor')) node.classList.toggle('is-active',node===actorButton);
-              input.focus();
-            });
-            actors.appendChild(actorButton);
+          let selectedActor=lockedActor;
+          if(!lockedActor){
+            for(const name of ['Рустам','Диана']){
+              const actorButton=document.createElement('button');
+              actorButton.type='button';
+              actorButton.className='rudi-auth-actor';
+              actorButton.textContent=name;
+              actorButton.setAttribute('aria-pressed','false');
+              actorButton.addEventListener('click',()=>{
+                if(input.disabled)return;
+                if(selectedActor!==name)input.value='';
+                selectedActor=name;
+                for(const node of actors.querySelectorAll('.rudi-auth-actor')){
+                  node.classList.toggle('is-active',node===actorButton);
+                  node.setAttribute('aria-pressed',String(node===actorButton));
+                }
+                input.focus();
+              });
+              actors.appendChild(actorButton);
+            }
+            form.append(actors);
           }
-          const input=pinInputNode();
           const button=document.createElement('button');
           button.className='rudi-auth-submit';
           button.type='submit';
           button.textContent='Войти';
           const status=document.createElement('div');
           status.className='rudi-auth-status';
-          form.append(faceIdButton,divider,actors,input,button,status);
+          status.setAttribute('aria-live','polite');
+          form.append(input,pinKeypad(input),button,status);
           document.querySelector('.app-gate-card')?.appendChild(form);
-
-          let preparedFaceIdLogin=null;
-          if(passkeySupported()){
-            prepareFaceIdAuthentication().then(value=>{
-              preparedFaceIdLogin=value;
-              faceIdButton.hidden=false;
-              divider.hidden=false;
-            }).catch(error=>{
-              if(String(error?.message||'')!=='rudi-passkey-not-configured'){
-                console.warn('RUDI_PASSKEY_PREPARE_LOGIN',String(error?.name||''),String(error?.message||error));
-              }
-            });
-          }
-
-          faceIdButton.addEventListener('click',()=>{
-            if(!preparedFaceIdLogin) return;
-            faceIdButton.disabled=true;
-            button.disabled=true;
-            status.textContent='Подтвердите Face ID на iPhone…';
-
-            let credentialPromise;
+          form.addEventListener('submit',async event=>{
+            event.preventDefault();
+            if(button.disabled)return;
+            const actor=selectedActor;
+            if(!actor){status.textContent='Сначала выбери Рустама или Диану.';return;}
+            const pin=String(input.value||'');
+            if(!/^\d{6}$/.test(pin)){status.textContent='Введи PIN из 6 цифр.';input.focus();return;}
+            button.disabled=true;input.disabled=true;status.textContent='Проверяю PIN…';
             try{
-              credentialPromise=navigator.credentials.get({publicKey:preparedFaceIdLogin.publicKey});
-            }catch(error){
-              status.textContent='Не удалось запустить Face ID.';
-              faceIdButton.disabled=false;
-              button.disabled=false;
-              return;
-            }
-
-            finishFaceIdAuthentication(preparedFaceIdLogin,credentialPromise).then(actor=>{
-              lastBrowserAuthMethod='passkey';
-              grantIphoneFaceIdWindow(actor);
+              const mode=await verifyRudiPin(actor,pin);
+              if(mode==='offline'){
+                document.body.dataset.offlineMode='1';
+              }else{
+                delete document.body.dataset.offlineMode;
+                try{localStorage.setItem('rudi-offline-access-v1',JSON.stringify({actor,verifiedAt:Date.now()}))}catch(_){}
+              }
+              grantIphonePinWindow(actor);
+              input.value='';
               clearAuthGateForm();
               document.body.classList.remove('auth-login');
               document.body.classList.add('auth-pending');
               resolve(actor);
-            }).catch(error=>{
-              console.warn('RUDI_PASSKEY_LOGIN',String(error?.name||''),String(error?.message||error));
-              const name=String(error?.name||'');
-              status.textContent=name==='NotAllowedError'
-                ?'Face ID не был подтверждён.'
-                :name==='SecurityError'
-                  ?'Face ID недоступен для этого адреса.'
-                  :'Не удалось войти с Face ID.';
-              faceIdButton.disabled=false;
-              button.disabled=false;
-            });
-          });
-
-          form.addEventListener('submit',async event=>{
-            event.preventDefault();
-            if(!selectedActor){
-              status.textContent='Сначала выбери Рустама или Диану.';
-              return;
-            }
-            const pin=String(input.value||'');
-            if(!/^\d{6}$/.test(pin)){
-              status.textContent='Введи PIN из 6 цифр.';
-              input.focus();
-              return;
-            }
-            button.disabled=true;
-            input.disabled=true;
-            status.textContent='Проверяю…';
-            try{
-              const data=await browserAuthRequest('login',{actor:selectedActor,pin});
-              lastBrowserAuthMethod='pin';
-              clearAuthGateForm();
-              document.body.classList.remove('auth-login');
-              document.body.classList.add('auth-pending');
-              resolve(String(data.actor||selectedActor));
             }catch(error){
               const code=String(error?.message||'');
-              status.textContent=code==='rudi-pin-rate-limited'
+              status.textContent=['rudi-pin-rate-limited','offline-pin-locked'].includes(code)
                 ?'Слишком много попыток. Попробуй позже.'
-                :code==='rudi-pin-not-configured'
-                  ?'PIN ещё не создан. Сначала открой РуДи через Telegram.'
-                  :'Неверный PIN.';
-              button.disabled=false;
-              input.disabled=false;
-              input.select();
+                :code==='offline-pin-not-configured'
+                  ?'Подключи интернет и войди по PIN один раз, чтобы входить без сети.'
+                  :code==='rudi-pin-not-configured'
+                    ?'PIN ещё не создан. Открой РуДи через Telegram → Настройки → Безопасность.'
+                    :[429,500,502,503,504].includes(error?.status)
+                      ?'Не удалось проверить PIN. Попробуй чуть позже.'
+                      :'Неверный PIN.';
+              button.disabled=false;input.disabled=false;input.value='';input.focus();
             }
           });
         });
@@ -13690,8 +13123,7 @@
             currentActor=offlineActor;
             document.body.dataset.offlineMode='1';
           }else if(!telegramInitData()&&['rudi-session-required','rudi-session-invalid','rudi-session-expired'].includes(code)){
-            currentActor=await showBrowserLogin();
-            await maybeOfferFaceIdSetup();
+            currentActor=await showRudiPinLogin();
           }else{
             denyApp(
               code==='rudi-access-denied'?'Доступ закрыт':'Не удалось проверить доступ',
@@ -13715,9 +13147,9 @@
               .catch(error=>console.warn('RUDI_PUSH_RESYNC_WARN',String(error?.message||error)));
           },0);
         }
-        if(isProtectedIphoneAccount()&&window.rudiOfflinePin?.isOffline())clearIphoneFaceIdWindow();
+        if(isProtectedIphoneAccount()&&window.rudiOfflinePin?.isOffline())clearIphonePinWindow();
         // PIN enrollment is optional; never interrupt a Telegram launch for it.
-        if(isProtectedIphoneAccount())await ensureIphoneFaceIdAccess();
+        if(isProtectedIphoneAccount())await ensureIphonePinAccess();
         appAccessReady=true;
         showAuthenticatedApp();
         appBootstrapPromise=loadAppBootstrap().catch(error=>{
@@ -23402,7 +22834,7 @@
         setupWishlist();
         setupSharedAlbum();
         setupWorkCalendarDisclosure();
-        // The actor and all feature nodes now exist, including after a slow PIN/Face ID prompt.
+        // The actor and all feature nodes now exist, including after a slow PIN prompt.
         try{window.dispatchEvent(new Event('rudi:auth-ready'))}catch(_){}
         loadCalendarOverdueCount({force:true}).catch(()=>{});
         markDataSyncNow();
