@@ -2101,7 +2101,7 @@
         if(marketTickerLoadPromise) return marketTickerLoadPromise;
         marketTickerLoadPromise=(async()=>{
           try{
-            const payload=await managedJsonRequest('market-ticker-v2','/api/partner-message?rudiAction=market-ticker',{
+            const payload=(await window.RUDI_PUBLIC_MARKET?.())||await managedJsonRequest('market-ticker-v2','/api/partner-message?rudiAction=market-ticker',{
               method:'POST',
               body:{initData:telegramInitData()},
               ttlMs:10*60*1000,

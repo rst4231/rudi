@@ -1,5 +1,3 @@
-const { createStrictRuntimeCache } = require('./strict-runtime-cache.cjs');
-
 const CACHE_TTL_SECONDS = 300;
 const STALE_CACHE_TTL_SECONDS = 6 * 60 * 60;
 const PROVIDER_BACKOFF_SECONDS = 10 * 60;
@@ -114,6 +112,7 @@ function completeItems(items) {
 
 function cacheOf(options = {}) {
   if (options.marketTickerCache) return options.marketTickerCache;
+  const { createStrictRuntimeCache } = require('./strict-runtime-cache.cjs');
   return createStrictRuntimeCache({
     namespace: 'rudi-market-ticker-v2',
     confirmWrites: false,
@@ -176,7 +175,8 @@ async function refreshMarketTicker(cache, options = {}) {
     primary[1].value.forEach((item) => byId.set(item.id, item));
     cryptoFresh = true;
     if (typeof cache.delete === 'function') {
-      cache.delete('crypto-backoff').catch(() => {});
+      const clearBackoff=cache.delete('crypto-backoff').catch(() => {});
+      if(options.isolateRequests)await clearBackoff;
     }
   } else {
     if (!skipKraken) {
@@ -237,6 +237,7 @@ async function readMarketTicker(options = {}) {
   const cached = await safeCacheGet(cache, 'latest');
   if (validCached(cached)) return { ...cached, cached: true };
 
+  if (options.isolateRequests) return refreshMarketTicker(cache, options);
   if (refreshPromise) return refreshPromise;
   refreshPromise = refreshMarketTicker(cache, options);
   try {

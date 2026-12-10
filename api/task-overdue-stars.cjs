@@ -33,9 +33,24 @@ async function finalize(options={}){
    for(const date of tasks.recurrenceDates(task,policy.startDate,yesterday))candidates.push({task,date});
   }
   for(const row of ledger)if(row.value?.missed)candidates.push(row.value);
+  // Treat only complete, matching receipts from the ledger snapshot as final.
+  // Missing/cropped/malformed entries fall through to the authoritative lookups.
+  const appliedReceipts=new Map(ledger
+   .filter(row=>typeof row.key==='string'&&row.key.startsWith('charged:')&&row.value?.applied===true)
+   .map(row=>[row.key,row.value]));
   let charged=0;
   for(const entry of candidates){
    const {task,date}=entry;
+   const recipients=['Рустам','Диана'].includes(task.responsible)?[task.responsible]:['Рустам','Диана'];
+   const charges=recipients.map(actor=>{
+    const digest=hash(task.id+'|'+date+'|'+actor);
+    return {actor,key:'charged:'+digest,dedupeKey:'score:task-late:'+digest};
+   });
+   const finalized=({actor,key})=>{
+    const row=appliedReceipts.get(key);
+    return row?.taskId===task.id&&row.date===date&&row.actor===actor;
+   };
+   if(charges.every(finalized))continue;
    const latest=(await client.getRecord(tasks.TASK_NS,task.id))?.value;
    if(!entry.missed&&(!latest||latest.deleted&&!latest.completed||!tasks.dateMatches(latest,date)))continue;
    const id=task.repeatFlag?task.id+'__'+date:task.id;
@@ -44,12 +59,12 @@ async function finalize(options={}){
    const deadline=Date.parse(date+'T00:00:00+03:00')+86400000;
    const hasCompletion=done?done.reopened!==true:!task.repeatFlag&&task.completed;
    if(hasCompletion&&(!Number.isFinite(Date.parse(completedAt))||Date.parse(completedAt)<deadline))continue;
-   const recipients=['Рустам','Диана'].includes(task.responsible)?[task.responsible]:['Рустам','Диана'];
-   for(const actor of recipients){
-    const key='charged:'+hash(task.id+'|'+date+'|'+actor);
-    if((await client.getRecord(NS,key))?.value?.applied)continue;
-    const result=await penalizeScore(actor,10,{dedupeKey:'score:task-late:'+hash(task.id+'|'+date+'|'+actor),label:'Задача не выполнена в срок',detail:task.title+' · '+date,icon:'🔴'},options);
-    await client.set(NS,key,{applied:true,taskId:task.id,date,actor,at:now.toISOString()});
+   for(const {actor,key,dedupeKey} of charges){
+    if(finalized({actor,key})||(await client.getRecord(NS,key))?.value?.applied)continue;
+    const result=await penalizeScore(actor,10,{dedupeKey,label:'Задача не выполнена в срок',detail:task.title+' · '+date,icon:'🔴'},options);
+    const receipt={applied:true,taskId:task.id,date,actor,at:now.toISOString()};
+    await client.set(NS,key,receipt);
+    appliedReceipts.set(key,receipt);
     if(result.penalizedUnits)charged++;
    }
   }

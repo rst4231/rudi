@@ -1,15 +1,17 @@
 {
-  "current": "v5.20",
-  "versionBranch": "release/rudi-ios-primary-tabs-v5-20-20261209",
+  "current": "v5.21",
+  "versionBranch": "release/rudi-public-data-v5-21-20261210",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-09",
-  "basedOnProduction": "v5.19",
+  "createdAt": "2026-12-10",
+  "basedOnProduction": "v5.20",
   "notes": [
-    "Убрана тёмная вспышка при переключении основных вкладок на iPhone."
+    "Погода по городам и публичные котировки теперь кешируются на Cloudflare с резервом на Vercel.",
+    "Проверка просроченных задач пропускает уже обработанные начисления."
   ],
   "changes": [
-    "Skip the fallback enter fade on iOS primary-to-primary navigation while retaining scroll and active tab state."
+    "Use personal Cloudflare for preset weather and public ticker with same-origin failover.",
+    "Skip redundant durable reads for completely settled overdue-task receipts."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

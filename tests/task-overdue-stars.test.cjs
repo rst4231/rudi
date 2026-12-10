@@ -32,3 +32,36 @@ for(const authorized of [false,true])test('scheduled endpoint '+(authorized?'cha
  assert.equal(status,authorized?200:401);assert.equal((await f.balance())['Рустам'],authorized?-10:0);
 });
 test('legacy completion with unknown timestamp is not punished without evidence of lateness',async()=>{const f=await fixture();await f.client.set(tasks.DONE_NS+'2026-11',f.t.id,{reopened:false});await policy.finalize(f.options);assert.equal((await f.balance())['Рустам'],0)});
+test('a repeated cron does not fetch already-finalized tasks or completions one by one',async()=>{
+ const f=await fixture({responsible:'',repeat:'daily'});
+ const options={...f.options,now:Date.parse('2026-11-06T21:01:00Z')};
+ assert.equal((await policy.finalize(options)).charged,8);
+ const get=f.client.getRecord.bind(f.client), touched=[];
+ f.client.getRecord=async(namespace,key)=>{touched.push([namespace,key]);return get(namespace,key)};
+ assert.equal((await policy.finalize(options)).charged,0);
+ assert.deepEqual(touched,[[tasks.STATE_NS,'ready']]);
+ assert.deepEqual(await f.balance(),{'Рустам':-40,'Диана':-40});
+});
+test('a partial joint-task receipt still charges the missing recipient exactly once',async()=>{
+ const f=await fixture({responsible:''}),set=f.client.set.bind(f.client);
+ let fail=true;
+ f.client.set=async(n,k,v)=>{
+  if(k.startsWith('charged:')&&v.actor==='Диана'&&fail){fail=false;throw Error('temporary-storage-failure')}
+  return set(n,k,v);
+ };
+ await assert.rejects(policy.finalize(f.options),/storage/);
+ await policy.finalize(f.options);
+ await policy.finalize(f.options);
+ assert.deepEqual(await f.balance(),{'Рустам':-10,'Диана':-10});
+});
+test('a malformed listing receipt still goes through authoritative lookups',async()=>{
+ const f=await fixture();
+ assert.equal((await policy.finalize(f.options)).charged,1);
+ const list=f.client.list.bind(f.client),get=f.client.getRecord.bind(f.client),touched=[];
+ f.client.list=async namespace=>(await list(namespace)).map(row=>row.key.startsWith('charged:')?{...row,value:{...row.value,actor:'wrong'}}:row);
+ f.client.getRecord=async(namespace,key)=>{touched.push([namespace,key]);return get(namespace,key)};
+ assert.equal((await policy.finalize(f.options)).charged,0);
+ assert.ok(touched.some(([n,k])=>n===tasks.TASK_NS&&k===f.t.id));
+ assert.ok(touched.some(([n,k])=>n.startsWith(tasks.DONE_NS)&&k===f.t.id));
+ assert.deepEqual(await f.balance(),{'Рустам':-10,'Диана':0});
+});

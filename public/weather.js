@@ -1,5 +1,54 @@
 (() => {
   'use strict';
+  // The edge only receives public route names and a preset city. Never send
+  // Telegram init data, session cookies, private location or account context.
+  const publicDataOrigin='https://rudi-public-data.rudi-services.workers.dev';
+  const unavailableUntil=Object.create(null);
+  function getPublicData(kind,query,accept){
+    const type=kind+(/range=months/.test(query)?':months':'');
+    if(window.location?.protocol!=='https:'||!['weather','market'].includes(kind)||Date.now()<(unavailableUntil[type]||0))return null;
+    return (async()=>{
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);
+      try{
+        const response=await fetch(publicDataOrigin+'/'+kind+query,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+        if(!response.ok)throw Error('Public data unavailable');
+        const value=await response.json();
+        if(!accept(value))throw Error('Invalid public data');
+        return value;
+      }catch(_){unavailableUntil[type]=Date.now()+5*60000;return null}
+      finally{clearTimeout(timer)}
+    })();
+  }
+  let marketPublicData=null,marketPublicFreshUntil=0,marketPublicFlight=null;
+  window.RUDI_PUBLIC_MARKET=()=>{
+    if(marketPublicData&&Date.now()<marketPublicFreshUntil)return Promise.resolve(marketPublicData);
+    if(marketPublicFlight)return marketPublicFlight;
+    const expected=['usd-rub','eur-rub','btcusdt','ethusdt','usdtusd'];
+    const attempt=getPublicData('market','',value=>value?.ok===true&&typeof value.updatedAt==='string'&&
+      expected.every(id=>value.items?.some?.(row=>row?.id===id&&typeof row.label==='string'&&Number.isFinite(row.value)&&row.value>0)));
+    if(!attempt)return null;
+    marketPublicFlight=attempt.then(value=>{
+      if(value){marketPublicData=value;marketPublicFreshUntil=Date.now()+5*60000}
+      return value;
+    }).finally(()=>{marketPublicFlight=null});
+    return marketPublicFlight;
+  };
+  async function getWeatherData(city,monthly,accept){
+    const range=monthly?'range=months':'forecast=v3';
+    const local='/api/index?route=weather&'+range+(city==='spb'?'':'&city='+city);
+    const query='?'+range+'&city='+city;
+    const attempt=getPublicData('weather',query,accept);
+    const edge=attempt&&await attempt;
+    if(edge)return edge;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),monthly?12000:8000);
+    try{
+      const response=await fetch(local,{signal:controller.signal});
+      if(!response.ok)throw Error('Weather unavailable');
+      const value=await response.json();
+      if(!accept(value))throw Error('Invalid forecast');
+      return value;
+    }finally{clearTimeout(timer)}
+  }
   function createCityClient(city){
   const suffix=city==='spb'?'':':'+city;
   const KEY = 'rudi-weather-v2'+suffix;
@@ -26,20 +75,15 @@
     if (cached && !cached.stale && Date.now() - cached.fetchedAt < FRESH && (!forecast||extended(cached))) return cached;
     if (flight){const value=await flight;if(!forecast||extended(value))return value;return get({forecast:true})}
     flight = (async () => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch('/api/index?route=weather&forecast=v3'+(city==='spb'?'':'&city='+city), {signal: controller.signal});
-        if (!response.ok) throw new Error('Weather unavailable');
-        const value = await response.json();
-        if (!valid(value) || (forecast&&!extended(value)) || Date.now() - value.fetchedAt > MAX_AGE) throw new Error('Invalid forecast');
+        const value = await getWeatherData(city,false,value=>valid(value)&&(!forecast||extended(value))&&Date.now()-value.fetchedAt<=MAX_AGE);
         cached = {...value, stale: !!value.stale || Date.now() - value.fetchedAt >= FRESH};
         try { localStorage.setItem(KEY, JSON.stringify(cached)); } catch (_) {}
         return cached;
       } catch (error) {
         if (cached && Date.now() - cached.fetchedAt <= MAX_AGE) return {...cached, stale: true};
         throw error;
-      } finally { clearTimeout(timer); }
+      }
     })();
     try { return await flight; } finally { flight = null; }
   }
@@ -54,14 +98,11 @@
     if(validMonthly(monthly)&&!monthly.stale&&Date.now()-monthly.fetchedAt<MONTH_FRESH)return monthly;
     if(monthlyFlight)return monthlyFlight;
     monthlyFlight=(async()=>{
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
       try{
-        const response=await fetch('/api/index?route=weather&range=months'+(city==='spb'?'':'&city='+city),{signal:controller.signal});if(!response.ok)throw Error('Monthly weather unavailable');
-        const value=await response.json();if(!validMonthly(value))throw Error('Invalid monthly forecast');
+        const value=await getWeatherData(city,true,validMonthly);
         monthly={...value,stale:!!value.stale||Date.now()-value.fetchedAt>=MONTH_FRESH};
         try{localStorage.setItem(MONTH_KEY,JSON.stringify(monthly))}catch(_){}return monthly;
       }catch(error){if(validMonthly(monthly))return {...monthly,stale:true};throw error}
-      finally{clearTimeout(timer)}
     })();
     try{return await monthlyFlight}finally{monthlyFlight=null}
   }
