@@ -1,17 +1,16 @@
 {
-  "current": "v5.24",
-  "versionBranch": "release/rudi-recipe-photos-fix-v5-24-20261210",
+  "current": "v5.25",
+  "versionBranch": "release/rudi-recipe-photo-match-v5-25-20261210",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-10",
-  "basedOnProduction": "v5.23",
+  "basedOnProduction": "v5.24",
   "notes": [
-    "Исправлено отображение иллюстраций рецептов: приложение принимает более крупные изображения.",
-    "Если иллюстрация недоступна, РуДи сообщит об этом, не прерывая просмотр рецепта."
+    "Иллюстрация учитывает вид готового блюда из точного рецепта, а не только название и ингредиенты."
   ],
   "changes": [
-    "Align JPEG size limits, cap cache storage, and make illustration errors visible without blocking recipes.",
-    "Allow separately budgeted, expiring recipe image tests for the owner only."
+    "Request a grounded visual brief from the existing recipe detail model call.",
+    "Use the brief in the illustration prompt without altering existing saved images."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

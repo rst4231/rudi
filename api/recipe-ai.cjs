@@ -172,6 +172,8 @@ function detailPrompt(input) {
     'Каждый элемент steps должен быть одним отдельным действием. Никогда не складывай несколько нумерованных шагов в одну строку.',
     'Шаги должны идти в правильном порядке и быть достаточно подробными, чтобы по ним реально приготовить блюдо.',
     'Для духовки укажи температуру в нужном шаге.',
+    'Заполни служебное поле photoAppearance (не показывается пользователю): 1–2 коротких предложения на английском (до 260 символов) только о внешнем виде готового блюда для иллюстрации.',
+    'В photoAppearance используй только этот рецепт: вид блюда, способ приготовления, видимые ингредиенты и их форму, цвет, текстуру и посуду, если они следуют из шагов. Не добавляй гарнир, декор, ингредиенты, людей или личные данные. Если описание неясно, не додумывай.',
     'Не включай изображения, ссылки и Markdown.',
   ].filter(Boolean).join('\n');
 }
@@ -326,6 +328,7 @@ function normalizeRecipeDetail(payload, requestOrMaxTime) {
   const missing = cleanList(source.missing, 10, 120);
   const steps = normalizeStepList(source.steps);
   const tips = cleanList(source.tips, 3, 220);
+  const photoAppearance = cleanText(source.photoAppearance, 260);
   if (!ingredients.length) throw new Error('recipe-ai-no-recipe');
   if (steps.length < 3) throw new Error('recipe-ai-steps-invalid');
   ensureRussianRecipeText([title, summary, difficulty, ...ingredients.flatMap((row) => [row.name, row.amount]), ...missing, ...steps, ...tips].join(' '));
@@ -339,6 +342,7 @@ function normalizeRecipeDetail(payload, requestOrMaxTime) {
       ingredients,
       missing,
       steps,
+      photoAppearance,
       tips,
     },
   };
@@ -405,9 +409,10 @@ function detailSchema(requestOrMaxTime) {
           },
           missing: { type: 'array', maxItems: 10, items: { type: 'string' } },
           steps: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string' } },
+          photoAppearance: { type: 'string' },
           tips: { type: 'array', maxItems: 3, items: { type: 'string' } },
         },
-        required: ['title', 'summary', 'timeMinutes', 'difficulty', 'ingredients', 'missing', 'steps', 'tips'],
+        required: ['title', 'summary', 'timeMinutes', 'difficulty', 'ingredients', 'missing', 'steps', 'photoAppearance', 'tips'],
         additionalProperties: false,
       },
     },

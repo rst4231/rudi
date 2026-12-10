@@ -154,3 +154,47 @@ test('test override tops out after 42 separate attempts per UTC day',async()=>{
  assert.equal(over.headers.get('X-RUDI-Photo-Status'),'daily-cap');
  assert.equal((await request(44,'ordinary still works')).status,200);
 });
+test('the exact recipe appearance guides image generation and changes the cache key',()=>{
+  const fried={...recipe,photoAppearance:'Golden pan-seared chicken strips on fluffy white rice, with no garnish.'};
+  const soup={...recipe,photoAppearance:'Clear chicken soup with soft rice grains served in a deep ceramic bowl.'};
+  const a=createRecipePhoto(fried,photoContext),b=createRecipePhoto(soup,photoContext);
+  assert.notEqual(a.key,b.key);
+  assert.match(verifyRecipePhoto(a.ticket,a.key,photoContext),/Golden pan-seared chicken strips/);
+  assert.match(verifyRecipePhoto(b.ticket,b.key,photoContext),/Clear chicken soup/);
+  assert.doesNotMatch(verifyRecipePhoto(b.ticket,b.key,photoContext),/one plated cooked dish|rustam@example\.com/);
+});
+test('photo brief is produced by the detail call and stays out of the public recipe data',()=>{
+  const generator=fs.readFileSync('api/recipe-ai.cjs','utf8');
+  const route=fs.readFileSync('api/partner-message.js','utf8');
+  assert.match(generator,/photoAppearance: \{ type: 'string' \}/);
+  assert.match(generator,/photoAppearance,[\s\S]*?tips,/);
+  assert.match(route,/delete result\.recipe\.photoAppearance/);
+});
+test('the existing recipe request supplies a visual description without a second text-model call',async()=>{
+  const {generateRecipeDetail}=require('../api/recipe-ai.cjs');
+  const appearance='A golden loaf cake sliced across the middle, with a bright lemon crumb.';
+  let calls=0;
+  const output=await generateRecipeDetail({
+    title:'Лимонный кекс',ingredients:'мука, яйцо, лимон',equipment:'oven',
+    meal:'snack',dishType:'pastry',cuisine:'russian',timeMinutes:30,
+  },{
+    apiKey:'fake-test-key',
+    fetch:async(_url,options)=>{
+      calls++;
+      const body=JSON.parse(options.body);
+      assert.match(body.messages[0].content,/вид блюда, способ приготовления/);
+      const schema=body.response_format.json_schema.schema.properties.recipe;
+      assert.ok(schema.required.includes('photoAppearance'));
+      return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({recipe:{
+        title:'Лимонный кекс',summary:'Кекс с лимоном',timeMinutes:30,difficulty:'Легко',
+        ingredients:[{name:'Лимон',amount:'1 шт.'}],missing:[],
+        steps:['Смешай тесто с лимоном','Выпекай при 180 градусах','Нарежь готовый кекс'],
+        tips:[],photoAppearance:appearance,
+      }})}}]}),{status:200,headers:{'Content-Type':'application/json'}});
+    },
+  });
+  assert.equal(calls,1);
+  assert.equal(output.recipe.photoAppearance,appearance);
+  const {key,ticket}=createRecipePhoto(output.recipe,photoContext);
+  assert.match(verifyRecipePhoto(ticket,key,photoContext),/golden loaf cake/);
+});

@@ -4639,6 +4639,7 @@ async function handleRudiAction(req, res, action, options = {}) {
 
       if (operation === 'detail' && result.recipe) {
         const photo = createRecipePhoto(result.recipe, { actor, env:options.env||process.env });
+        delete result.recipe.photoAppearance;
         if (photo) Object.assign(result.recipe,{imageKey:photo.key,imageTicket:photo.ticket});
       }
       return res.status(200).json({ ok: true, actor, operation, ...result });

@@ -5,7 +5,8 @@ const {createHmac,timingSafeEqual}=require('node:crypto');
 const KEY_FORMAT=/^[a-f0-9]{64}$/;
 const MAX_IMAGE_BYTES=1536*1024;
 const TICKET_LIFETIME=10*60*1000;
-const PROMPT_PREFIX='Realistic editorial food photography, one plated cooked dish. Soft natural light. No people, hands, labels, letters or watermarks. Dish: ';
+const LEGACY_PROMPT_PREFIX='Realistic editorial food photography, one plated cooked dish. Soft natural light. No people, hands, labels, letters or watermarks. Dish: ';
+const PROMPT_PREFIX='Realistic food photo of this exact finished recipe, not a variation. Do not add a side dish, garnish, ingredients, or text. Dish: ';
 
 function config(env=process.env){
  const secret=String(env.RUDI_RECIPE_PHOTO_SECRET||'').trim();
@@ -16,19 +17,21 @@ function config(env=process.env){
   return {secret,url:new URL('/recipe-photo',url).href};
  }catch(_){return null;}
 }
-function safeDishTerm(input){
+function safeDishTerm(input,maxLength=100){
  const value=String(input||'').normalize('NFKC').replace(/\s+/gu,' ').trim();
  // We do not forward recipe steps, summaries, author identity, or raw user input.
  // Do not turn contact strings into text by simply removing their punctuation.
  if(/[@:/\\]|(?:\d[^\d]*){7}|\b(?:https?|www|telegram)\b/iu.test(value))return '';
- return value.replace(/[^\p{L}\p{M}\p{N}\s,()'’\-]/gu,'').trim().slice(0,100);
+ return value.replace(/[^\p{L}\p{M}\p{N}\s,.;()'’\-]/gu,'').trim().slice(0,maxLength);
 }
 function recipePrompt(recipe={}){
  const title=safeDishTerm(recipe.title);
  if(!title)return '';
+ const appearance=safeDishTerm(recipe.photoAppearance,260);
  const ingredients=[...new Set((Array.isArray(recipe.ingredients)?recipe.ingredients:[]).slice(0,12)
-  .map(row=>safeDishTerm(row?.name)).filter(Boolean))].slice(0,7);
- return PROMPT_PREFIX+title+(ingredients.length?' / Main ingredients: '+ingredients.join(', '):'');
+  .map(row=>safeDishTerm(row?.name,48)).filter(Boolean))].slice(0,6);
+ return PROMPT_PREFIX+title+(appearance?' / Finished appearance: '+appearance:'')+
+  (ingredients.length?' / Actual ingredients (not props): '+ingredients.join(', '):'');
 }
 function mac(secret,domain,value,encoding='hex'){
  return createHmac('sha256',secret).update(domain+'\0'+value).digest(encoding);
@@ -54,7 +57,7 @@ function verifyRecipePhoto(ticket,key,{env,actor,now=Date.now()}={}){
   const fields=JSON.parse(Buffer.from(data,'base64url').toString('utf8'));
   if(fields.actor!==actor||fields.key!==key||!Number.isSafeInteger(fields.exp)||
    fields.exp<now||fields.exp>now+TICKET_LIFETIME||typeof fields.prompt!=='string'||
-   !fields.prompt.startsWith(PROMPT_PREFIX)||fields.prompt.length>960)return null;
+   ![PROMPT_PREFIX,LEGACY_PROMPT_PREFIX].some(prefix=>fields.prompt.startsWith(prefix))||fields.prompt.length>960)return null;
   return fields.prompt;
  }catch(_){return null;}
 }
