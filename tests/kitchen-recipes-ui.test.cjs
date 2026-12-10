@@ -42,10 +42,11 @@ test('Kitchen blocks use persistent RUDI collapse state', () => {
   assert.match(js, /setBlockCollapsed\(key,collapsed\)/);
 });
 
-test('recipe results are rendered as text, without image generation', () => {
+test('recipe text stays independent of the optional illustration', () => {
   assert.match(js, /function renderRecipeSuggestions\(recipes\)/);
   assert.match(js, /function renderRecipeDetails\(recipe,selectedId/);
-  assert.doesNotMatch(html, /recipeImage|recipe-image|Сгенерировать изображение/i);
+  assert.match(js, /mountRecipePhoto\(details,recipe\)/);
+  assert.match(js, /if\(!blob\|\|!figure\.isConnected\)\{figure\.remove\(\);return\}/);
   assert.match(css, /\/\* Kitchen recipe generator \*\//);
 });
 

@@ -70,6 +70,7 @@ const { readDailyMood, setDailyMood, setDailyMoodReason, moodView, restoreDailyM
 const { readLatestMoodAnalysisCache, writeMoodAnalysisCache, normalizeWindowDays, readMoodFeedback, saveMoodFeedback, readMoodAnalysisQuota, recordSuccessfulMoodAnalysis } = require('./mood-analysis-store.cjs');
 const { readHabits, viewHabits, habitCreatedByDate } = require('./habit-tracker-store.cjs');
 const { generateRecipeSuggestions, generateRecipeDetail } = require('./recipe-ai.cjs');
+const { createRecipePhoto, requestRecipePhoto } = require('./recipe-photo.cjs');
 const { readDailyQuestion, readDailyQuestionCached, answerDailyQuestion } = require('./daily-question-store.cjs');
 const { generateMoodMessage } = require('./mood-notification-ai.cjs');
 const { generateMoodAnalysis } = require('./mood-analysis-ai.cjs');
@@ -4584,6 +4585,26 @@ async function handleRudiAction(req, res, action, options = {}) {
 
   if (action === 'dates') return res.status(410).json({ ok:false, error:'feature-removed' });
 
+  if (action === 'recipe-photo') {
+    if (req.method !== 'POST') return res.status(405).json({ ok:false, error:'method-not-allowed' });
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+      const { actor } = authorizeRequest(req, body.initData, options);
+      const key = typeof body.key === 'string' ? body.key : '';
+      if (!/^[a-f0-9]{64}$/.test(key)) return res.status(400).json({ ok:false, error:'recipe-photo-invalid' });
+      const photo = await requestRecipePhoto(key, body.ticket, { actor, env:options.env||process.env, fetch:options.fetch||global.fetch });
+      if (!photo) return res.status(204).end();
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Type', 'image/jpeg');
+      return res.status(200).send(photo);
+    } catch (error) {
+      const status = statusForError(error);
+      if (status >= 500) return res.status(204).end();
+      return res.status(status).json({ ok:false, error:String(error?.message||error) });
+    }
+  }
+
   if (action === 'recipes') {
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'method-not-allowed' });
     try {
@@ -4616,6 +4637,10 @@ async function handleRudiAction(req, res, action, options = {}) {
             fetch: options.fetch || global.fetch,
           });
 
+      if (operation === 'detail' && result.recipe) {
+        const photo = createRecipePhoto(result.recipe, { actor, env:options.env||process.env });
+        if (photo) Object.assign(result.recipe,{imageKey:photo.key,imageTicket:photo.ticket});
+      }
       return res.status(200).json({ ok: true, actor, operation, ...result });
     } catch (error) {
       const code = String(error?.message || error);

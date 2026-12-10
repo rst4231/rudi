@@ -18506,3 +18506,8 @@ html[data-theme="light"] #financeCategoryList .finance-add-category-coin{backgro
 .rudi-pin-keypad button:active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .rudi-pin-keypad button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 body.auth-login .app-gate{overflow-y:auto;align-items:safe center}
+/* Generated recipe photos never replace the recipe text or cooking controls. */
+.recipe-photo{margin:0 0 12px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.recipe-photo[hidden],.saved-recipe-photo-slot:empty{display:none}
+.recipe-photo img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.recipe-photo figcaption,.recipe-photo-loading{display:block;padding:7px 12px;color:var(--muted);font-size:11px}

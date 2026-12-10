@@ -61,6 +61,7 @@ function normalizeRecipePayload(value) {
     .slice(0, 60);
   return {
     title,
+    ...(/^[a-f0-9]{64}$/.test(String(source.imageKey||''))?{imageKey:String(source.imageKey)}:{}),
     summary: cleanText(source.summary, 1200),
     timeMinutes: Math.max(0, Math.min(720, Number(source.timeMinutes || 0))) || null,
     servings: Math.max(1, Math.min(12, Math.round(Number(source.servings) || 2))),

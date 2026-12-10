@@ -1508,6 +1508,13 @@
 
     const body=document.createElement('div');
     body.className='saved-recipe-body';
+    const photo=document.createElement('div');
+    photo.className='saved-recipe-photo-slot';
+    body.appendChild(photo);
+    details.addEventListener('toggle',()=>{
+      if(details.open)window.RUDI_RECIPE_PHOTO?.mount?.(photo,payload,{generate:false});
+    });
+
 
     const missing=Array.isArray(payload.missing)?payload.missing.filter(Boolean):[];
     if(missing.length){

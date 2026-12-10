@@ -22396,6 +22396,61 @@
         document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&recipeCookingOpen&&!recipeWakeLock) acquireRecipeWakeLock()});
       }
 
+      const recipePhotoCache=new Map();
+      const recipePhotoFlights=new Map();
+
+      async function loadRecipePhoto(key,ticket){
+        if(recipePhotoCache.has(key))return recipePhotoCache.get(key);
+        if(recipePhotoFlights.has(key))return recipePhotoFlights.get(key);
+        const pending=(async()=>{
+          try{
+            const response=await fetchWithTimeout('/api/partner-message?rudiAction=recipe-photo',{
+              method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+              body:JSON.stringify({initData:telegramInitData(),key,...(ticket?{ticket}:{})})
+            },20000);
+            if(response.status!==200||response.headers.get('Content-Type')!=='image/jpeg')return null;
+            const blob=await response.blob();
+            if(!blob.size||blob.size>512*1024)return null;
+            recipePhotoCache.set(key,blob);
+            if(recipePhotoCache.size>8)recipePhotoCache.delete(recipePhotoCache.keys().next().value);
+            return blob;
+          }catch(_){return null}
+        })().finally(()=>recipePhotoFlights.delete(key));
+        recipePhotoFlights.set(key,pending);
+        return pending;
+      }
+
+      function mountRecipePhoto(host,recipe,{generate=true}={}){
+        const key=String(recipe?.imageKey||'');
+        if(!host||!/^[a-f0-9]{64}$/.test(key)||host.querySelector('.recipe-photo'))return;
+        const ticket=generate?String(recipe.imageTicket||''):'';
+        const figure=document.createElement('figure');
+        figure.className='recipe-photo';
+        if(ticket){
+          const status=document.createElement('span');
+          status.className='recipe-photo-loading';
+          status.setAttribute('role','status');
+          status.textContent='Готовлю иллюстрацию…';
+          figure.append(status);
+        }else figure.hidden=true;
+        host.append(figure);
+        loadRecipePhoto(key,ticket).then(blob=>{
+          if(!blob||!figure.isConnected){figure.remove();return}
+          const img=document.createElement('img');
+          img.alt='Иллюстрация к блюду: '+String(recipe.title||'Рецепт');
+          img.decoding='async';
+          const url=URL.createObjectURL(blob);
+          img.addEventListener('load',()=>URL.revokeObjectURL(url),{once:true});
+          img.addEventListener('error',()=>{URL.revokeObjectURL(url);figure.remove();},{once:true});
+          img.src=url;
+          const caption=document.createElement('figcaption');
+          caption.textContent='Иллюстрация, созданная ИИ';
+          figure.replaceChildren(img,caption);
+          figure.hidden=false;
+        }).catch(()=>figure.remove());
+      }
+      window.RUDI_RECIPE_PHOTO={mount:mountRecipePhoto};
+
       function renderRecipeDetails(recipe,selectedId=''){
         const details=document.getElementById('recipeDetails');
         if(!details||!recipe) return;
@@ -22432,6 +22487,7 @@
         });
         head.append(title,meta,save);
         details.appendChild(head);
+        mountRecipePhoto(details,recipe);
 
         const baseServings=recipeBaseServings(recipe);
         let currentServings=baseServings;

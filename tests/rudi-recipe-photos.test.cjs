@@ -1,0 +1,94 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {DatabaseSync}=require('node:sqlite');
+const {createRecipePhoto,verifyRecipePhoto,requestRecipePhoto}=require('../api/recipe-photo.cjs');
+const env={RUDI_RECIPE_PHOTO_URL:'https://example.workers.dev',RUDI_RECIPE_PHOTO_SECRET:'a'.repeat(48)};
+const now=1780000000000;
+const recipe={title:'Курица с рисом',summary:'Данные человека rustam@example.com',ingredients:[{name:'Курица',amount:'200 г'},{name:'Рис'},{name:'@rustam'},{name:'+7 999 111-22-33'}],steps:['Рустам готовит в 10']};
+const photoContext={env,now,actor:'Рустам'};
+test('recipe ticket carries only dish fields, cannot be edited or granted to another actor, and expires',()=>{
+  const result=createRecipePhoto(recipe,photoContext);
+  const proof=verifyRecipePhoto(result.ticket,result.key,photoContext);
+  assert.match(proof,/Курица с рисом/);
+  assert.match(proof,/Рис/);
+  assert.doesNotMatch(proof,/рустам|200 г|999/i);
+  assert.equal(verifyRecipePhoto(result.ticket,result.key,{...photoContext,actor:'Диана'}),null);
+  assert.equal(verifyRecipePhoto(result.ticket+'x',result.key,photoContext),null);
+  assert.equal(verifyRecipePhoto(result.ticket,result.key,{...photoContext,now:now+601000}),null);
+  assert.equal(createRecipePhoto(recipe,{}),null);
+  assert.equal(createRecipePhoto({...recipe,title:'rustam@example.com'},photoContext),null);
+});
+const jpg=new Uint8Array([0xff,0xd8,0xff,0xdb,0,4,0xff,0xd9]);
+test('proxy sends only approved recipe prompt and omits the prompt for cached-only lookups',async()=>{
+  const {key,ticket}=createRecipePhoto(recipe,photoContext);
+  const call=[];
+  const opts={...photoContext,fetch:async(url,init)=>{call.push([url,init]);return new Response(jpg,{headers:{'Content-Type':'image/jpeg'}})}};
+  assert.deepEqual(await requestRecipePhoto(key,ticket,opts),Buffer.from(jpg));
+  assert.deepEqual(await requestRecipePhoto(key,'',opts),Buffer.from(jpg));
+  assert.equal(call[0][0],'https://example.workers.dev/recipe-photo');
+  assert.match(call[0][1].headers.Authorization,/^Bearer /);
+  assert.match(JSON.parse(call[0][1].body).prompt,/Курица/);
+  assert.equal(JSON.parse(call[1][1].body).prompt,undefined);
+  assert.equal(await requestRecipePhoto(key,ticket,{...opts,fetch:async()=>new Response(null,{status:429})}),null);
+  assert.equal(await requestRecipePhoto(key,ticket,{...opts,fetch:async()=>new Response('<svg/>')}),null);
+});
+function fixture(onRun) {
+  const db=new DatabaseSync(':memory:');
+  const sql={exec(query,...args){
+    const command=db.prepare(query);
+    if(/^\s*(SELECT|PRAGMA)/i.test(query))return {toArray:()=>command.all(...args).map(row=>{
+      if(row.photo instanceof Uint8Array){const blob=row.photo;row.photo=blob.buffer.slice(blob.byteOffset,blob.byteOffset+blob.byteLength);}
+      return row;
+    })};
+    command.run(...args);return {};
+  }};
+  const calls=[];
+  const scope={storage:{sql,transactionSync:fn=>{db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}}};
+  return {scope,calls,AI:{async run(...args){calls.push(args);if(onRun)return onRun();return {image:Buffer.from(jpg).toString('base64')};}}};
+}
+async function withWorker(body) {
+  const {default:worker,RecipePhotos}=await import('../cloudflare/rudi-recipe-photos/worker.mjs');
+  const mock=fixture(body);
+  const env={AI:mock.AI,RECIPE_PHOTO_SECRET:'q'.repeat(48),RECIPE_PHOTO_DAILY_CAP:'2'};
+  const object=new RecipePhotos(mock.scope,env);
+  env.RECIPE_PHOTOS={idFromName:()=>1,get:()=>({fetch:(request)=>object.fetch(request)})};
+  const key=n=>String(n).padStart(64,'0');
+  const request=(n,prompt,secret=env.RECIPE_PHOTO_SECRET)=>worker.fetch(new Request('https://worker.test/recipe-photo',{
+    method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({key:key(n),prompt})
+  }),env);
+  return {mock,request};
+}
+test('Worker denies unauthorized requests, deduplicates concurrent generation, and persists success within daily cap',async()=>{
+  const {mock,request}=await withWorker(async()=>{await new Promise(r=>setTimeout(r,20)); return {image:Buffer.from(jpg).toString('base64')};});
+  assert.equal((await request(1,'dish','wrong')).status,401);
+  assert.equal((await request(1)).status,404);
+  const responses=await Promise.all([request(1,'dish'),request(1,'dish'),request(1,'dish')]);
+  assert.deepEqual(responses.map(r=>r.status),[200,200,200]);
+  assert.deepEqual(new Uint8Array(await responses[0].arrayBuffer()),jpg);
+  assert.equal((await request(1)).status,200);
+  assert.equal(mock.calls.length,1);
+  assert.deepEqual(mock.calls[0],['@cf/black-forest-labs/flux-1-schnell',{prompt:'dish',steps:4}]);
+  assert.equal((await request(2,'other dish')).status,200);
+  assert.equal((await request(3,'one too many')).status,429);
+  assert.equal(mock.calls.length,2);
+});
+test('failed generation is cooled down and never prevents reading existing images',async()=>{
+  const {mock,request}=await withWorker(async()=>{throw new Error('quota');});
+  assert.equal((await request(1,'dish')).status,503);
+  assert.equal((await request(1,'dish')).status,503);
+  assert.equal(mock.calls.length,1);
+});
+test('details and saved recipe previews use the protected photo path without persistence of tickets',()=>{
+  const app=fs.readFileSync('public/app.js','utf8');
+  const saved=fs.readFileSync('public/pwa-extras.js','utf8');
+  const route=fs.readFileSync('api/partner-message.js','utf8');
+  const store=fs.readFileSync('api/saved-items-store.cjs','utf8');
+  assert.match(app,/function mountRecipePhoto/);
+  assert.match(app,/mountRecipePhoto\(details,recipe\)/);
+  assert.match(saved,/RUDI_RECIPE_PHOTO\?\.mount\?\./);
+  assert.match(route,/action === 'recipe-photo'[\s\S]*?authorizeRequest[\s\S]*?requestRecipePhoto/);
+  assert.match(store,/imageKey/);
+  assert.doesNotMatch(store,/imageTicket/);
+});

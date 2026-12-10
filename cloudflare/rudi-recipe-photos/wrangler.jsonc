@@ -1,0 +1,13 @@
+{
+  "name": "rudi-recipe-photos",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "preview_urls": false,
+  "ai": {"binding": "AI"},
+  "durable_objects": {
+    "bindings": [{"name": "RECIPE_PHOTOS", "class_name": "RecipePhotos"}]
+  },
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["RecipePhotos"]}],
+  "vars": {"RECIPE_PHOTO_DAILY_CAP": "8"}
+}
