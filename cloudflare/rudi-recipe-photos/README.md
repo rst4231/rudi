@@ -7,7 +7,9 @@ The existing recipe text provider is unchanged. The optional image component iss
 - Deploy this Worker with its AI and SQLite Durable Object bindings into the existing personal RUDI Cloudflare account. No new R2 bucket or paid model is needed.
 - Store a new random secret of at least 32 characters as `RECIPE_PHOTO_SECRET` on the Worker and as `RUDI_RECIPE_PHOTO_SECRET` in Vercel. Use the same value in both places. Keep it out of source, logs, screenshots and browser.
 - Vercel `RUDI_RECIPE_PHOTO_URL` is the Worker HTTPS origin, with no route suffix. If either Vercel variable is missing, the UI continues to show text-only recipes.
-- `RECIPE_PHOTO_DAILY_CAP` accepts 0–8 attempts per UTC day (default 8), including failures. Setting it to 0 stops new generations without hiding cached images. SQLite reserves the daily allowance globally before launching the model and coalesces concurrent requests for the same dish. Attempts that fail have a 30-minute shared cooldown. Images older than 180 days are pruned on the next generation; maximum JPEG size is 512 KiB.
+- `RECIPE_PHOTO_DAILY_CAP` accepts 0–8 attempts per UTC day (default 8), including failures. Setting it to 0 stops new generations without hiding cached images. SQLite reserves the daily allowance globally before launching the model and coalesces concurrent requests for the same dish. Attempts that fail have a two-minute shared cooldown. Images older than 180 days are pruned when new images are generated. Maximum JPEG size is 1.5 MiB and the oldest images are evicted if their combined data exceeds 384 MiB.
+
+- An optional Vercel-only `RUDI_RECIPE_PHOTO_TEST_UNTIL` may hold a UTC ISO timestamp ending in Z or an epoch in milliseconds. It activates only when expiry is no more than one hour ahead, only for the authenticated Рустам account, and only with a valid generation ticket. The Worker receives the expiry but never the actor. The extra attempts are limited to a separate 42 per UTC day (50 total maximum with regular attempts); the normal allowance and Cloudflare's own Free limits are not changed. The override expires automatically.
 
 ## Non-generating smoke check
 

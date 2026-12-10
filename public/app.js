@@ -22407,10 +22407,10 @@
             const response=await fetchWithTimeout('/api/partner-message?rudiAction=recipe-photo',{
               method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
               body:JSON.stringify({initData:telegramInitData(),key,...(ticket?{ticket}:{})})
-            },20000);
+            },40000);
             if(response.status!==200||response.headers.get('Content-Type')!=='image/jpeg')return null;
             const blob=await response.blob();
-            if(!blob.size||blob.size>512*1024)return null;
+            if(!blob.size||blob.size>1536*1024)return null;
             recipePhotoCache.set(key,blob);
             if(recipePhotoCache.size>8)recipePhotoCache.delete(recipePhotoCache.keys().next().value);
             return blob;
@@ -22435,7 +22435,13 @@
         }else figure.hidden=true;
         host.append(figure);
         loadRecipePhoto(key,ticket).then(blob=>{
-          if(!blob||!figure.isConnected){figure.remove();return}
+          if(!figure.isConnected){figure.remove();return}
+          if(!blob){
+            if(!ticket){figure.remove();return}
+            const status=figure.querySelector('.recipe-photo-loading');
+            if(status)status.textContent='Иллюстрация пока недоступна';
+            return;
+          }
           const img=document.createElement('img');
           img.alt='Иллюстрация к блюду: '+String(recipe.title||'Рецепт');
           img.decoding='async';

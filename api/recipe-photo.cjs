@@ -3,7 +3,7 @@
 const {createHmac,timingSafeEqual}=require('node:crypto');
 
 const KEY_FORMAT=/^[a-f0-9]{64}$/;
-const MAX_IMAGE_BYTES=512*1024;
+const MAX_IMAGE_BYTES=1536*1024;
 const TICKET_LIFETIME=10*60*1000;
 const PROMPT_PREFIX='Realistic editorial food photography, one plated cooked dish. Soft natural light. No people, hands, labels, letters or watermarks. Dish: ';
 
@@ -58,22 +58,62 @@ function verifyRecipePhoto(ticket,key,{env,actor,now=Date.now()}={}){
   return fields.prompt;
  }catch(_){return null;}
 }
+const WORKER_REASONS=new Set(['daily-cap','cooldown','worker-unavailable','cache-miss','image-too-large','invalid-image','provider-error','unauthorized']);
+async function readBoundedImage(response){
+ const reader=response.body?.getReader();
+ if(!reader)return null;
+ const chunks=[];
+ let total=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   total+=value.byteLength;
+   if(total>MAX_IMAGE_BYTES){await reader.cancel();return null;}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ if(total<6)return null;
+ const bytes=Buffer.concat(chunks,total);
+ return bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff&&
+  bytes[bytes.length-2]===0xff&&bytes[bytes.length-1]===0xd9?bytes:null;
+}
+function recipePhotoTestUntil({env=process.env,actor,now=Date.now()}){
+ if(actor!=='Рустам')return undefined;
+ const setting=String(env.RUDI_RECIPE_PHOTO_TEST_UNTIL||'').trim();
+ const deadline=/^\d{13}$/.test(setting)?Number(setting):
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(setting)?Date.parse(setting):NaN;
+ return Number.isSafeInteger(deadline)&&deadline>now&&deadline<=now+3600000?deadline:undefined;
+}
 async function requestRecipePhoto(key,ticket,options={}){
  const cfg=config(options.env);
  if(!cfg||!KEY_FORMAT.test(key))return null;
  const prompt=verifyRecipePhoto(ticket,key,options);
+ const started=Date.now();
+ const report=(reason,status)=>{
+  if(prompt)console.warn('RUDI_RECIPE_PHOTO_PROXY',JSON.stringify({reason,status,ms:Date.now()-started}));
+  return null;
+ };
  try{
   const response=await (options.fetch||global.fetch)(cfg.url,{
    method:'POST',redirect:'error',
    headers:{Authorization:'Bearer '+cfg.secret,'Content-Type':'application/json'},
-   body:JSON.stringify(prompt?{key,prompt}:{key}),
-   signal:AbortSignal.timeout(18000)
+   body:JSON.stringify(prompt?{key,prompt,testUntil:recipePhotoTestUntil(options)}:{key}),
+   signal:AbortSignal.timeout(35000)
   });
-  if(!response.ok||response.headers.get('Content-Type')!=='image/jpeg'||
-   Number(response.headers.get('Content-Length')||0)>MAX_IMAGE_BYTES)return null;
-  const bytes=Buffer.from(await response.arrayBuffer());
-  return bytes.length>=6&&bytes.length<=MAX_IMAGE_BYTES&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff&&
-   bytes[bytes.length-2]===0xff&&bytes[bytes.length-1]===0xd9?bytes:null;
- }catch(_){return null;}
+  const reason=response.headers.get('X-RUDI-Photo-Status');
+  if(!response.ok){
+   await response.body?.cancel();
+   return report(WORKER_REASONS.has(reason)?reason:'worker-status',response.status);
+  }
+  if(String(response.headers.get('Content-Type')||'').trim().toLowerCase()!=='image/jpeg'||
+   Number(response.headers.get('Content-Length')||0)>MAX_IMAGE_BYTES){
+   await response.body?.cancel();
+   return report('invalid-image-headers',response.status);
+  }
+  return await readBoundedImage(response)||report('invalid-image-body',response.status);
+ }catch(error){
+  return report(['TimeoutError','AbortError'].includes(error?.name)?'upstream-timeout':'upstream-fetch-error',null);
+ }
 }
 module.exports={createRecipePhoto,verifyRecipePhoto,requestRecipePhoto};

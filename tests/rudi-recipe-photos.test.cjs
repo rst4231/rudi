@@ -55,8 +55,8 @@ async function withWorker(body) {
   const object=new RecipePhotos(mock.scope,env);
   env.RECIPE_PHOTOS={idFromName:()=>1,get:()=>({fetch:(request)=>object.fetch(request)})};
   const key=n=>String(n).padStart(64,'0');
-  const request=(n,prompt,secret=env.RECIPE_PHOTO_SECRET)=>worker.fetch(new Request('https://worker.test/recipe-photo',{
-    method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({key:key(n),prompt})
+  const request=(n,prompt,secret=env.RECIPE_PHOTO_SECRET,testUntil)=>worker.fetch(new Request('https://worker.test/recipe-photo',{
+    method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({key:key(n),prompt,testUntil})
   }),env);
   return {mock,request};
 }
@@ -91,4 +91,66 @@ test('details and saved recipe previews use the protected photo path without per
   assert.match(route,/action === 'recipe-photo'[\s\S]*?authorizeRequest[\s\S]*?requestRecipePhoto/);
   assert.match(store,/imageKey/);
   assert.doesNotMatch(store,/imageTicket/);
+});
+test('a generated JPEG larger than the previous 512 KiB ceiling survives Worker and proxy',async()=>{
+  const large=new Uint8Array(640*1024);
+  large.set([0xff,0xd8,0xff,0xdb]);
+  large.set([0xff,0xd9],large.length-2);
+  const {request}=await withWorker(()=>({image:Buffer.from(large).toString('base64')}));
+  const image=await request(4,'dish with detailed background');
+  assert.equal(image.status,200);
+  assert.equal(Number(image.headers.get('Content-Length')),large.length);
+  const {key,ticket}=createRecipePhoto(recipe,photoContext);
+  const bytes=await requestRecipePhoto(key,ticket,{...photoContext,fetch:async()=>image});
+  assert.equal(bytes.length,large.length);
+  assert.deepEqual(bytes,Buffer.from(large));
+});
+test('Worker distinguishes a rejected payload from a provider error without exposing recipe text',async()=>{
+  const invalid=await withWorker(()=>({image:'abcd'}));
+  const invalidReply=await invalid.request(1,'private dish text');
+  assert.equal(invalidReply.status,503);
+  assert.equal(invalidReply.headers.get('X-RUDI-Photo-Status'),'invalid-image');
+  assert.equal(await invalidReply.text(),'');
+  const failing=await withWorker(()=>{throw Error('provider contains private dish text');});
+  const failure=await failing.request(1,'private dish text');
+  assert.equal(failure.status,503);
+  assert.equal(failure.headers.get('X-RUDI-Photo-Status'),'provider-error');
+  assert.equal(await failure.text(),'');
+});
+test('test cap override is passed only for a valid Rustam ticket and a bounded unexpired server setting',async()=>{
+ const deadline=now+1800000;
+ const opt={...photoContext,env:{...env,RUDI_RECIPE_PHOTO_TEST_UNTIL:new Date(deadline).toISOString()}};
+ const rustam=createRecipePhoto(recipe,opt);
+ const dianaOpts={...opt,actor:'Диана'};
+ const diana=createRecipePhoto(recipe,dianaOpts);
+ const requestBody=async(ref,opts,ticket=ref.ticket)=>{
+  let seen;
+  await requestRecipePhoto(ref.key,ticket,{...opts,fetch:async(url,init)=>{seen=JSON.parse(init.body);return new Response(null,{status:404});}});
+  return seen;
+ };
+ assert.equal((await requestBody(rustam,opt)).testUntil,deadline);
+ assert.equal((await requestBody(diana,dianaOpts)).testUntil,undefined);
+ assert.equal((await requestBody(rustam,opt,'invalid-ticket')).testUntil,undefined);
+ assert.equal((await requestBody(rustam,{...opt,env:{...env,RUDI_RECIPE_PHOTO_TEST_UNTIL:String(now-1)}})).testUntil,undefined);
+ assert.equal((await requestBody(rustam,{...opt,env:{...env,RUDI_RECIPE_PHOTO_TEST_UNTIL:String(now+3600001)}})).testUntil,undefined);
+});
+test('Worker override counts separately, refuses excessive lifetime, and leaves original app cap intact',async()=>{
+ const {request}=await withWorker();
+ const deadline=Date.now()+60000;
+ assert.equal((await request(1,'first')).status,200);
+ assert.equal((await request(2,'second',undefined,deadline)).status,200);
+ assert.equal((await request(3,'last standard')).status,200);
+ assert.equal((await request(4,'over standard')).status,429);
+ assert.equal((await request(5,'too far expiry',undefined,Date.now()+3601000)).status,429);
+ assert.equal((await request(6,'expired expiry',undefined,Date.now()-1)).status,429);
+ assert.equal((await request(7,'valid override',undefined,deadline)).status,200);
+});
+test('test override tops out after 42 separate attempts per UTC day',async()=>{
+ const {request}=await withWorker();
+ const deadline=Date.now()+60000;
+ for(let i=1;i<=42;i++)assert.equal((await request(i,'dish '+i,undefined,deadline)).status,200);
+ const over=await request(43,'over test cap',undefined,deadline);
+ assert.equal(over.status,429);
+ assert.equal(over.headers.get('X-RUDI-Photo-Status'),'daily-cap');
+ assert.equal((await request(44,'ordinary still works')).status,200);
 });

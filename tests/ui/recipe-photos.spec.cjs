@@ -39,7 +39,7 @@ for(const unavailable of [false,true])test('recipe stays usable when illustratio
  await expect(detail.getByText('Готовлю иллюстрацию…')).toBeVisible();
  release();
  if(unavailable){
-  await expect(detail.locator('.recipe-photo')).toHaveCount(0);
+  await expect(detail.getByText('Иллюстрация пока недоступна')).toBeVisible();
   await expect(detail.getByText('Сварите рис')).toBeVisible();
  }else{
   const photo=detail.getByRole('img',{name:'Иллюстрация к блюду: '+recipe.title});

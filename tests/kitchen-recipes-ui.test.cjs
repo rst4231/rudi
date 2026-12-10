@@ -46,7 +46,7 @@ test('recipe text stays independent of the optional illustration', () => {
   assert.match(js, /function renderRecipeSuggestions\(recipes\)/);
   assert.match(js, /function renderRecipeDetails\(recipe,selectedId/);
   assert.match(js, /mountRecipePhoto\(details,recipe\)/);
-  assert.match(js, /if\(!blob\|\|!figure\.isConnected\)\{figure\.remove\(\);return\}/);
+  assert.match(js, /Иллюстрация пока недоступна/);
   assert.match(css, /\/\* Kitchen recipe generator \*\//);
 });
 
