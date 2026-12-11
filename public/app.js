@@ -8882,6 +8882,8 @@
         (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
         let timer=0,showing=false,last='',listen=false;
         const viewport=window.visualViewport;
+        const personTiles=profile?[]:[...document.querySelectorAll('#homeRustamTile,#homeDianaTile')];
+        const timeWatch=personTiles.length?new MutationObserver(()=>position()):null;
         const randomDelay=(min,max)=>min+Math.random()*(max-min);
         function position(){
           if(!showing||!eligible()){bubble.hidden=true;return;}
@@ -8890,10 +8892,28 @@
           const hit=document.elementFromPoint(center,mid);
           if(!host.contains(hit)||a.top<48){bubble.hidden=true;return;}
           bubble.hidden=false;
-          const x=Math.min(width-bubble.offsetWidth-8,Math.max(8,center-22));
-          const y=a.top-bubble.offsetHeight-10;
+          const w=bubble.offsetWidth,h=bubble.offsetHeight;
+          const clampX=x=>Math.min(width-w-8,Math.max(8,x));
+          const startX=clampX(center-19);
+          const baseY=a.top-h-8;
+          const protectedRects=personTiles.flatMap(tile=>[...tile.querySelectorAll(
+            '.score-avatar-wrap,.rudi-partner-fasting-hours:not([hidden]),.profile-energy-times,time'
+          )]).map(node=>node.getBoundingClientRect()).filter(r=>r.width&&r.height);
+          const bottomEdge=a.top-h-3;
+          const yCandidates=[baseY,bottomEdge];
+          const xCandidates=[startX,...protectedRects.map(r=>clampX(r.right+8)),
+            ...protectedRects.map(r=>clampX(r.left-w-8))];
+          xCandidates.sort((first,second)=>Math.abs(first-startX)-Math.abs(second-startX));
+          const clear=(x,y)=>protectedRects.every(r=>x+w+3<=r.left||x-5>=r.right||y+h+8<=r.top||y-2>=r.bottom);
+          let placed=null;
+          for(const x of xCandidates){
+            for(const y of yCandidates){if(clear(x,y)){placed={x,y};break;}}
+            if(placed)break;
+          }
+          if(!placed){bubble.hidden=true;return;}
+          const {x,y}=placed;
           bubble.style.left=x+'px';bubble.style.top=y+'px';
-          bubble.style.setProperty('--lulu-thought-tail',(center-x)+'px');
+          bubble.style.setProperty('--lulu-thought-tail',Math.max(-2,Math.min(w-6,center-x))+'px');
         }
         function track(on){
           if(listen===on)return;
@@ -8901,6 +8921,8 @@
           const method=on?'addEventListener':'removeEventListener';
           window[method]('scroll',position,true);window[method]('resize',position);
           viewport?.[method]('resize',position);viewport?.[method]('scroll',position);
+          if(on)for(const tile of personTiles)timeWatch?.observe(tile,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+          else timeWatch?.disconnect();
         }
         function after(delay){
           timer=window.setTimeout(tick,delay);

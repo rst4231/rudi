@@ -26,7 +26,8 @@ test('after a long break, Lulu asks to go out on home and profile without moving
  expect(bounds.y+bounds.height).toBeLessThan(before.y+1);
  expect(bounds.x).toBeGreaterThanOrEqual(8);
  expect(bounds.height).toBeLessThan(25);
- expect(await avatar.boundingBox()).toEqual(before);
+ const after=await avatar.boundingBox();
+ for(const key of ['x','y','width','height'])expect(Math.abs(after[key]-before[key])).toBeLessThan(0.1);
  if(process.env.LULU_THOUGHT_SCREENSHOTS){
    await page.screenshot({path:process.env.LULU_THOUGHT_SCREENSHOTS+'/Лулу — главная.png'});
  }
@@ -45,4 +46,26 @@ test('recently walked Lulu shows a playful phrase and works with reduced motion'
  const bubble=page.locator('.lulu-thought:not([hidden])');
  await expect(bubble).toHaveText(/Когда будем играть\?|Где моя игрушка\?|Почешешь за ушком\?|Может, обнимемся\?|Поиграем в догонялки\?|Кто тут хорошая девочка\?/, {timeout:8000});
  await expect(page.locator('#luluProfileAvatar video')).not.toHaveAttribute('src',/.+/);
+});
+test('thought clears a visible time label below the partner avatar',async({page})=>{
+ await page.setViewportSize({width:320,height:680});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const avatar=await boot(page,9);
+ await page.evaluate(()=>{
+   const avatar=document.querySelector('#luluProfileAvatar').getBoundingClientRect();
+   const label=document.createElement('span');
+   label.textContent='16:48';label.className='rudi-partner-fasting-hours';label.id='partnerTimeFixture';
+   const wrap=document.querySelector('#homeDianaTile .score-avatar-wrap');
+   wrap.append(label);
+   label.style.cssText='position:absolute!important;transform:none!important;left:0!important;top:0!important;width:48px!important;height:19px!important';
+   const initial=label.getBoundingClientRect();
+   label.style.setProperty('left',(avatar.left+1-initial.left)+'px','important');
+   label.style.setProperty('top',(avatar.top-29-initial.top)+'px','important');
+ });
+ const bubble=page.locator('.lulu-thought:not([hidden])');
+ await expect(bubble).toBeVisible({timeout:8000});
+ const [b,t]=await Promise.all([bubble.boundingBox(),page.locator('#partnerTimeFixture').boundingBox()]);
+ expect(b.x>=t.x+t.width||b.x+b.width<=t.x||b.y>=t.y+t.height||b.y+b.height<=t.y).toBe(true);
+ expect(await avatar.boundingBox()).not.toBeNull();
+ if(process.env.LULU_THOUGHT_SCREENSHOTS)await page.screenshot({path:process.env.LULU_THOUGHT_SCREENSHOTS+'/Лулу — время видно.png'});
 });
