@@ -9011,11 +9011,10 @@
 
       function luluThoughtsQuietHours(now=new Date()){
         const hour=Number(getMoscowParts(now).hour)%24;
-        return hour<6;
+        return hour>=22||hour<5;
       }
       function luluAvatarVideoSource(now=new Date()){
-        const hour=Number(getMoscowParts(now).hour)%24;
-        return hour<5?'/lulu-sleep-546.mp4':'/lulu-avatar-535.mp4';
+        return luluThoughtsQuietHours(now)?'/lulu-sleep-546.mp4':'/lulu-avatar-535.mp4';
       }
       let luluThoughtHoursTimer=0;
       function scheduleLuluThoughtHours(){
@@ -9025,7 +9024,7 @@
         const now=new Date(),parts=getMoscowParts(now);
         const hour=Number(parts.hour)%24;
         const elapsed=(hour*3600+Number(parts.minute)*60+Number(parts.second))*1000+now.getMilliseconds();
-        const boundary=(hour<5?5:hour<6?6:24)*3600000;
+        const boundary=(hour<5?5:hour<22?22:29)*3600000;
         luluThoughtHoursTimer=setTimeout(()=>{
           window.dispatchEvent(new Event('rudi:lulu-thought-hours'));
           scheduleLuluThoughtHours();

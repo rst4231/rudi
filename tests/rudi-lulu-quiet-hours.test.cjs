@@ -11,24 +11,24 @@ function at(time){
  const api=create(parts,{hidden:false,addEventListener(){}},{dispatchEvent(){events++;}},(fn,delay)=>{queued={fn,delay};return 1},()=>{},class{},current);
  return {api,get delay(){return queued.delay},get events(){return events},advance(time){now=new Date(time);queued.fn();}};
 }
-test('thoughts go quiet at midnight; sleeping ends at 05:00 and thoughts resume at 06:00 Moscow',()=>{
- const clock=at('2026-12-11T20:59:59.600Z');
+test('Lulu sleeps and hides all thoughts from 22:00 to 05:00 Moscow',()=>{
+ const clock=at('2026-12-11T18:59:59.600Z');
  assert.equal(clock.api.luluThoughtsQuietHours(),false);
  assert.equal(clock.api.luluAvatarVideoSource(),'/lulu-avatar-535.mp4');
  assert.equal(clock.delay,400);
- clock.advance('2026-12-11T21:00:00Z');
+ clock.advance('2026-12-11T19:00:00Z');
  assert.equal(clock.events,1);
  assert.equal(clock.api.luluThoughtsQuietHours(),true);
  assert.equal(clock.api.luluAvatarVideoSource(),'/lulu-sleep-546.mp4');
- assert.equal(clock.delay,5*3600000);
+ assert.equal(clock.delay,7*3600000);
+ const overnight=at('2026-12-11T22:30:00Z');
+ assert.equal(overnight.api.luluThoughtsQuietHours(),true);
+ assert.equal(overnight.delay,3.5*3600000);
  clock.advance('2026-12-12T02:00:00Z');
+ assert.equal(clock.events,2);
  assert.equal(clock.api.luluAvatarVideoSource(),'/lulu-avatar-535.mp4');
- assert.equal(clock.api.luluThoughtsQuietHours(),true);
- assert.equal(clock.delay,3600000);
- clock.advance('2026-12-12T03:00:00Z');
- assert.equal(clock.events,3);
  assert.equal(clock.api.luluThoughtsQuietHours(),false);
- assert.equal(clock.delay,18*3600000);
+ assert.equal(clock.delay,17*3600000);
  assert.match(app,/bindLuluThought\(host,profile,\(\)=>\(profile\?visible\(\):surfaceVisible\(\)\)&&!luluThoughtsQuietHours\(\)/);
 });
 test('all fifty-six playful lines rotate before repetition',()=>{
