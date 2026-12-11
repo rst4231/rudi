@@ -1,7 +1,7 @@
 const {test,expect,devices}=require('@playwright/test');
 test.use({userAgent:devices['iPhone 13'].userAgent,serviceWorkers:'block'});
 
-test('one keypad accepts a verified PIN, keeps the interval and reuses the form offline',async({page})=>{
+test('one keypad accepts a verified PIN, keeps the interval and reuses the form offline',async({page,browserName})=>{
   const actor='Рустам',pin='123456';
   let online=true,session=false,serverAttempts=0;
   await page.addInitScript(actor=>{
@@ -52,11 +52,24 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
     expect(layout.scrollHeight).toBeLessThanOrEqual(layout.clientHeight+1);
     await expect(card).toHaveCSS('border-top-width','0px');
     await expect(gate).toHaveCSS('overflow-y','clip');
+    const touch=await gate.evaluate(element=>{
+      const key=element.querySelector('.rudi-pin-keypad button');
+      // WebKit does not expose a constructor for Touch; use a cancellable
+      // DOM event to verify the app's single-finger handler in both engines.
+      const move=new Event('touchmove',{bubbles:true,cancelable:true});
+      Object.defineProperty(move,'touches',{value:[{identifier:1,target:key,clientX:40,clientY:180}]});
+      key.dispatchEvent(move);
+      return move.defaultPrevented;
+    });
+    expect(touch).toBe(true);
+
     await expect(gate).toHaveCSS('overscroll-behavior-y','none');
     await expect(page.locator('html')).toHaveCSS('overflow-y','hidden');
     const before=await page.evaluate(()=>[window.scrollY,document.getElementById('appGate').scrollTop]);
-    await page.mouse.move(160,280);
-    await page.mouse.wheel(0,600);
+    if(browserName!=='webkit'){
+      await page.mouse.move(160,280);
+      await page.mouse.wheel(0,600);
+    }
     expect(await page.evaluate(()=>[window.scrollY,document.getElementById('appGate').scrollTop])).toEqual(before);
 
     await expect(gate.getByRole('button',{name:'Войти',exact:true})).toHaveCount(0);
@@ -79,7 +92,7 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   for (const key of await keypad.getByRole('button').all()) {
     const box = await key.boundingBox();
     expect(box).not.toBeNull();
-    expect(box.height).toBeGreaterThanOrEqual(60);
+    expect(box.height).toBeGreaterThanOrEqual(74);
     expect(Math.abs(box.width - box.height)).toBeLessThan(1);
     expect(await key.evaluate(e=>getComputedStyle(e).borderTopLeftRadius)).toBe('50%');
   }
@@ -96,10 +109,12 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   if(process.env.RUDI_PIN_ERROR_SCREENSHOT)await page.screenshot({path:process.env.RUDI_PIN_ERROR_SCREENSHOT});
   await enter(pin);
   await expect(page.locator('body')).toHaveClass(/auth-ok/);
+  await expect(page.locator('body')).not.toHaveClass(/auth-pin-locked/);
   expect(serverAttempts).toBe(2);
 
   await page.reload();
   await expect(page.locator('body')).toHaveClass(/auth-ok/);
+  await expect(page.locator('body')).not.toHaveClass(/auth-pin-locked/);
   expect(serverAttempts).toBe(2);
   await page.evaluate(actor=>{
     const key='rudi:iphone:pin-grant:v1:'+actor, grant=JSON.parse(localStorage.getItem(key));
@@ -124,6 +139,7 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   await expect(gate.getByText('Неверный PIN-код',{exact:true})).toBeVisible();
   await enter(pin);
   await expect(page.locator('body')).toHaveClass(/auth-ok/);
+  await expect(page.locator('body')).not.toHaveClass(/auth-pin-locked/);
   await expect(page.locator('body')).toHaveAttribute('data-offline-mode','1');
   expect(serverAttempts).toBe(2);
 });

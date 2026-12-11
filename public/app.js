@@ -12275,7 +12275,14 @@
         return String(tg?.initData||'');
       }
 
+      // A one-finger drag must not bubble into Safari's viewport scrolling while PIN login is active.
+      function preventPinSwipe(event){
+        if(event.cancelable&&event.touches.length===1)event.preventDefault();
+      }
+
       function clearAuthGateForm(){
+        document.removeEventListener('touchmove',preventPinSwipe,true);
+        document.body.classList.remove('auth-pin-locked');
         document.querySelector('.rudi-auth-form')?.remove();
         document.getElementById('rudiPinIdentity')?.remove();
       }
@@ -12613,6 +12620,8 @@
       function showRudiPinLogin(lockedActor=''){
         return new Promise(resolve=>{
           setAuthGate('Вход по PIN',lockedActor?'':'Выбери профиль и введи свой PIN.');
+          document.body.classList.add('auth-pin-locked');
+          document.addEventListener('touchmove',preventPinSwipe,{passive:false,capture:true});
           if(lockedActor)renderPinIdentity(lockedActor);
           const form=document.createElement('form');
           form.className='rudi-auth-form';
@@ -12636,7 +12645,7 @@
                   node.classList.toggle('is-active',node===actorButton);
                   node.setAttribute('aria-pressed',String(node===actorButton));
                 }
-                input.focus();
+                input.focus({preventScroll:true});
               });
               actors.appendChild(actorButton);
             }
@@ -12657,7 +12666,7 @@
             const actor=selectedActor;
             if(!actor){status.textContent='Сначала выбери Рустама или Диану.';return;}
             const pin=String(input.value||'');
-            if(!/^\d{6}$/.test(pin)){status.textContent='Введи PIN из 6 цифр.';input.focus();return;}
+            if(!/^\d{6}$/.test(pin)){status.textContent='Введи PIN из 6 цифр.';input.focus({preventScroll:true});return;}
             checking=true;input.disabled=true;status.textContent='Проверяю PIN…';
             try{
               const mode=await verifyRudiPin(actor,pin);
@@ -12684,7 +12693,7 @@
                     :[429,500,502,503,504].includes(error?.status)
                       ?'Не удалось проверить PIN. Попробуй чуть позже.'
                       :'Неверный PIN-код';
-              checking=false;input.disabled=false;input.value='';input.focus();
+              checking=false;input.disabled=false;input.value='';input.focus({preventScroll:true});
             }
           });
         });

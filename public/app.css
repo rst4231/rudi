@@ -18510,15 +18510,12 @@ html[data-theme="light"] #financeCategoryList .finance-add-category-coin{backgro
 .rudi-pin-keypad button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 body.auth-login .app-gate{overflow-y:auto;align-items:safe center;padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
 /* The compact auto-submit sign-in is a locked page, not a scrollable sheet. */
-html:has(body.auth-login .app-gate .rudi-pin-keypad):not(:has(body.auth-login .app-gate .rudi-auth-submit)),
-body.auth-login:has(.app-gate .rudi-pin-keypad):not(:has(.app-gate .rudi-auth-submit)){
+html:has(body.auth-pin-locked),
+body.auth-pin-locked{
   overflow:hidden;overscroll-behavior:none;
 }
-body.auth-login .app-gate:has(.rudi-pin-keypad):not(:has(.rudi-auth-submit)){
+body.auth-pin-locked .app-gate{
   overflow:clip;overscroll-behavior:none;touch-action:pinch-zoom;
-}
-@media (max-height:510px){
-  body.auth-login .app-gate:has(.rudi-pin-keypad):not(:has(.rudi-auth-submit)) .rudi-pin-keypad{max-width:156px;gap:4px}
 }
 
 body.auth-login:has(.rudi-offline-banner:not([hidden])) .app-gate{padding-top:calc(max(8px,env(safe-area-inset-top)) + 42px)}
@@ -18528,6 +18525,7 @@ body.auth-login .rudi-auth-pin{min-height:44px;border:0}
 body.auth-login .rudi-auth-pin:focus{outline:none;box-shadow:none}
 body.auth-login .rudi-auth-actor{min-height:42px}
 body.auth-login .rudi-pin-keypad{gap:8px}
+body.auth-pin-locked .app-gate .rudi-pin-keypad{max-width:244px}
 body.auth-login .rudi-pin-keypad button{border:0;background:var(--surface-strong)}
 body.auth-login .rudi-pin-keypad button:active{background:var(--accent-soft)}
 body.auth-login .rudi-auth-status{min-height:17px}
@@ -18536,6 +18534,10 @@ body.auth-login .rudi-auth-status{min-height:17px}
   body.auth-login .rudi-auth-form{gap:6px;margin-top:1px}
   body.auth-login .rudi-pin-avatar{inline-size:42px;block-size:42px;font-size:21px}
   body.auth-login .rudi-pin-keypad{max-width:196px;gap:6px}
+  body.auth-pin-locked .app-gate .rudi-pin-keypad{max-width:212px}
+}
+@media (max-height:510px){
+  body.auth-pin-locked .app-gate .rudi-pin-keypad{max-width:164px;gap:4px}
 }
 /* Generated recipe photos never replace the recipe text or cooking controls. */
 .recipe-photo{margin:0 0 12px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}

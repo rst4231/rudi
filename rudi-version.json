@@ -1,15 +1,16 @@
 {
-  "current": "v5.28",
-  "versionBranch": "release/rudi-static-pin-v5-28-20261211",
+  "current": "v5.29",
+  "versionBranch": "release/rudi-pin-touch-v5-29-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.27",
+  "basedOnProduction": "v5.28",
   "notes": [
-    "Экран входа по PIN больше не прокручивается."
+    "Чуть больше клавиши PIN; блокировка пролистывания и рывка при нажатии на iPhone."
   ],
   "changes": [
-    "Prevent scrolling and overscroll on the compact PIN sign-in screen only."
+    "Cancel single-finger moves only during PIN sign-in and focus the PIN without scrolling.",
+    "Increase PIN keys within the available viewport."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
