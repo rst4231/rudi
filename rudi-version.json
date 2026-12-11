@@ -1,16 +1,17 @@
 {
-  "current": "v5.30",
-  "versionBranch": "release/rudi-december-holidays-v5-30-20261211",
+  "current": "v5.31",
+  "versionBranch": "release/rudi-ded-moroz-v5-31-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.29",
+  "basedOnProduction": "v5.30",
   "notes": [
-    "Восстановлены декабрьские праздники в утренней сводке и совместном календаре."
+    "Дед Мороз на переднем плане главного экрана до 7 января включительно.",
+    "Шапки на аватарах убраны."
   ],
   "changes": [
-    "Use the calendar provider’s actual December path.",
-    "Reject soft 404 responses and refresh month caches previously marked complete but entirely empty."
+    "Run a decorative Santa in a foreground layer without resizing the home cards.",
+    "Remove Santa hats from the two home profile avatars."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
