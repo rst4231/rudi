@@ -9151,25 +9151,28 @@
         const video=host?.querySelector('video');
         if(!video)return null;
         if(luluAvatarBindings.has(video))return luluAvatarBindings.get(video);
-        const frame=video.parentElement;
+        const frame=video.parentElement,photo=host.querySelector('img');
+        const awakePhoto=photo?.getAttribute('src');
         const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
         let inView=typeof IntersectionObserver!=='function',pending=false,failed=false,closed=false,moviePath='';
         video.muted=true;
         const surfaceVisible=()=>!closed&&host.isConnected&&!document.hidden&&document.body.classList.contains('auth-ok')&&
           (profile?document.body.classList.contains('lulu-profile-open'):
-            document.body.dataset.appTab==='home'&&!document.body.matches('.lulu-profile-open,.notes-center-open,.partner-profile-open,.rudi-modal-open'));
+            (!document.body.dataset.appTab||document.body.dataset.appTab==='home')&&!document.body.matches('.lulu-profile-open,.notes-center-open,.partner-profile-open,.rudi-modal-open'));
         const visible=()=>inView&&surfaceVisible();
         const eligible=()=>visible()&&!motion?.matches;
         const thought=bindLuluThought(host,profile,()=>(profile?visible():surfaceVisible())&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
         function sync(){
           thought.sync();
+          const target=luluAvatarVideoSource();
+          const fallback=target==='/lulu-sleep-546.mp4'?'/lulu-sleep-poster-558.webp':awakePhoto;
+          if(photo&&fallback&&photo.getAttribute('src')!==fallback)photo.setAttribute('src',fallback);
 
           if(!eligible()){
             if(!video.paused)video.pause();
             frame.classList.remove('is-playing');
             return;
           }
-          const target=luluAvatarVideoSource();
           if(moviePath!==target){
             video.pause();frame.classList.remove('is-playing');
             moviePath=target;failed=false;video.src=target;

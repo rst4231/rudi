@@ -159,3 +159,25 @@ function checkLuluCadence(app){
  let profile=harness(true);profile.tick();assert(profile.top,'72px');assert(profile.variant,'lulu-thought');assert(profile.delay,4900);profile.tick();assert(profile.line,'');assert(profile.delay,23000);
 }
 test('home Lulu rotates every 60–90 seconds, retains the phrase on return, leaves profile timing unchanged, and shows only occasional sleep emojis',()=>checkLuluCadence(app));
+
+test('the home avatar switches at night even without an explicit home tab or with autoplay unavailable',()=>{
+ const begin=app.indexOf('      function bindLuluAvatarVideo(');
+ const src=app.slice(begin,app.indexOf('      function renderLuluProfile(',begin));
+ function mount(reduced=false,profile=false){
+   let sleep=true,plays=0,url='/lulu-avatar-hq.webp?v=4.393';
+   const callbacks={};
+   const photo={getAttribute(){return url},setAttribute(name,value){assert.equal(name,'src');url=value}};
+   const frame={classList:{add(){},remove(){}}};
+   const video={parentElement:frame,paused:true,pause(){},addEventListener(){},play(){plays++;return Promise.reject({name:'NotAllowedError'})}};
+   const host={isConnected:true,querySelector(q){return q==='video'?video:photo}};
+   const document={hidden:false,body:{dataset:{},classList:{contains(name){return name==='auth-ok'||(profile&&name==='lulu-profile-open')}},matches(){return false}},addEventListener(){}};
+   const window={matchMedia(){return {matches:reduced}},addEventListener(name,fn){callbacks[name]=fn}};
+   const bind=new Function('document','window','luluAvatarBindings','bindLuluThought','MutationObserver','IntersectionObserver','luluAvatarVideoSource',src+'\nreturn bindLuluAvatarVideo;')(document,window,new WeakMap(),()=>({sync(){}}),class{observe(){}},undefined,()=>sleep?'/lulu-sleep-546.mp4':'/lulu-avatar-535.mp4');
+   bind(host,profile);
+   assert.equal(url,'/lulu-sleep-poster-558.webp');
+   assert.equal(plays,reduced?0:1);
+   if(!reduced)assert.equal(video.src,'/lulu-sleep-546.mp4');
+   sleep=false;callbacks['rudi:lulu-thought-hours']();assert.equal(url,'/lulu-avatar-hq.webp?v=4.393');
+ }
+ mount();mount(true);mount(true,true);
+});

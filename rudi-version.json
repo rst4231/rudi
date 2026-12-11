@@ -1,15 +1,15 @@
 {
-  "current": "v5.57",
-  "versionBranch": "release/rudi-lulu-sleep-emojis-v5-57-20261211",
+  "current": "v5.58",
+  "versionBranch": "release/rudi-lulu-home-sleep-fallback-v5-58-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.56",
+  "basedOnProduction": "v5.57",
   "notes": [
-    "С 22:00 до 05:00 у Лулу иногда появляются баблы только с эмодзи."
+    "Ночная аватарка показывается на главной даже без автовоспроизведения видео."
   ],
   "changes": [
-    "Separate nighttime emoji cadence from daytime quotes and their seen ledger."
+    "Treat an unset tab as Home and use a still from the sleeping video as the night fallback on both surfaces."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
