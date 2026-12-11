@@ -8872,7 +8872,55 @@
         return [...rows.values()].sort((a,b)=>Date.parse(a.walkedAt)-Date.parse(b.walkedAt));
       }
 
-      let luluProfilePage=null,luluProfileTrigger=null,luluProfileTimer=null,luluCareUnmount=null;
+      let luluProfilePage=null,luluProfileTrigger=null,luluProfileTimer=null,luluCareUnmount=null,luluProfileVideoCleanup=null;
+      const luluAvatarBindings=new WeakMap();
+      const luluAvatarVideoMarkup='<span class="lulu-avatar-video-frame" aria-hidden="true"><video muted playsinline preload="none" disablepictureinpicture tabindex="-1"></video></span>';
+      function bindLuluAvatarVideo(host,profile=false){
+        const video=host?.querySelector('video');
+        if(!video)return null;
+        if(luluAvatarBindings.has(video))return luluAvatarBindings.get(video);
+        const frame=video.parentElement;
+        const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        let inView=typeof IntersectionObserver!=='function',complete=false,pending=false,failed=false,closed=false;
+        video.muted=true;
+        const eligible=()=>!closed&&inView&&!document.hidden&&!motion?.matches&&document.body.classList.contains('auth-ok')&&
+          (profile?document.body.classList.contains('lulu-profile-open'):
+            document.body.dataset.appTab==='home'&&!document.body.matches('.lulu-profile-open,.notes-center-open,.partner-profile-open,.rudi-modal-open'));
+        function sync(){
+          if(!eligible()||complete||failed){
+            if(!video.paused)video.pause();
+            frame.classList.remove('is-playing');
+            return;
+          }
+          if(pending||!video.paused)return;
+          if(!video.getAttribute('src'))video.src='/lulu-avatar-535.mp4';
+          pending=true;
+          video.play().then(()=>{if(!eligible())video.pause();}).catch(error=>{
+            if(error?.name!=='AbortError')failed=true;
+            frame.classList.remove('is-playing');
+          }).finally(()=>{pending=false;});
+        }
+        video.addEventListener('playing',()=>{if(eligible())frame.classList.add('is-playing');else sync();});
+        video.addEventListener('pause',()=>frame.classList.remove('is-playing'));
+        video.addEventListener('ended',()=>{complete=true;frame.classList.remove('is-playing');});
+        video.addEventListener('error',()=>{failed=true;frame.classList.remove('is-playing');});
+        const intersection=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+          inView=entries[0]?.intersectionRatio>=.5;sync();
+        },{threshold:[0,.5]}):null;
+        intersection?.observe(host);
+        const bodyWatch=new MutationObserver(sync);
+        bodyWatch.observe(document.body,{attributes:true,attributeFilter:['class','data-app-tab']});
+        document.addEventListener('visibilitychange',sync);
+        motion?.addEventListener?.('change',sync);
+        const cleanup=()=>{
+          closed=true;intersection?.disconnect();bodyWatch.disconnect();
+          document.removeEventListener('visibilitychange',sync);motion?.removeEventListener?.('change',sync);
+          video.pause();luluAvatarBindings.delete(video);
+        };
+        luluAvatarBindings.set(video,cleanup);
+        sync();
+        return cleanup;
+      }
       function renderLuluProfile(){
         if(!luluProfilePage)return;
         renderLuluFinances();
@@ -8902,6 +8950,7 @@
         if(!luluProfilePage)return;
         clearTimeout(luluHealthSaveTimer);void saveLuluHealthFromProfile();
         luluCareUnmount?.();luluCareUnmount=null;
+        luluProfileVideoCleanup?.();luluProfileVideoCleanup=null;
         luluProfilePage.remove();luluProfilePage=null;clearInterval(luluProfileTimer);
         document.body.classList.remove('lulu-profile-open');
         if(!fromHistory&&history.state?.rudiLuluProfile)history.back();
@@ -8913,8 +8962,9 @@
         luluProfileTrigger=event?.currentTarget||document.getElementById('luluWalkHistoryToggle');
         const page=document.createElement('section');page.className='rudi-meditation-page partner-profile-page lulu-profile-page';
         page.dataset.noPullRefresh='true';page.dataset.noSwipeBack='true';page.setAttribute('aria-label','Профиль Лулу');
-        page.innerHTML='<header class="rudi-app-page-head personal-tool-page-head fasting-page-head meditation-head partner-profile-bar"><button type="button" class="fasting-back-button rudi-app-page-back lulu-profile-back" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="fasting-page-title"><h1>Лулу</h1></div></header><div class="partner-profile-content"><div class="partner-profile-layout"><section class="lulu-profile-hero"><img src="/lulu-avatar-hq.webp?v=4.393" width="72" height="72" alt="Лулу"><div><small class="lulu-profile-eyebrow">🐾 Моя собачья жизнь</small><h2>Лулу</h2><p class="lulu-profile-meta"><span>'+luluAgeLabel()+'</span></p></div></section><section class="lulu-profile-health"><h2>Здоровье</h2><label for="luluHealthText">Текущие проблемы</label><textarea id="luluHealthText" rows="4" maxlength="2000" placeholder="Укажи, что сейчас беспокоит Лулу. Каждую проблему можно написать с новой строки."></textarea><div class="lulu-health-actions"><span class="lulu-health-status" role="status">Загружаю…</span></div></section><div class="lulu-care-root"></div><section class="lulu-profile-finances"><h2>Расходы за месяц</h2><strong class="lulu-food-total">Загружаю…</strong><div class="lulu-food-transactions"></div></section><section class="lulu-profile-journal"><h2>История прогулок</h2><p class="lulu-profile-month"></p><div class="lulu-profile-counts"><div><span>Диана</span><strong data-lulu-count="Диана">0</strong></div><div><span>Рустам</span><strong data-lulu-count="Рустам">0</strong></div></div><div class="lulu-profile-history"></div></section></div></div>';
+        page.innerHTML='<header class="rudi-app-page-head personal-tool-page-head fasting-page-head meditation-head partner-profile-bar"><button type="button" class="fasting-back-button rudi-app-page-back lulu-profile-back" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="fasting-page-title"><h1>Лулу</h1></div></header><div class="partner-profile-content"><div class="partner-profile-layout"><section class="lulu-profile-hero"><span class="lulu-profile-avatar"><img src="/lulu-avatar-hq.webp?v=4.393" width="72" height="72" alt="Лулу">'+luluAvatarVideoMarkup+'</span><div><small class="lulu-profile-eyebrow">🐾 Моя собачья жизнь</small><h2>Лулу</h2><p class="lulu-profile-meta"><span>'+luluAgeLabel()+'</span></p></div></section><section class="lulu-profile-health"><h2>Здоровье</h2><label for="luluHealthText">Текущие проблемы</label><textarea id="luluHealthText" rows="4" maxlength="2000" placeholder="Укажи, что сейчас беспокоит Лулу. Каждую проблему можно написать с новой строки."></textarea><div class="lulu-health-actions"><span class="lulu-health-status" role="status">Загружаю…</span></div></section><div class="lulu-care-root"></div><section class="lulu-profile-finances"><h2>Расходы за месяц</h2><strong class="lulu-food-total">Загружаю…</strong><div class="lulu-food-transactions"></div></section><section class="lulu-profile-journal"><h2>История прогулок</h2><p class="lulu-profile-month"></p><div class="lulu-profile-counts"><div><span>Диана</span><strong data-lulu-count="Диана">0</strong></div><div><span>Рустам</span><strong data-lulu-count="Рустам">0</strong></div></div><div class="lulu-profile-history"></div></section></div></div>';
         luluProfilePage=page;document.body.append(page);document.body.classList.add('lulu-profile-open');
+        luluProfileVideoCleanup=bindLuluAvatarVideo(page.querySelector('.lulu-profile-avatar'),true);
         history.pushState({...history.state,rudiLuluProfile:true},'','#lulu');
         page.querySelector('.lulu-profile-back').onclick=()=>closeLuluProfile();
         const healthInput=page.querySelector('#luluHealthText');
@@ -10334,6 +10384,7 @@
         document.getElementById('luluWalkButton')?.addEventListener('click',markLuluWalk);
         document.getElementById('luluWalkHistoryToggle')?.addEventListener('click',openLuluProfile);
         document.getElementById('luluProfileAvatar')?.addEventListener('click',openLuluProfile);
+        bindLuluAvatarVideo(document.getElementById('luluProfileAvatar'));
         document.getElementById('homeCycleOpen')?.addEventListener('click',()=>{
           navigateToAppTab('schedule',{scroll:true});
           setTimeout(()=>document.getElementById('dianaCycleCard')?.scrollIntoView({behavior:'smooth',block:'center'}),160);
@@ -11026,7 +11077,7 @@
         luluTile.innerHTML=
           '<div class="lulu-head">'+
             '<div class="lulu-identity">'+
-              '<button id="luluProfileAvatar" class="lulu-avatar-button" type="button" aria-label="Открыть профиль Лулу"><img class="lulu-avatar" src="/lulu-avatar-hq.webp?v=4.393" alt="Лулу" width="58" height="58"><svg class="lulu-avatar-motion" viewBox="0 0 1254 1254" aria-hidden="true" focusable="false"><defs><clipPath id="luluEarLeftCut"><path d="M40 0H529V262L498 293 412 327 328 389 254 488 143 562 32 446Z"/></clipPath><clipPath id="luluEarRightCut"><path d="M727 0H1222L1233 479 1120 574 1014 505 939 404 857 330 773 293 727 264Z"/></clipPath><clipPath id="luluLidLeftCut"><path d="M364 528Q380 485 415 480Q454 478 478 543Q432 573 381 566Q365 554 364 528Z"/></clipPath><clipPath id="luluLidRightCut"><path d="M805 548Q823 489 862 487Q897 489 915 536Q920 565 901 574Q855 586 805 548Z"/></clipPath></defs><g clip-path="url(#luluEarLeftCut)"><g class="lulu-motion-ear-left"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="0" width="1254" height="1254"/></g></g><g clip-path="url(#luluEarRightCut)"><g class="lulu-motion-ear-right"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="0" width="1254" height="1254"/></g></g><g class="lulu-motion-eyelids"><g clip-path="url(#luluLidLeftCut)"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="87" width="1254" height="1254"/><path d="M373 535Q418 560 469 538" fill="none" stroke="#291d18" stroke-width="12" stroke-linecap="round"/></g><g clip-path="url(#luluLidRightCut)"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="80" width="1254" height="1254"/><path d="M813 544Q860 569 907 542" fill="none" stroke="#291d18" stroke-width="12" stroke-linecap="round"/></g></g></svg></button>'+
+              '<button id="luluProfileAvatar" class="lulu-avatar-button" type="button" aria-label="Открыть профиль Лулу"><img class="lulu-avatar" src="/lulu-avatar-hq.webp?v=4.393" alt="Лулу" width="58" height="58">'+luluAvatarVideoMarkup+'</button>'+
               '<div class="lulu-copy"><h2><button id="luluWalkHistoryToggle" class="lulu-name lulu-name-button" type="button" aria-label="Открыть профиль Лулу">Лулу</button></h2><div id="luluWalkStatus" class="lulu-walk-status">Сегодня с Лулу ещё не гуляли</div></div>'+
             '</div>'+
             '<div class="lulu-head-actions">'+

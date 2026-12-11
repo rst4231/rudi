@@ -1,18 +1,15 @@
 {
-  "current": "v5.34",
-  "versionBranch": "release/rudi-compact-home-controls-v5-34-20261211",
+  "current": "v5.35",
+  "versionBranch": "release/rudi-lulu-video-v5-35-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.33",
+  "basedOnProduction": "v5.34",
   "notes": [
-    "Кнопка «Отменить» рядом с начислением звёзд.",
-    "Карандаш рядом с уведомлениями управляет порядком блоков.",
-    "Убраны подпись © 2026 и карточка «Твой 2026».",
-    "Лулу моргает и шевелит ушами, дождь и снег анимируются только на главной."
+    "Ролик Лулу на главной и в углу её страницы, с фото при недоступном воспроизведении."
   ],
   "changes": [
-    "Compact undo and home controls; remove decorative year blocks."
+    "Use the requested silent Lulu video on both existing avatars."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
