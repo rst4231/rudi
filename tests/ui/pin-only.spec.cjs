@@ -37,6 +37,21 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   await expect(title).toHaveText('Вход по PIN');
   await gate.getByRole('button',{name:actor,exact:true}).tap();
   await expect(input).toHaveAttribute('inputmode','none');
+  const identity=gate.locator('#rudiPinIdentity');
+  const portrait=identity.locator('.rudi-pin-avatar');
+  await expect(identity.locator('strong')).toHaveText(actor);
+  await expect(portrait).toHaveText('Р');
+  expect((await identity.boundingBox()).y).toBeLessThan((await title.boundingBox()).y);
+
+  for (const key of await keypad.getByRole('button').all()) {
+    const box = await key.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.height).toBeGreaterThanOrEqual(60);
+    expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    expect(await key.evaluate(e=>getComputedStyle(e).borderTopLeftRadius)).toBe('50%');
+  }
+  expect(await keypad.getByRole('button',{name:'1',exact:true}).evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(25);
+
   await enter('19');
   await keypad.getByRole('button',{name:'Удалить последнюю цифру'}).tap();
   await expect(input).toHaveValue('1');
@@ -56,11 +71,18 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
     grant.confirmedAt=Date.now()-600001;
     grant.expiresAt=grant.confirmedAt+600000;
     localStorage.setItem(key,JSON.stringify(grant));
+    localStorage.setItem('rudi-profile-cache-v1',JSON.stringify({actor,selfProfile:{
+      photoDataUrl:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+    }}));
   },actor);
   online=false;
   await page.reload();
   await expect(title).toHaveText('Вход по PIN');
-  await expect(gate.getByText('Профиль: '+actor)).toBeVisible();
+  await expect(identity.locator('strong')).toHaveText(actor);
+  await expect(portrait).toBeVisible();
+  await expect(portrait.locator('img')).toBeVisible();
+  expect((await identity.boundingBox()).y).toBeLessThan((await title.boundingBox()).y);
+  if(process.env.RUDI_PIN_SCREENSHOT)await page.screenshot({path:process.env.RUDI_PIN_SCREENSHOT});
   await enter('023456');
   await signIn.tap();
   await expect(gate.getByText('Неверный PIN.')).toBeVisible();

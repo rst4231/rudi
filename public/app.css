@@ -18500,9 +18500,12 @@ html[data-theme="light"] #financeCategoryList .finance-add-category-coin{backgro
 .finance-coin-board .finance-market-ticker{box-sizing:border-box;width:calc(100% - 28px);margin:5px 14px 0;border-radius:10px;box-shadow:none}
 .finance-coin-board .finance-market-ticker .market-ticker-viewport{padding:6px 0}
 
+#rudiPinIdentity{display:grid;justify-items:center;gap:6px;color:var(--text);font-size:15px}
+.rudi-pin-avatar{position:relative;display:grid;place-items:center;inline-size:56px;block-size:56px;overflow:hidden;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:24px;font-weight:750}
+.rudi-pin-avatar img:not([hidden]){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* RUDI PIN keypad: no system keyboard required on a touch screen. */
-.rudi-pin-keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-width:270px;width:100%;margin-inline:auto}
-.rudi-pin-keypad button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-size:19px;touch-action:manipulation;cursor:pointer}
+.rudi-pin-keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:224px;width:100%;margin-inline:auto}
+.rudi-pin-keypad button{box-sizing:border-box;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--text);font:inherit;font-size:27px;font-weight:650;line-height:1;touch-action:manipulation;cursor:pointer}
 .rudi-pin-keypad button:active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .rudi-pin-keypad button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 body.auth-login .app-gate{overflow-y:auto;align-items:safe center}

@@ -1,16 +1,19 @@
 {
-  "current": "v5.25",
-  "versionBranch": "release/rudi-recipe-photo-match-v5-25-20261210",
+  "current": "v5.26",
+  "versionBranch": "release/rudi-round-pin-v5-26-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-10",
-  "basedOnProduction": "v5.24",
+  "createdAt": "2026-12-11",
+  "basedOnProduction": "v5.25",
   "notes": [
-    "Иллюстрация учитывает вид готового блюда из точного рецепта, а не только название и ингредиенты."
+    "Крупные круглые клавиши и увеличенные цифры на экране PIN.",
+    "Имя и аватар выбранного профиля над заголовком входа.",
+    "Новогоднее оформление главной страницы до 11 января включительно."
   ],
   "changes": [
-    "Request a grounded visual brief from the existing recipe detail model call.",
-    "Use the brief in the illustration prompt without altering existing saved images."
+    "Make the PIN keypad circular and larger.",
+    "Show the selected profile above the PIN heading.",
+    "Keep home decorations active through January 11 in Moscow time."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

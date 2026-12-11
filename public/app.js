@@ -12279,6 +12279,7 @@
 
       function clearAuthGateForm(){
         document.querySelector('.rudi-auth-form')?.remove();
+        document.getElementById('rudiPinIdentity')?.remove();
       }
 
       function setAuthGate(title,text,mode='auth-login'){
@@ -12584,9 +12585,37 @@
         return 'offline';
       }
 
+      function renderPinIdentity(actor){
+        if(!['Рустам','Диана'].includes(actor))return;
+        const title=document.getElementById('appGateTitle');
+        if(!title)return;
+        document.getElementById('rudiPinIdentity')?.remove();
+        const identity=document.createElement('div');
+        identity.id='rudiPinIdentity';
+        const circle=document.createElement('span');
+        circle.className='rudi-pin-avatar';
+        circle.setAttribute('aria-hidden','true');
+        circle.textContent=actor[0];
+        // Reuse only the same profile's existing local photo, with no request before PIN.
+        const photo=String(readProfileCache(actor)?.selfProfile?.photoDataUrl||'');
+        if(/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[a-z0-9+/=]+$/i.test(photo)){
+          const img=document.createElement('img');
+          img.alt='';
+          img.hidden=true;
+          img.addEventListener('load',()=>{img.hidden=false},{once:true});
+          img.src=photo;
+          circle.append(img);
+        }
+        const name=document.createElement('strong');
+        name.textContent=actor;
+        identity.append(circle,name);
+        title.before(identity);
+      }
+
       function showRudiPinLogin(lockedActor=''){
         return new Promise(resolve=>{
-          setAuthGate('Вход по PIN',lockedActor?'Профиль: '+lockedActor:'Выбери профиль и введи свой PIN.');
+          setAuthGate('Вход по PIN',lockedActor?'':'Выбери профиль и введи свой PIN.');
+          if(lockedActor)renderPinIdentity(lockedActor);
           const form=document.createElement('form');
           form.className='rudi-auth-form';
           const input=pinInputNode();
@@ -12604,6 +12633,7 @@
                 if(input.disabled)return;
                 if(selectedActor!==name)input.value='';
                 selectedActor=name;
+                renderPinIdentity(name);
                 for(const node of actors.querySelectorAll('.rudi-auth-actor')){
                   node.classList.toggle('is-active',node===actorButton);
                   node.setAttribute('aria-pressed',String(node===actorButton));
@@ -12678,10 +12708,10 @@
       const PROFILE_CACHE_KEY='rudi-profile-cache-v1';
       const PROFILE_CACHE_REFRESH_MS=24*60*60*1000;
 
-      function readProfileCache(){
+      function readProfileCache(actor=currentActor){
         try{
           const cached=JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY)||'null');
-          if(!cached||cached.actor!==currentActor) return null;
+          if(!cached||cached.actor!==actor) return null;
           if(!cached.selfProfile&&!cached.partnerProfile) return null;
           return cached;
         }catch(_){return null}
