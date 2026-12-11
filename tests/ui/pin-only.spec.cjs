@@ -57,6 +57,9 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   await expect(title).toHaveText('Вход по PIN');
   await gate.getByRole('button',{name:actor,exact:true}).tap();
   await expect(input).toHaveAttribute('inputmode','none');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('box-shadow','none');
+  await expect(input).toHaveCSS('border-top-width','0px');
   await expectOneScreen();
   const identity=gate.locator('#rudiPinIdentity');
   const portrait=identity.locator('.rudi-pin-avatar');
