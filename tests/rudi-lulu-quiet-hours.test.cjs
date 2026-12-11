@@ -29,7 +29,7 @@ test('thoughts go quiet at midnight; sleeping ends at 05:00 and thoughts resume 
  assert.equal(clock.events,3);
  assert.equal(clock.api.luluThoughtsQuietHours(),false);
  assert.equal(clock.delay,18*3600000);
- assert.match(app,/bindLuluThought\(host,profile,\(\)=>visible\(\)&&!luluThoughtsQuietHours\(\)/);
+ assert.match(app,/bindLuluThought\(host,profile,\(\)=>\(profile\?visible\(\):surfaceVisible\(\)\)&&!luluThoughtsQuietHours\(\)/);
 });
 test('all fifty-six playful lines rotate before repetition',()=>{
  const {api}=at('2026-12-11T12:00:00Z');
@@ -85,4 +85,20 @@ test('a narrow home card has a safe lane between the name and walk button',()=>{
  assert.equal(lane.left,136);
  assert.equal(lane.right,260);
  assert.equal(api.luluThoughtSideLane({left:12,right:308},{right:70},229,265,320),null);
+});
+
+test('home thought mounts in Lulu’s reserved row and is visible without browser hit testing',()=>{
+ const source=app.slice(app.indexOf('      function bindLuluThought('),app.indexOf('      function bindLuluAvatarVideo('));
+ const element=()=>({hidden:false,classList:{add(){}},setAttribute(){},append(child){this.child=child},remove(){}});
+ const tile=element();tile.prepend=tile.append;
+ const document={createElement:element,querySelectorAll:()=>[]};
+ const host={closest:(selector)=>selector==='#homeLuluTile'?tile:null};
+ const timers=[];
+ const create=new Function('document','luluThoughtsQuietHours','window','clearTimeout','homeDashboardState','todayState','dianaWorkingNow','pickLuluPlayfulThought','currentLuluWellnessThoughts','luluSeenPlayfulThoughts',source+'\nreturn bindLuluThought;');
+ const bind=create(document,()=>false,{setTimeout:(fn)=>timers.push(fn)},()=>{}, {lulu:null},()=>({key:'day'}),()=>false,()=> 'Test visible thought',()=>[],new Set());
+ const handle=bind(host,false,()=>true);handle.sync();timers.shift()();
+ assert.equal(tile.child.className,'lulu-thought-home-slot');
+ assert.equal(tile.child.child.hidden,false);
+ assert.equal(tile.child.child.textContent,'Test visible thought');
+ assert.ok(timers.length>0);
 });

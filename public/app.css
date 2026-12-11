@@ -18362,6 +18362,11 @@ body.auth-pending [data-app-tab-section="home"]{display:none!important}
   pointer-events:none;animation:lulu-thought-in .22s ease-out both;
 }
 .lulu-thought[hidden]{display:none}
+.lulu-thought-home-slot{display:flex;align-items:center;height:29px;min-width:0;overflow:hidden;padding-left:4px}
+.lulu-thought-home-slot[hidden]{display:none!important}
+.lulu-thought.lulu-thought-at-home{position:static;z-index:auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:min(100%,340px);overflow:hidden;padding:2px 6px;box-shadow:none}
+.lulu-thought.lulu-thought-at-home[hidden]{display:none!important}
+.lulu-thought-at-home::before,.lulu-thought-at-home::after{display:none}
 .lulu-thought.lulu-thought-side::before,.lulu-thought.lulu-thought-side::after{display:none}
 .lulu-profile-page>.lulu-thought{z-index:5}
 .lulu-thought::before,.lulu-thought::after{

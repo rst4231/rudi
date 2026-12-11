@@ -8988,7 +8988,13 @@
       function bindLuluThought(host,profile,eligible){
         const bubble=document.createElement('span');
         bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
-        (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
+        const homeSlot=profile?null:document.createElement('div');
+        if(homeSlot){
+          homeSlot.className='lulu-thought-home-slot';
+          homeSlot.hidden=luluThoughtsQuietHours();
+          bubble.classList.add('lulu-thought-at-home');
+          host.closest('#homeLuluTile').prepend(homeSlot);homeSlot.append(bubble);
+        }else host.closest('.lulu-profile-page').append(bubble);
         let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity,walkJokeCooldown=0,wellnessCooldown=0;
         const wellnessShown=new Set();
         const viewport=window.visualViewport;
@@ -8997,6 +9003,7 @@
         const randomDelay=(min,max)=>min+Math.random()*(max-min);
         function position(){
           if(!showing||!eligible()){bubble.hidden=true;return;}
+          if(homeSlot){bubble.hidden=false;return;}
           const a=host.getBoundingClientRect(),width=document.documentElement.clientWidth;
           const center=a.left+a.width/2,mid=a.top+a.height/2;
           const hit=document.elementFromPoint(center,mid);
@@ -9047,7 +9054,7 @@
           bubble.style.setProperty('--lulu-thought-tail',Math.max(-2,Math.min(w-6,center-x))+'px');
         }
         function track(on){
-          if(listen===on)return;
+          if(homeSlot||listen===on)return;
           listen=on;
           const method=on?'addEventListener':'removeEventListener';
           window[method]('scroll',position,true);window[method]('resize',position);
@@ -9061,7 +9068,7 @@
         function tick(){
           timer=0;
           if(!eligible()){stop();return;}
-          if(showing){
+          if(showing&&profile){
             showing=false;bubble.hidden=true;track(false);after(randomDelay(23000,39000));return;
           }
           const walk=homeDashboardState.lulu?.lastWalk;
@@ -9094,16 +9101,17 @@
             walkJokeCooldown=Math.max(0,walkJokeCooldown-1);
             wellnessCooldown=Math.max(0,wellnessCooldown-1);
           }
-          last=phrase;track(true);after(4900);
+          last=phrase;track(true);after(profile?4900:randomDelay(12000,19000));
         }
         function stop(){
           clearTimeout(timer);timer=0;showing=false;bubble.hidden=true;track(false);
         }
         return {sync(){
+          if(homeSlot)homeSlot.hidden=luluThoughtsQuietHours();
           if(!eligible())stop();
-          else if(!timer&&!showing)after(randomDelay(1300,2600));
+          else if(!timer&&!showing)after(profile?randomDelay(1300,2600):randomDelay(260,540));
           else if(showing)position();
-        },destroy(){stop();bubble.remove();}};
+        },destroy(){stop();(homeSlot||bubble).remove();}};
       }
       function bindLuluAvatarVideo(host,profile=false){
         const video=host?.querySelector('video');
@@ -9113,11 +9121,12 @@
         const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
         let inView=typeof IntersectionObserver!=='function',pending=false,failed=false,closed=false,moviePath='';
         video.muted=true;
-        const visible=()=>!closed&&host.isConnected&&inView&&!document.hidden&&document.body.classList.contains('auth-ok')&&
+        const surfaceVisible=()=>!closed&&host.isConnected&&!document.hidden&&document.body.classList.contains('auth-ok')&&
           (profile?document.body.classList.contains('lulu-profile-open'):
             document.body.dataset.appTab==='home'&&!document.body.matches('.lulu-profile-open,.notes-center-open,.partner-profile-open,.rudi-modal-open'));
+        const visible=()=>inView&&surfaceVisible();
         const eligible=()=>visible()&&!motion?.matches;
-        const thought=bindLuluThought(host,profile,()=>visible()&&!luluThoughtsQuietHours()&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
+        const thought=bindLuluThought(host,profile,()=>(profile?visible():surfaceVisible())&&!luluThoughtsQuietHours()&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
         function sync(){
           thought.sync();
 
