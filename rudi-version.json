@@ -1,15 +1,15 @@
 {
-  "current": "v5.43",
-  "versionBranch": "release/rudi-lulu-humor-v5-43-20261211",
+  "current": "v5.44",
+  "versionBranch": "release/rudi-lulu-extra-phrases-v5-44-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.42",
+  "basedOnProduction": "v5.43",
   "notes": [
-    "36 фраз Лулу, в том числе короткие оригинальные шутки."
+    "Ещё 20 авторских реплик французского бульдога Лулу; всего 56 фраз."
   ],
   "changes": [
-    "Add dry humor to Lulu’s rotating daytime thoughts."
+    "Expand playful Lulu thoughts to 56 unique lines."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
