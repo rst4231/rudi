@@ -12642,26 +12642,23 @@
             }
             form.append(actors);
           }
-          const button=document.createElement('button');
-          button.className='rudi-auth-submit';
-          button.type='submit';
-          button.textContent='Войти';
+          let checking=false;
           const status=document.createElement('div');
           status.className='rudi-auth-status';
           status.setAttribute('aria-live','polite');
-          form.append(input,pinKeypad(input),button,status);
+          form.append(input,pinKeypad(input),status);
           document.querySelector('.app-gate-card')?.appendChild(form);
           input.addEventListener('input',()=>{
-            if(input.value.length===6&&!button.disabled)form.requestSubmit();
+            if(input.value.length===6&&!checking)form.requestSubmit();
           });
           form.addEventListener('submit',async event=>{
             event.preventDefault();
-            if(button.disabled)return;
+            if(checking)return;
             const actor=selectedActor;
             if(!actor){status.textContent='Сначала выбери Рустама или Диану.';return;}
             const pin=String(input.value||'');
             if(!/^\d{6}$/.test(pin)){status.textContent='Введи PIN из 6 цифр.';input.focus();return;}
-            button.disabled=true;input.disabled=true;status.textContent='Проверяю PIN…';
+            checking=true;input.disabled=true;status.textContent='Проверяю PIN…';
             try{
               const mode=await verifyRudiPin(actor,pin);
               if(mode==='offline'){
@@ -12686,8 +12683,8 @@
                     ?'PIN ещё не создан. Открой РуДи через Telegram → Настройки → Безопасность.'
                     :[429,500,502,503,504].includes(error?.status)
                       ?'Не удалось проверить PIN. Попробуй чуть позже.'
-                      :'Неверный PIN.';
-              button.disabled=false;input.disabled=false;input.value='';input.focus();
+                      :'Неверный PIN-код';
+              checking=false;input.disabled=false;input.value='';input.focus();
             }
           });
         });

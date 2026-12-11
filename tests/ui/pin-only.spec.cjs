@@ -37,20 +37,21 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   async function expectOneScreen(){
     const layout=await gate.evaluate(element=>{
       const bounds=element.getBoundingClientRect();
-      const button=element.querySelector('.rudi-auth-submit').getBoundingClientRect();
+      const bottom=element.querySelector('.rudi-auth-status').getBoundingClientRect().bottom;
       const avatar=element.querySelector('.rudi-pin-avatar').getBoundingClientRect();
       const banner=document.querySelector('.rudi-offline-banner:not([hidden])')?.getBoundingClientRect();
-      return {gateTop:bounds.top,gateBottom:bounds.bottom,buttonBottom:button.bottom,
+      return {gateTop:bounds.top,gateBottom:bounds.bottom,formBottom:bottom,
         avatarTop:avatar.top,bannerBottom:banner?.bottom??0,
         viewportHeight:window.visualViewport.height,scrollHeight:element.scrollHeight,
         clientHeight:element.clientHeight};
     });
     expect(layout.gateTop).toBeGreaterThanOrEqual(0);
     expect(layout.gateBottom).toBeLessThanOrEqual(layout.viewportHeight+1);
-    expect(layout.buttonBottom).toBeLessThanOrEqual(layout.viewportHeight-6);
+    expect(layout.formBottom).toBeLessThanOrEqual(layout.viewportHeight-6);
     expect(layout.avatarTop).toBeGreaterThanOrEqual(layout.bannerBottom);
     expect(layout.scrollHeight).toBeLessThanOrEqual(layout.clientHeight+1);
     await expect(card).toHaveCSS('border-top-width','0px');
+    await expect(gate.getByRole('button',{name:'Войти',exact:true})).toHaveCount(0);
   }
   await page.goto('/');
   await expect(title).toHaveText('Вход по PIN');
@@ -72,13 +73,15 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   }
   expect(await keypad.getByRole('button',{name:'1',exact:true}).evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(25);
 
+  if(process.env.RUDI_PIN_FIRST_SCREENSHOT)await page.screenshot({path:process.env.RUDI_PIN_FIRST_SCREENSHOT});
   await enter('19');
   await keypad.getByRole('button',{name:'Удалить последнюю цифру'}).tap();
   await expect(input).toHaveValue('1');
   await enter('2345');
   expect(serverAttempts).toBe(0);
   await enter('0');
-  await expect(gate.getByText('Неверный PIN.')).toBeVisible();
+  await expect(gate.getByText('Неверный PIN-код',{exact:true})).toBeVisible();
+  if(process.env.RUDI_PIN_ERROR_SCREENSHOT)await page.screenshot({path:process.env.RUDI_PIN_ERROR_SCREENSHOT});
   await enter(pin);
   await expect(page.locator('body')).toHaveClass(/auth-ok/);
   expect(serverAttempts).toBe(2);
@@ -105,7 +108,7 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   await expectOneScreen();
   if(process.env.RUDI_PIN_SCREENSHOT)await page.screenshot({path:process.env.RUDI_PIN_SCREENSHOT});
   await enter('023456');
-  await expect(gate.getByText('Неверный PIN.')).toBeVisible();
+  await expect(gate.getByText('Неверный PIN-код',{exact:true})).toBeVisible();
   await enter(pin);
   await expect(page.locator('body')).toHaveClass(/auth-ok/);
   await expect(page.locator('body')).toHaveAttribute('data-offline-mode','1');
