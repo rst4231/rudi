@@ -1,15 +1,15 @@
 {
-  "current": "v5.58",
-  "versionBranch": "release/rudi-lulu-home-sleep-fallback-v5-58-20261211",
+  "current": "v5.59",
+  "versionBranch": "release/rudi-santa-solar-hours-v5-59-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.57",
+  "basedOnProduction": "v5.58",
   "notes": [
-    "Ночная аватарка показывается на главной даже без автовоспроизведения видео."
+    "Дед Мороз появляется на главной от заката до восхода по городу прогноза."
   ],
   "changes": [
-    "Treat an unset tab as Home and use a still from the sleeping video as the night fallback on both surfaces."
+    "Reuse the home weather forecast solar times with no new requests. Preserve route rotation and the January 7 cutoff."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

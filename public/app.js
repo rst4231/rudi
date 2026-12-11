@@ -14659,6 +14659,7 @@
             sunrise:Array.isArray(data.daily?.sunrise)?data.daily.sunrise:[],
             sunset:Array.isArray(data.daily?.sunset)?data.daily.sunset:[]
           };
+          window.dispatchEvent(new CustomEvent('rudi:home-solar-times',{detail:homeSunTimes}));
           const current=data.current||{};
           const currentTemperature=Number(current.temperature_2m);
           const currentWeatherCode=Number(current.weather_code);
@@ -14674,6 +14675,7 @@
           renderHomeSunEvent();
         }catch(_){
           homeSunTimes=null;
+          window.dispatchEvent(new CustomEvent('rudi:home-solar-times',{detail:null}));
           homeWeatherCurrent=null;
           const dashboardDate=document.getElementById('homeDashboardDate');
           if(dashboardDate) renderHomeDashboardDateWeather(dashboardDate);
