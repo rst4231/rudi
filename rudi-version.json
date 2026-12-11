@@ -1,15 +1,18 @@
 {
-  "current": "v5.32",
-  "versionBranch": "release/rudi-santa-routes-v5-32-20261211",
+  "current": "v5.33",
+  "versionBranch": "release/rudi-note-likes-stars-undo-v5-33-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.31",
+  "basedOnProduction": "v5.32",
   "notes": [
-    "Дед Мороз меняет маршрут между видимыми карточками главного экрана."
+    "Лайки и переход из уведомления к общей заметке, компактный отступ у фотографий.",
+    "Отмена начисления собственных звёзд за текущий московский день."
   ],
   "changes": [
-    "Cycle the foreground Santa across visible Home cards after every run."
+    "Shared note reactions and deep links.",
+    "Compact spacing for note photos.",
+    "Undo a credited action in today’s score history."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

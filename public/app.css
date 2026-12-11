@@ -18547,3 +18547,5 @@ body.auth-login .rudi-auth-status{min-height:17px}
 
 .home-daily-compliment{margin:0;padding-inline-start:13px;font-size:12px;line-height:1.35;color:inherit;overflow-wrap:anywhere}
 .home-daily-compliment[hidden]{display:none}
+
+.score-history-row .score-history-undo{align-self:flex-start;border:1px solid currentColor;border-radius:9px;padding:4px 8px;margin-top:3px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}

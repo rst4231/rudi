@@ -87,7 +87,7 @@ const {
 } = require('./activity-journal-store.cjs');
 const {readLuluCare,saveLuluCare}=require('./lulu-care-store.cjs');
 const { normalizeLuluState, readLuluHealth, saveLuluHealth, readLuluState, markLuluWalk, cancelLuluWalk, restoreLuluWalk, restoreLuluState } = require('./lulu-store.cjs');
-const { readScoreState, awardScore, reverseScoreByDedupeKey, transferStars, redeemReward, completeReward, scoreView, restoreScoreState, pointsFromUnits } = require('./score-store.cjs');
+const { readScoreState, awardScore, reverseScoreByDedupeKey, reverseOwnTodayScore, transferStars, redeemReward, completeReward, scoreView, restoreScoreState, pointsFromUnits } = require('./score-store.cjs');
 const { readUiPreferences, saveUiPreferences, seedUiPreferences } = require('./ui-preferences-store.cjs');
 const { readFastingState, startFasting, stopFasting, fastingView, fastingRewardStars } = require('./fasting-store.cjs');
 const { readSupplements } = require('./supplements-store.cjs');
@@ -4001,6 +4001,11 @@ async function handleRudiAction(req, res, action, options = {}) {
       if(operation==='state'){
         const state=await readScoreState(options);
         return res.status(200).json({ok:true,actor,score:scoreView(state,{now:options.now||Date.now()})});
+      }
+      if(operation==='undo-earn'){
+        const result=await reverseOwnTodayScore(actor,body.historyId,options);
+        const backupToken=await refreshBackupToken(previousSnapshot,options);
+        return res.status(200).json({ok:true,actor,score:scoreView(result.state,options),backupToken});
       }
       if(operation==='gift'){
         const result=await transferStars(actor,body.amount,options);

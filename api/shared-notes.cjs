@@ -42,6 +42,32 @@ function createHandler(deps={}){
     return note&&!note.deleted?res.status(200).json({ok:true,note}):res.status(404).json({ok:false,error:'note-not-found'});
    }
    if(op==='send-attachment'){const note=await read('note:'+b.id);if(!note||note.deleted)return res.status(404).json({ok:false,error:'note-not-found'});try{const result=await require('./shared-notes-telegram.cjs').sendNoteAttachment(note,b.attachmentId,authorization,state(),deps);return res.status(200).json({ok:true,...result});}catch(e){return res.status(e.message==='attachment-not-found'?404:503).json({ok:false,error:e.message==='telegram-recipient-missing'?'telegram-recipient-missing':'attachment-unavailable'});}}
+   if(op==='like'){
+    if(typeof b.liked!=='boolean')throw Error('invalid-like');
+    locked=await state().setIfAbsent(NS,'write-lock',{locked:true},{ttl:90});
+    if(!locked)return res.status(503).json({ok:false,error:'note-busy'});
+    const key='note:'+b.id,note=await read(key);
+    if(!note||note.deleted)return res.status(404).json({ok:false,error:'note-not-found'});
+    const actors=['Рустам','Диана'];
+    const current=actors.filter(name=>Array.isArray(note.likes)&&note.likes.includes(name));
+    const previous=current.includes(actor);
+    if(previous===b.liked)return res.status(200).json({ok:true,likes:current});
+    const likes=actors.filter(name=>name===actor?b.liked:current.includes(name));
+    await state().set(NS,key,{...note,likes});
+    const author=note.author;
+    if(b.liked&&actors.includes(author)&&author!==actor){
+     const createdAt=now();
+     const event={type:'like',actor,visibleTo:author,text:actor+(actor==='Диана'?' лайкнула заметку «':' лайкнул заметку «')+note.title+'»',icon:'❤️',targetTab:'notes',targetItem:note.id,createdAt,dedupeKey:'note-like:'+note.id+':'+actor+':'+createdAt};
+     const append=deps.appendNoteActivity||require('./activity-journal-store.cjs').appendActivity;
+     let notified=false;
+     for(let attempt=0;attempt<2&&!notified;attempt++){
+      try{await append(event,deps);notified=true;}
+      catch(e){if(attempt===1)console.warn('RUDI_NOTE_LIKE_ACTIVITY_UNAVAILABLE');}
+     }
+     return res.status(200).json({ok:true,likes,notified});
+    }
+    return res.status(200).json({ok:true,likes});
+   }
    if(!['save','delete'].includes(op))throw Error('invalid-operation');
    const clean=op==='save'?validate(b):null;
    locked=await state().setIfAbsent(NS,'write-lock',{locked:true},{ttl:90});
@@ -54,7 +80,7 @@ function createHandler(deps={}){
    if(op==='save'&&!previous&&index.length>=600)return res.status(400).json({ok:false,error:'note-limit'});
    let updatedAt=now();
    if(previous?.updatedAt&&updatedAt<=previous.updatedAt)updatedAt=new Date(Date.parse(previous.updatedAt)+1).toISOString();
-   const retained=Object.fromEntries(['savedBy','savedAt','source','attachments','transferSource'].filter(key=>previous?.[key]!==undefined).map(key=>[key,previous[key]]));
+   const retained=Object.fromEntries(['savedBy','savedAt','source','attachments','transferSource','likes'].filter(key=>previous?.[key]!==undefined).map(key=>[key,previous[key]]));
    const note=op==='delete'?{id:b.id,deleted:true,updatedAt}:{id:b.id,...clean,...retained,...(deps.importMetadata||{}),author:previous?.author||actor,updatedBy:actor,createdAt:previous?.createdAt||updatedAt,updatedAt};
    // Register new IDs first so a retry after a partial failure remains discoverable.
    if(op==='save'&&!index.some(x=>x.id===b.id))await state().set(NS,'index',{...indexRecord,notes:[...index,{id:b.id,title:clean.title,updatedAt,author:actor}]});

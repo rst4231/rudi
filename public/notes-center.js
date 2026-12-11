@@ -73,11 +73,11 @@ function cancelNoteProofread(){autoProofreader?.cancel();proofreadComposing=fals
 function showNote(note,edit=false){cancelNoteProofread();listRevision++;current=note||{id:crypto.randomUUID(),title:'',text:'',updatedAt:'',images:[]};images=[...(current.images||[])];$('notesCenterTitle').value=current.title||'';$('notesCenterText').value=current.text||'';$('notesCenterEditor').hidden=false;$('notesCenterList').hidden=true;dirty=false;status('');setEditing(edit);}
 function showEditor(note){showNote(note,true);}
 function cancelEditing(){if(busy||checklistSaving)return;cancelNoteProofread();listRevision++;dirty=false;editing=false;current=null;images=[];if(notesScope!==scope)notes=[];$('notesCenterEditor').hidden=true;$('notesCenterList').hidden=false;renderList();void list();}
-function setEditing(value){editing=Boolean(value);$('notesCenterTitle').closest('label').hidden=!editing;$('notesCenterText').closest('label').hidden=!editing;$('notesCenterFiles').closest('label').hidden=!editing;$('notesCenterSave').hidden=!editing;$('notesCenterCancel').hidden=!editing;$('notesCenterChecklist').hidden=!editing;$('notesCenterEdit').hidden=editing;$('notesCenterViewTitle').textContent=current?.title||'Без названия';$('notesCenterViewTitle').hidden=editing;$('notesCenterReadPreview').hidden=editing;$('notesCenterDelete').hidden=!current?.updatedAt||!canDeleteNote(current);$('notesCenterMeta').hidden=scope!=='shared'||!current?.updatedAt;$('notesCenterMeta').textContent=scope==='shared'?sharedNoteMeta(current):'';renderImages();renderNotePreview();if(editing)$('notesCenterTitle').focus();}
+function setEditing(value){editing=Boolean(value);$('notesCenterTitle').closest('label').hidden=!editing;$('notesCenterText').closest('label').hidden=!editing;$('notesCenterFiles').closest('label').hidden=!editing;$('notesCenterSave').hidden=!editing;$('notesCenterCancel').hidden=!editing;$('notesCenterChecklist').hidden=!editing;$('notesCenterEdit').hidden=editing;$('notesCenterViewTitle').textContent=current?.title||'Без названия';$('notesCenterViewTitle').hidden=editing;$('notesCenterReadPreview').hidden=editing;$('notesCenterDelete').hidden=!current?.updatedAt||!canDeleteNote(current);$('notesCenterMeta').hidden=scope!=='shared'||!current?.updatedAt;$('notesCenterMeta').textContent=scope==='shared'?sharedNoteMeta(current):'';renderImages();renderNotePreview();const actions=$('notesCenterPin').parentElement;actions.querySelector('.notes-card-like')?.remove();if(!editing&&scope==='shared'&&current?.updatedAt)actions.prepend(noteLikeButton(current));if(editing)$('notesCenterTitle').focus();}
 function checklistInsert(value,start,end){const from=value.lastIndexOf('\n',Math.max(0,start)-1)+1;const selected=value.slice(from,end);const next=selected.split('\n').map(line=>/^\s*[-*] \[[ xX]\]/.test(line)?line:'- [ ] '+line).join('\n');return {text:value.slice(0,from)+next+value.slice(end),cursor:from+next.length};}
 function checklistToggle(value,index,checked){const lines=value.split('\n');if(!/^\s*[-*] \[[ xX]\]/.test(lines[index]||''))return value;lines[index]=lines[index].replace(/^(\s*[-*] \[)[ xX](\])/,(_,a,b)=>a+(checked?'x':' ')+b);return lines.join('\n');}
 function renderChecklist(node,text,onToggle){
- node.replaceChildren();String(text||'').split('\n').forEach((line,index)=>{const match=line.match(/^\s*[-*] \[([ xX])\] ?(.*)$/);const row=el('div',match?'notes-check':'notes-text-line');if(!match){richText(row,line);node.append(row);return;}const input=el('input');input.type='checkbox';input.checked=match[1].toLowerCase()==='x';input.disabled=!onToggle;input.setAttribute('aria-label',match[2]||'Пункт списка');const copy=el('span');richText(copy,match[2]);input.onchange=()=>onToggle?.(index,input.checked,input);row.append(input,copy);node.append(row);});
+ node.replaceChildren();if(!String(text||'').trim())return;String(text||'').split('\n').forEach((line,index)=>{const match=line.match(/^\s*[-*] \[([ xX])\] ?(.*)$/);const row=el('div',match?'notes-check':'notes-text-line');if(!match){richText(row,line);node.append(row);return;}const input=el('input');input.type='checkbox';input.checked=match[1].toLowerCase()==='x';input.disabled=!onToggle;input.setAttribute('aria-label',match[2]||'Пункт списка');const copy=el('span');richText(copy,match[2]);input.onchange=()=>onToggle?.(index,input.checked,input);row.append(input,copy);node.append(row);});
 }
 async function toggleSavedChecklist(note,which,index,checked,input){
  if(checklistSaving||busy){input.checked=!checked;return;}checklistSaving=true;input.disabled=true;const epoch=generation,viewRevision=listRevision;
@@ -99,13 +99,43 @@ async function actOnCard(kind,note,which,button){
   const r=await api(which==='shared'?'get':'get-history',{id:note.id},which);if(epoch===generation&&which===scope&&revision===listRevision&&!page.hidden)showEditor(r.note);
  }catch(e){if(epoch===generation)status(e.message);}finally{if(epoch===generation)button.disabled=false;}
 }
+const noteLikeRequests=new Set();
+function updateNoteLikeButton(button,likes){
+ const names=Array.isArray(likes)?likes:[],isLiked=names.includes(actor());
+ const label=isLiked?'Убрать лайк':'Поставить лайк';
+ button.setAttribute('aria-pressed',String(isLiked));
+ button.setAttribute('aria-label',label);
+ button.title=names.length?label+' · '+names.join(', '):label;
+}
+function noteLikeButton(note){
+ const button=el('button','notes-card-like');button.type='button';button.dataset.noteLikeId=note.id;
+ button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0-2.5-1.6-4-3.8-4-1.6 0-3.2.9-5 2.8-1.8-1.9-3.4-2.8-5-2.8-2.2 0-3.8 1.5-3.8 4 0 4 4.7 7.7 8.8 10.8 4.1-3.1 8.8-6.8 8.8-10.8z"/></svg>';
+ updateNoteLikeButton(button,note.likes);
+ button.onclick=async()=>{
+  const epoch=generation,key=epoch+'|'+note.id;
+  if(noteLikeRequests.has(key))return;
+  noteLikeRequests.add(key);button.disabled=true;
+  const report=message=>{if(page&&!page.hidden)status(message);else window.alert(message);};
+  try{
+   const r=await api('like',{id:note.id,liked:button.getAttribute('aria-pressed')!=='true'},'shared');
+   if(epoch!==generation)return;
+   note.likes=r.likes;
+   if(notesScope==='shared')for(const row of notes)if(row.id===note.id)row.likes=r.likes;
+   if(scope==='shared'&&current?.id===note.id)current.likes=r.likes;
+   for(const node of document.querySelectorAll('[data-note-like-id]'))if(node.dataset.noteLikeId===note.id)updateNoteLikeButton(node,r.likes);
+   if(r.notified===false)report('Лайк сохранён, но уведомление не отправилось.');
+  }catch(e){if(epoch===generation)report(e.status===404?'Заметка больше недоступна.':e.message);}
+  finally{noteLikeRequests.delete(key);if(epoch===generation)button.disabled=false;}
+ };
+ return button;
+}
 function renderAttachments(host,note,which=scope){if(!note.attachments?.length)return;const group=el('div','notes-attachments');for(const attachment of note.attachments){const button=el('button','',attachment.name+' · получить в боте');button.type='button';button.onclick=async()=>{const epoch=generation;button.disabled=true;try{await api('send-attachment',{id:note.id,attachmentId:attachment.id},which);if(epoch===generation)status('Вложение отправлено в бот');}catch(e){if(epoch===generation)status(e.message);}finally{if(epoch===generation)button.disabled=false;}};group.append(button);}host.append(group);}
 function renderList(){for(const observer of cardObservers)observer.disconnect();cardObservers=[];const host=$('notesCenterList');host.replaceChildren();
  if(!notes.length){host.append(el('p','notes-empty',scope==='shared'?'Здесь будут ваши общие идеи, планы и важное.':'Здесь будут твои личные заметки.'));return;}
  const which=scope,epoch=generation,revision=listRevision;
  for(const note of notes){
   const card=el('article','notes-card'),head=el('div','notes-detail-head'),tools=el('div','notes-detail-tools notes-footer-tools');card.dataset.noteId=note.id;
-  head.append(el('h2','',note.title||'Без названия'));
+  head.append(el('h2','',note.title||'Без названия'));if(which==='shared')tools.append(noteLikeButton(note));
   for(const [kind,label] of [['pin','Закрепить на главной'],['edit','Редактировать заметку'],['delete','Удалить заметку']]){if(kind==='delete'&&!canDeleteNote(note,which))continue;const button=el('button','notes-card-'+kind);button.type='button';button.title=label;button.setAttribute('aria-label',label);if(kind==='pin')button.setAttribute('aria-pressed',String(selection?.scope===which&&selection.id===note.id));button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+cardActionIcon(kind)+'</svg>';button.onclick=()=>void actOnCard(kind,note,which,button);tools.append(button);}
   card.append(head);
   const text=el('div','notes-read-preview');renderChecklist(text,note.text||'',(index,checked,input)=>void toggleSavedChecklist(note,which,index,checked,input));card.append(text);
@@ -143,13 +173,26 @@ function ensure(){if(page)return;page=el('section','notes-center');page.id='note
 function updateTabs(){for(const b of page.querySelectorAll('[data-notes-scope]'))b.setAttribute('aria-pressed',String(b.dataset.notesScope===scope));}
 function openHomeEditor(note){if(!['Рустам','Диана'].includes(actor())||busy||checklistSaving||!abandon())return;ensure();scope=selection?.scope||'personal';page.hidden=false;document.body.classList.add('notes-center-open');updateTabs();showEditor(note);}
 async function open(){if(!['Рустам','Диана'].includes(actor()))return;ensure();if(!page.hidden)return;page.hidden=false;document.body.classList.add('notes-center-open');updateTabs();void list();}
+async function openNote(id){
+ if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||!['Рустам','Диана'].includes(actor())||busy||checklistSaving||!abandon())return false;
+ ensure();page.hidden=false;document.body.classList.add('notes-center-open');
+ scope='shared';updateTabs();current=null;dirty=false;editing=false;
+ $('notesCenterEditor').hidden=true;$('notesCenterList').hidden=false;
+ $('notesCenterList').replaceChildren();status('Загружаю…');
+ const epoch=generation,revision=++listRevision;
+ try{
+  const {note}=await api('get',{id},'shared');
+  if(epoch!==generation||revision!==listRevision||page.hidden||scope!=='shared')return false;
+  showNote(note,false);page.scrollTop=0;return true;
+ }catch(e){if(epoch===generation&&revision===listRevision)status(e.status===404?'Заметка больше недоступна.':e.message);return false;}
+}
 function renderHomeCard(note,message=''){
  home.replaceChildren();home.classList.toggle('is-expanded',homeExpanded);
  const head=el('div','home-note-head');
  const toggle=el('button','home-note-toggle');toggle.type='button';toggle.setAttribute('aria-expanded',String(homeExpanded));toggle.setAttribute('aria-controls','dynamicHomeNoteContent');
  const mark=el('span','home-note-mark');mark.setAttribute('aria-hidden','true');mark.innerHTML='<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>';
  toggle.append(mark,el('span','',note?.title||'Заметка'));
- const tools=el('div','home-note-tools'),edit=el('button','home-note-edit');edit.type='button';edit.title='Редактировать заметку';edit.setAttribute('aria-label','Редактировать заметку на главной');edit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/></svg>';edit.onclick=()=>openHomeEditor(note);tools.append(edit);const allNotes=el('button','home-note-open');allNotes.type='button';allNotes.title='Все заметки';allNotes.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/><rect x="8" y="2" width="13" height="14" rx="2"/><path d="M11 6h7m-7 4h7"/></svg>';allNotes.setAttribute('aria-label','Перейти к личным и общим заметкам');allNotes.onclick=open;head.append(toggle,tools,allNotes);
+ const tools=el('div','home-note-tools'),edit=el('button','home-note-edit');edit.type='button';edit.title='Редактировать заметку';edit.setAttribute('aria-label','Редактировать заметку на главной');edit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/></svg>';edit.onclick=()=>openHomeEditor(note);if(note&&selection?.scope==='shared')tools.append(noteLikeButton(note));tools.append(edit);const allNotes=el('button','home-note-open');allNotes.type='button';allNotes.title='Все заметки';allNotes.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/><rect x="8" y="2" width="13" height="14" rx="2"/><path d="M11 6h7m-7 4h7"/></svg>';allNotes.setAttribute('aria-label','Перейти к личным и общим заметкам');allNotes.onclick=open;head.append(toggle,tools,allNotes);
  const content=el('div','home-note-content');content.id='dynamicHomeNoteContent';content.hidden=!homeExpanded;
  const text=el('div','home-note-preview');if(message)richText(text,message);else renderHomeText(text,note);content.append(text);
  if(note?.images?.length){const gallery=el('div','notes-home-images');for(const src of note.images){const b=el('button');b.type='button';b.append(thumbnail(src,'Изображение к заметке'));b.onclick=()=>viewImage(src);gallery.append(b);}content.append(gallery);}
@@ -201,7 +244,7 @@ window.addEventListener('online',()=>void refreshHome());
 document.addEventListener('rudi:home-tiles-ready',()=>void refreshHome());
 document.addEventListener('rudi:home-order-change',queueHomeCardSync);
 window.addEventListener('rudi:app-tab-change',queueHomeCardSync);
-window.RudiNotesCenter={open,close,refreshHome,richText};
+window.RudiNotesCenter={open,openNote,close,refreshHome,richText};
 setInterval(()=>{if(!document.hidden&&document.body.dataset.appTab==='home'&&!dirty&&!busy&&!checklistSaving)void refreshHome();},60000);
 void refreshHome();
 })();

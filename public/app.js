@@ -8515,6 +8515,28 @@
               const points=document.createElement('b');
               const value=Number(item.points||0);
               points.textContent=(value>0?'+':'')+scoreNumber(value);
+              if(item.reversedAt) meta.textContent+=' · Начисление отменено';
+              if(own&&item.canUndo&&item.dateKey===scoreHistoryDateKey(new Date().toISOString())){
+                const undo=document.createElement('button');
+                undo.type='button';
+                undo.className='score-history-undo';
+                undo.textContent='Отменить';
+                undo.setAttribute('aria-label','Отменить начисление: '+scoreHistoryTitle(item));
+                undo.addEventListener('click',async()=>{
+                  undo.disabled=true;
+                  try{
+                    const data=await scoreRequest('undo-earn',{historyId:item.id});
+                    if(currentActor!==actor||data.actor!==actor)return;
+                    acceptScoreState(data.score);
+                    renderScoreStickers(currentScoreState);
+                    renderScoreModal(actor,currentScoreState);
+                  }catch(error){
+                    meta.textContent=error.message==='score-undo-unavailable'?'Можно отменять только начисления за сегодня':'Не удалось отменить. Попробуй ещё раз';
+                    undo.disabled=false;
+                  }
+                });
+                copy.append(undo);
+              }
               row.append(icon,copy,points);
               list.appendChild(row);
             }
@@ -9664,6 +9686,7 @@
         button.setAttribute('aria-expanded',next?'true':'false');
         dashboard?.classList.toggle('activity-notifications-open',next);
         if(next){
+          void loadActivityJournal({silent:true});
           markActivityItemsRead(activityNotificationItems(),{render:false});
           renderActivityJournalItems(homeDashboardState.activity);
           syncUiPreferencesFromServer({force:true}).then(()=>{
@@ -9823,6 +9846,10 @@
         const activityTab=activityTargetTab(item);if(!activityTab) return;
         const targetItem=activityTargetItem(item);
         setActivityNotificationsOpen(false);
+        if(activityTab==='notes'){
+          if(targetItem)window.RudiNotesCenter?.openNote?.(targetItem);
+          return;
+        }
         if(item?.type==='wishlist'||item?.targetTab==='wishlist'){
           navigateToAppTab('home',{scroll:false});
           void openPartnerWishTarget({id:targetItem.replace(/^partner-wish:/,''),text:String(item?.text||'').replace(/^.*?добавил(?:а)? желание:\s*/u,'')});
@@ -9962,9 +9989,11 @@
 
       async function loadActivityJournal({silent=false}={}){
         if(!currentActor) return null;
+        const actor=currentActor;
         void loadPersonalPushInbox().catch(()=>{});
         try{
           const payload=await activityRequest();
+          if(actor!==currentActor)return null;
           renderActivityJournal(payload);
           return payload;
         }catch(_){

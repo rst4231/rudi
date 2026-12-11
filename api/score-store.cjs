@@ -373,15 +373,31 @@ async function reversePenaltyByDedupeKey(dedupeKey,meta={},options={}) {
 }
 async function reverseScoreByDedupeKey(dedupeKey,meta={},options={}) {
   const key=cleanText(dedupeKey,180);
-  if(!key) return {state:await readScoreState(options),reversedUnits:0};
+  return reverseScoreCredit({key},meta,options);
+}
+function ownUndoEligible(row,actor,today){
+  return row.actor===actor&&row.dateKey===today&&row.kind==='earn'&&row.units>0&&!row.reversedAt&&!/^score:(?:streak:|habit:streak21:)/.test(row.dedupeKey);
+}
+async function reverseOwnTodayScore(actor,rawId,options={}){
+  if(!cleanActor(actor)||typeof rawId!=='string'||!rawId||rawId.length>96)throw Error('score-undo-unavailable');
+  return reverseScoreCredit({actor,id:rawId},{skipStreak:true,label:'Отмена начисления'},options);
+}
+async function reverseScoreCredit({key,actor,id},meta,options){
+  if(!key&&!id) return {state:await readScoreState(options),reversedUnits:0};
   return enqueueMutation(async()=>{
     const state=await readScoreState(options);
-    const index=state.history.findIndex((row)=>row.kind==='earn'&&row.dedupeKey===key&&!row.reversedAt);
+    const now=new Date(options.now||Date.now());
+    if(id){
+      const requested=state.history.find(row=>row.id===id&&row.actor===actor);
+      if(!requested||requested.dateKey!==scoreDateKey(now)||requested.kind!=='earn')throw Error('score-undo-unavailable');
+      if(requested.reversedAt)return {state,reversedUnits:0};
+    }
+    const index=state.history.findIndex(row=>id?row.id===id&&ownUndoEligible(row,actor,scoreDateKey(now)):row.kind==='earn'&&row.dedupeKey===key&&!row.reversedAt);
+    if(id&&index<0)throw Error('score-undo-unavailable');
     if(index<0) return {state,reversedUnits:0};
     const original=state.history[index];
     const units=Math.max(0,normalizeUnits(original.units));
     if(!units) return {state,reversedUnits:0};
-    const now=new Date(options.now||Date.now());
     const next={
       ...state,initialized:true,version:Math.max(0,Number(state.version||0))+1,
       balances:{...state.balances},lifetimeEarned:{...state.lifetimeEarned},
@@ -393,7 +409,7 @@ async function reverseScoreByDedupeKey(dedupeKey,meta={},options={}) {
     next.balances[original.actor]=normalizeUnits(next.balances[original.actor]-units);
     next.lifetimeEarned[original.actor]=Math.max(0,next.lifetimeEarned[original.actor]-units);
     const day=normalizeActorUnits(next.dailyEarned[original.dateKey]);
-    day[original.actor]=Math.max(0,day[original.actor]-units);
+    if(!/^score:(?:habit:streak21:|wishlist-partner:)/.test(original.dedupeKey))day[original.actor]=Math.max(0,day[original.actor]-units);
     next.dailyEarned[original.dateKey]=day;
     if(meta.clearDedupe&&original.dedupeKey) delete next.dedupe[original.dedupeKey];
     const stillActive=next.history.some((row)=>row.actor===original.actor&&row.dateKey===original.dateKey&&row.kind==='earn'&&!row.reversedAt&&!String(row.dedupeKey||'').startsWith('score:streak:'));
@@ -528,7 +544,7 @@ function scoreView(value,options={}) {
         .reduce((sum,row)=>sum+Math.abs(normalizeUnits(row.units)),0);
       return [actor,{weekKey,limit:pointsFromUnits(GIFT_WEEKLY_LIMIT_UNITS),gifted:pointsFromUnits(giftedUnits),remaining:pointsFromUnits(Math.max(0,GIFT_WEEKLY_LIMIT_UNITS-giftedUnits))}];
     })),
-    history:state.history.map((row)=>({...row,points:pointsFromUnits(row.units),requestedPoints:pointsFromUnits(row.requestedUnits)})),
+    history:state.history.map((row)=>({...row,canUndo:ownUndoEligible(row,row.actor,dateKey),points:pointsFromUnits(row.units),requestedPoints:pointsFromUnits(row.requestedUnits)})),
     rewards:REWARDS.map((reward)=>({id:reward.id,label:reward.label,description:reward.description||'',icon:reward.icon,cost:pointsFromUnits(reward.costUnits)})),
     activeRewards:state.redemptions.filter((row)=>row.status==='active').map((row)=>({...row,cost:pointsFromUnits(row.costUnits)})),
     completedRewards:state.redemptions.filter((row)=>row.status==='completed').map((row)=>({...row,cost:pointsFromUnits(row.costUnits)})),
@@ -545,6 +561,6 @@ function resetMutationQueueForTests(){ mutationTail=Promise.resolve(); }
 
 module.exports={
   NAMESPACE,STATE_KEY,TTL_SECONDS,DAILY_LIMIT_UNITS,PRODUCT_DAILY_LIMIT_UNITS,PRODUCT_REPEAT_MS,HISTORY_RETENTION_DAYS,REWARDS,normalizeState,scoreDateKey,pointsFromUnits,
-  readScoreState,writeScoreState,awardScore,DAILY_EXPENSE_SCORE_UNITS,awardProductScore,penalizeScore,reversePenaltyByDedupeKey,reverseScoreByDedupeKey,transferStars,redeemReward,completeReward,scoreView,restoreScoreState,
+  readScoreState,writeScoreState,awardScore,DAILY_EXPENSE_SCORE_UNITS,awardProductScore,penalizeScore,reversePenaltyByDedupeKey,reverseScoreByDedupeKey,reverseOwnTodayScore,transferStars,redeemReward,completeReward,scoreView,restoreScoreState,
   resetMutationQueueForTests,
 };

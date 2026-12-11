@@ -1,0 +1,25 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {awardScore,reverseOwnTodayScore,scoreView,readScoreState}=require('../api/score-store.cjs');
+test('cancel exact own Moscow-today credit once, without touching other awards or spending',async()=>{
+ const options={now:Date.parse('2026-12-11T21:15:00Z'),scoreCache:{async get(){return this.value},async set(k,v){this.value=v}}};
+ const give=(name,n,key,meta={})=>awardScore(name,n,{dedupeKey:key,detail:key,...meta},options);
+ await give('Рустам',10,'yesterday',{occurredAt:'2026-12-11T20:59:59Z'});
+ await give('Рустам',15,'today');
+ await give('Диана',10,'partner');
+ await give('Рустам',50,'score:habit:streak21:bonus',{ignoreDailyLimit:true});
+ await give('Рустам',1000,'score:wishlist-partner:abc',{ignoreDailyLimit:true});
+ const old=scoreView(await readScoreState(options),options);
+ const id=key=>old.history.find(x=>x.dedupeKey===key).id;
+ for(const key of ['yesterday','partner','score:habit:streak21:bonus']) await assert.rejects(reverseOwnTodayScore('Рустам',id(key),options),/score-undo-unavailable/);
+ const [first,second]=await Promise.all([reverseOwnTodayScore('Рустам',id('today'),options),reverseOwnTodayScore('Рустам',id('today'),options)]);
+ assert.equal(first.reversedUnits+second.reversedUnits,15);
+ await reverseOwnTodayScore('Рустам',id('score:wishlist-partner:abc'),options);
+ const view=scoreView(await readScoreState(options),options);
+ assert.equal(view.balances['Рустам'],6);
+ assert.equal(view.balances['Диана'],1);
+ assert.equal(view.today.earned['Рустам'],0);
+ assert.equal(view.history.filter(x=>x.kind==='reverse').length,2);
+ assert.ok(view.history.find(x=>x.id===id('today')).reversedAt);
+ assert.equal((await give('Рустам',15,'today')).awardedUnits,0);
+});

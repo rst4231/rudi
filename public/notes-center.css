@@ -50,3 +50,12 @@ html[data-theme=dark] .notes-check>input[type=checkbox]:not(:checked){background
 /* Shared-note unread badge: same indicator on both shortcuts and Shared tab. */
 body[data-shared-notes-unread="1"] :is(#rudiHomeNotesButton,#dynamicHomeNoteTile .home-note-open,[data-notes-scope="shared"]){position:relative!important;overflow:visible!important}
 body[data-shared-notes-unread="1"] :is(#rudiHomeNotesButton,#dynamicHomeNoteTile .home-note-open,[data-notes-scope="shared"])::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;box-sizing:border-box;border:1.5px solid var(--surface-strong,#fff);border-radius:50%;background:#ef4054;pointer-events:none;z-index:5}
+
+/* Empty note bodies must not reserve a blank line before the photo gallery. */
+.notes-center .notes-detail-head h2{margin-bottom:5px}
+.notes-center .notes-read-preview:empty{display:none}
+.notes-center .notes-detail-head + .notes-read-preview:not(:empty){margin-top:5px;margin-bottom:8px}
+.notes-center .notes-read-preview:empty + .notes-home-images{margin-top:5px}
+.notes-card-like svg{stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.notes-card-like[aria-pressed=true]{color:#cc4162}
+.notes-card-like[aria-pressed=true] svg{fill:currentColor}
