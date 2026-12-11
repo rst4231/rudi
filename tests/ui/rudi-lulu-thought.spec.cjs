@@ -44,7 +44,9 @@ test('recently walked Lulu shows a playful phrase and works with reduced motion'
  await page.emulateMedia({reducedMotion:'reduce'});
  await boot(page,1);
  const bubble=page.locator('.lulu-thought:not([hidden])');
- await expect(bubble).toHaveText(/Когда будем играть\?|Где моя игрушка\?|Почешешь за ушком\?|Может, обнимемся\?|Поиграем в догонялки\?|Кто тут хорошая девочка\?/, {timeout:8000});
+ await expect(bubble).toBeVisible({timeout:8000});
+ await expect(bubble).not.toHaveText('Хочу гулять!');
+ await expect(bubble).not.toHaveText('Скучаю по хозяйке');
  await expect(page.locator('#luluProfileAvatar video')).not.toHaveAttribute('src',/.+/);
 });
 test('thought clears a visible time label below the partner avatar',async({page})=>{

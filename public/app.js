@@ -8875,12 +8875,43 @@
       let luluProfilePage=null,luluProfileTrigger=null,luluProfileTimer=null,luluCareUnmount=null,luluProfileVideoCleanup=null;
       const luluAvatarBindings=new WeakMap();
       const luluAvatarVideoMarkup='<span class="lulu-avatar-video-frame" aria-hidden="true"><video loop muted playsinline preload="none" disablepictureinpicture tabindex="-1"></video></span>';
-      const luluPlayfulThoughts=['Когда будем играть?','Где моя игрушка?','Почешешь за ушком?','Может, обнимемся?','Поиграем в догонялки?','Кто тут хорошая девочка?'];
+      const luluPlayfulThoughts=["Когда будем играть?","Где моя игрушка?","Почешешь за ушком?","Может, обнимемся?","Поиграем в догонялки?","Кто тут хорошая девочка?","А мячик где?","Можно на диван?","Подвинься, я тоже сяду","У меня нос для приключений","Кто-то открыл холодильник?","Я сторожу тапочки","Погладишь мне животик?","Я не сплю, я размышляю","Мы ведь одна стая?","У кого тут вкусняшка?","Я за тобой хвостиком","Мне нужна порция обнимашек","Как насчёт перетягивания?","Кажется, я слышу пакетик","Мой мячик сам укатился","Оставь мне уголок пледа","А ты заметил мои ушки?","О, а это мне?"];
+      const luluSeenPlayfulThoughts=new Set();
+      function pickLuluPlayfulThought(last,random=Math.random){
+        let candidates=luluPlayfulThoughts.filter(line=>!luluSeenPlayfulThoughts.has(line));
+        if(!candidates.length){
+          luluSeenPlayfulThoughts.clear();
+          candidates=luluPlayfulThoughts.filter(line=>line!==last);
+        }
+        return candidates[Math.floor(random()*candidates.length)];
+      }
+
+      function luluThoughtsQuietHours(now=new Date()){
+        const hour=Number(getMoscowParts(now).hour)%24;
+        return hour>=23||hour<6;
+      }
+      let luluThoughtHoursTimer=0;
+      function scheduleLuluThoughtHours(){
+        clearTimeout(luluThoughtHoursTimer);
+        luluThoughtHoursTimer=0;
+        if(document.hidden)return;
+        const now=new Date(),parts=getMoscowParts(now);
+        const hour=Number(parts.hour)%24;
+        const elapsed=(hour*3600+Number(parts.minute)*60+Number(parts.second))*1000+now.getMilliseconds();
+        const boundary=(hour<6?6:hour<23?23:30)*3600000;
+        luluThoughtHoursTimer=setTimeout(()=>{
+          window.dispatchEvent(new Event('rudi:lulu-thought-hours'));
+          scheduleLuluThoughtHours();
+        },Math.max(1,boundary-elapsed));
+      }
+      scheduleLuluThoughtHours();
+      document.addEventListener('visibilitychange',scheduleLuluThoughtHours);
+
       function bindLuluThought(host,profile,eligible){
         const bubble=document.createElement('span');
         bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
         (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
-        let timer=0,showing=false,last='',listen=false,missedOn='';
+        let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity;
         const viewport=window.visualViewport;
         const personTiles=profile?[]:[...document.querySelectorAll('#homeRustamTile,#homeDianaTile')];
         const timeWatch=personTiles.length?new MutationObserver(()=>position()):null;
@@ -8938,13 +8969,14 @@
           const workDay=homeDashboardState.workDay,today=todayState().key;
           const missesDiana=workDay?.date===today&&dianaWorkingNow(workDay);
           const missing='Скучаю по хозяйке';
-          const pool=missesDiana?[...luluPlayfulThoughts,missing]:luluPlayfulThoughts;
-          const free=pool.filter(line=>line!==last);
-          const phrase=overdue&&last!=='Хочу гулять!'?'Хочу гулять!':
-            missesDiana&&missedOn!==today?missing:free[Math.floor(Math.random()*free.length)];
+          const walkPrompt=overdue&&Date.now()-lastWalkPrompt>=15*60*1000;
+          const phrase=walkPrompt?'Хочу гулять!':
+            missesDiana&&missedOn!==today?missing:pickLuluPlayfulThought(last);
           bubble.textContent=phrase;showing=true;position();
           if(bubble.hidden){showing=false;after(randomDelay(1800,3400));return;}
           if(phrase===missing)missedOn=today;
+          else if(phrase==='Хочу гулять!')lastWalkPrompt=Date.now();
+          else luluSeenPlayfulThoughts.add(phrase);
           last=phrase;track(true);after(4900);
         }
         function stop(){
@@ -8968,7 +9000,7 @@
           (profile?document.body.classList.contains('lulu-profile-open'):
             document.body.dataset.appTab==='home'&&!document.body.matches('.lulu-profile-open,.notes-center-open,.partner-profile-open,.rudi-modal-open'));
         const eligible=()=>visible()&&!motion?.matches;
-        const thought=bindLuluThought(host,profile,()=>visible()&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
+        const thought=bindLuluThought(host,profile,()=>visible()&&!luluThoughtsQuietHours()&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
         function sync(){
           thought.sync();
           if(!eligible()||failed){
@@ -8994,10 +9026,11 @@
         const bodyWatch=new MutationObserver(sync);
         bodyWatch.observe(document.body,{attributes:true,attributeFilter:['class','data-app-tab']});
         document.addEventListener('visibilitychange',sync);
+        window.addEventListener('rudi:lulu-thought-hours',sync);
         motion?.addEventListener?.('change',sync);
         const cleanup=()=>{
           closed=true;intersection?.disconnect();bodyWatch.disconnect();
-          document.removeEventListener('visibilitychange',sync);motion?.removeEventListener?.('change',sync);
+          document.removeEventListener('visibilitychange',sync);window.removeEventListener('rudi:lulu-thought-hours',sync);motion?.removeEventListener?.('change',sync);
           thought.destroy();video.pause();luluAvatarBindings.delete(video);
         };
         luluAvatarBindings.set(video,cleanup);

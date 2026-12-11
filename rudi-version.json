@@ -1,15 +1,17 @@
 {
-  "current": "v5.41",
-  "versionBranch": "release/rudi-avatars-monthly-v5-41-20261211",
+  "current": "v5.42",
+  "versionBranch": "release/rudi-lulu-night-v5-42-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.40",
+  "basedOnProduction": "v5.41",
   "notes": [
-    "Проверяем фото Telegram раз в месяц и не убираем аватарку при отсутствии фото."
+    "Облачка мыслей Лулу скрываются с 23:00 до 06:00 по Москве.",
+    "24 обычные фразы без повторов до конца цикла; напоминания о прогулке не чаще раза в 15 минут на каждом экране."
   ],
   "changes": [
-    "Keep last successful profile photos and use a private fallback for Diana when Telegram does not supply an image."
+    "Suppress Lulu thought bubbles during Moscow quiet hours without changing avatar playback or walk history.",
+    "Rotate playful thoughts without replacement and cap repeated walk prompts."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
