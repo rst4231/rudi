@@ -12884,8 +12884,8 @@
         return true;
       }
 
-      const PROFILE_CACHE_KEY='rudi-profile-cache-v1';
-      const PROFILE_CACHE_REFRESH_MS=24*60*60*1000;
+      const PROFILE_CACHE_KEY='rudi-profile-cache-v2';
+      const PROFILE_CACHE_REFRESH_MS=10*60*1000;
 
       function readProfileCache(actor=currentActor){
         try{
@@ -12911,6 +12911,45 @@
         const updatedAt=Number(cached?.updatedAt||0);
         return !updatedAt||Date.now()-updatedAt>PROFILE_CACHE_REFRESH_MS;
       }
+
+      function knownTelegramProfilePhotos(cached){
+        const key=profile=>profile?.photoDataUrl?profile.photoKey||'':'';
+        return {self:key(cached?.selfProfile),partner:key(cached?.partnerProfile)};
+      }
+      function mergeTelegramProfile(profile,cached){
+        if(!profile?.photoKey)return cached||profile||null;
+        if(!profile.photoUnchanged)return profile;
+        return cached?.photoKey===profile.photoKey&&cached.photoDataUrl
+          ?{name:profile.name,photoKey:profile.photoKey,photoDataUrl:cached.photoDataUrl}
+          :null;
+      }
+      function mergeAndApplyTelegramProfiles(payload,cached){
+        const selfProfile=mergeTelegramProfile(payload.selfProfile,cached?.selfProfile);
+        const partnerProfile=mergeTelegramProfile(payload.partnerProfile,cached?.partnerProfile);
+        if(!selfProfile&&!partnerProfile)return;
+        applyTelegramProfiles(selfProfile,partnerProfile);
+        writeProfileCache(selfProfile,partnerProfile);
+      }
+      let telegramProfileSync=null,telegramProfileBootstrapPending=false;
+      function refreshVisibleTelegramProfiles(){
+        if(!appAccessReady||document.hidden||!document.body.classList.contains('auth-ok')||!currentActor||
+          navigator.onLine===false||window.rudiHomeOffline?.isOffline?.()||telegramProfileSync||telegramProfileBootstrapPending)return;
+        const actor=currentActor,cached=readProfileCache();
+        if(!profileCacheNeedsRefresh(cached))return;
+        telegramProfileSync=fetchWithTimeout('/api/partner-message?rudiAction=telegram-profiles',{
+          method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+          body:JSON.stringify({initData:telegramInitData(),knownProfilePhotos:knownTelegramProfilePhotos(cached)})
+        },8000).then(async response=>{
+          if(!response.ok)return;
+          const data=await response.json();
+          if(data.ok&&actor===currentActor&&data.actor===actor&&document.body.classList.contains('auth-ok')){
+            mergeAndApplyTelegramProfiles(data,cached);
+          }
+        }).catch(()=>{}).finally(()=>{telegramProfileSync=null});
+      }
+      setInterval(refreshVisibleTelegramProfiles,60*1000);
+      window.addEventListener('focus',refreshVisibleTelegramProfiles);
+      document.addEventListener('visibilitychange',refreshVisibleTelegramProfiles);
 
       function applyCachedTelegramProfiles(){
         const cached=readProfileCache();
@@ -13231,6 +13270,7 @@
               backupToken,
               ticktickHandoff:ticktickHandoffToken,
               includeProfiles,
+              knownProfilePhotos:knownTelegramProfilePhotos(cachedProfiles),
               includeHome
             }),
             cache:'no-store'
@@ -13251,10 +13291,7 @@
             }
           }
           if(payload.selfProfile||payload.partnerProfile){
-            const selfProfile=payload.selfProfile||cachedProfiles?.selfProfile||null;
-            const partnerProfile=payload.partnerProfile||cachedProfiles?.partnerProfile||null;
-            applyTelegramProfiles(selfProfile,partnerProfile);
-            writeProfileCache(selfProfile,partnerProfile);
+            mergeAndApplyTelegramProfiles(payload,cachedProfiles);
           }
           const bootstrapUiStillCurrent=uiPreferencesMutationRevision===requestMutationRevision&&!uiPreferencesDirty&&!uiPreferencesLocalSettling();
           const appliedRemoteUi=bootstrapUiStillCurrent?applyRemoteUiPreferences(payload.uiPreferences):false;
@@ -13361,10 +13398,11 @@
         if(isProtectedIphoneAccount())await ensureIphonePinAccess();
         appAccessReady=true;
         showAuthenticatedApp();
+        telegramProfileBootstrapPending=true;
         appBootstrapPromise=loadAppBootstrap().catch(error=>{
           console.warn('RUDI_APP_BOOTSTRAP_BACKGROUND_WARN',String(error?.message||error));
           return null;
-        });
+        }).finally(()=>{telegramProfileBootstrapPending=false});
         return true;
       }
 
@@ -13431,6 +13469,21 @@
         return (parts.length?parts.map(part=>part.charAt(0)).join(''):fallback).slice(0,2).toUpperCase();
       }
 
+      function syncProfileImage(holder,image,photo,alt){
+        if(!holder||!image)return;
+        if(image.alt!==alt)image.alt=alt;
+        if(!photo){
+          if(image.hasAttribute('src'))image.removeAttribute('src');
+          holder.classList.remove('has-photo');
+          return;
+        }
+        if(image.getAttribute('src')===photo)return;
+        image.onload=()=>holder.classList.toggle('has-photo',image.naturalWidth>0);
+        image.onerror=()=>holder.classList.remove('has-photo');
+        image.src=photo;
+        if(image.complete&&image.naturalWidth>0)holder.classList.add('has-photo');
+      }
+
       function applyAvatarProfile(holder,profile,actor){
         if(!holder) return;
         const image=holder.querySelector('img');
@@ -13438,17 +13491,7 @@
         const name=String(profile?.name||actor).trim().split(/\s+/)[0]||actor;
         if(initial) initial.textContent=name.charAt(0).toUpperCase();
         const photo=String(profile?.photoDataUrl||'').trim();
-        if(image){
-          image.alt='Фото профиля '+name;
-          if(photo){
-            image.src=photo;
-            image.addEventListener('load',()=>holder.classList.add('has-photo'),{once:true});
-            image.addEventListener('error',()=>holder.classList.remove('has-photo'),{once:true});
-          }else{
-            image.removeAttribute('src');
-            holder.classList.remove('has-photo');
-          }
-        }
+        syncProfileImage(holder,image,photo,'Фото профиля '+name);
       }
 
 
@@ -13491,13 +13534,8 @@
       }
 
       function applyTelegramProfiles(selfProfile,partnerProfile){
-        const selfRudiPhoto=currentActor==='Диана'&&selfProfile?.rudiAvatar===true?String(selfProfile.photoDataUrl||''):'';
-        if((selfRudiPhoto||!avatar.classList.contains('has-photo'))&&selfProfile?.photoDataUrl){
-          avatarImage.src=String(selfProfile.photoDataUrl);
-          avatarImage.alt='Фото профиля '+(displayName.textContent||'Telegram');
-          avatarImage.addEventListener('load',()=>avatar.classList.add('has-photo'),{once:true});
-          avatarImage.addEventListener('error',()=>avatar.classList.remove('has-photo'),{once:true});
-        }
+        const selfPhoto=String(selfProfile?.photoKey?selfProfile.photoDataUrl||'':selfProfile?.photoDataUrl||user?.photo_url||'').trim();
+        syncProfileImage(avatar,avatarImage,selfPhoto,'Фото профиля '+(displayName.textContent||'Telegram'));
 
         const canonicalPartnerName=currentActor==='Рустам'?'Диана':currentActor==='Диана'?'Рустам':'';
         const rawPartnerName=canonicalPartnerName||String(partnerProfile?.name||'').trim()||'Партнёр';
@@ -13513,22 +13551,11 @@
         if(label) label.textContent=partnerName;
         if(headerName) headerName.textContent=partnerName;
         if(initial) initial.textContent=initialsForName(partnerName,'П');
-        if(image&&holder){
-          image.alt='Фото профиля '+partnerName;
-          const photo=String(partnerProfile?.photoDataUrl||'').trim();
-          if(photo){
-            image.src=photo;
-            image.addEventListener('load',()=>holder.classList.add('has-photo'),{once:true});
-            image.addEventListener('error',()=>holder.classList.remove('has-photo'),{once:true});
-          }else{
-            image.removeAttribute('src');
-            holder.classList.remove('has-photo');
-          }
-        }
+        syncProfileImage(holder,image,String(partnerProfile?.photoDataUrl||'').trim(),'Фото профиля '+partnerName);
 
         const selfForWishlist={
           name:firstName||currentActor,
-          photoDataUrl:String(selfRudiPhoto||user?.photo_url||selfProfile?.photoDataUrl||'').trim()
+          photoDataUrl:selfPhoto
         };
         const rustamProfile=currentActor==='Рустам'?selfForWishlist:partnerProfile;
         const dianaProfile=currentActor==='Диана'?selfForWishlist:partnerProfile;

@@ -1,17 +1,15 @@
 {
-  "current": "v5.39",
-  "versionBranch": "release/rudi-lulu-shift-v5-39-20261211",
+  "current": "v5.40",
+  "versionBranch": "release/rudi-telegram-avatars-v5-40-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.38",
+  "basedOnProduction": "v5.39",
   "notes": [
-    "Лулу скучает по хозяйке во время рабочей смены Дианы.",
-    "Обновлено фото Дианы в RUDI."
+    "Обе аватарки синхронизируются с Telegram только при смене фото."
   ],
   "changes": [
-    "Use the existing work schedule for Lulu thoughts.",
-    "Return the private Diana avatar from authenticated bootstrap only."
+    "Check Telegram avatar versions on open and while visible; reuse unchanged photos."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

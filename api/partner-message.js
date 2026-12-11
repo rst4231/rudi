@@ -1145,14 +1145,13 @@ async function sendMoodNotificationToPartner(actor, mood, options = {}) {
   }
 }
 
-const TELEGRAM_PROFILE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const TELEGRAM_PROFILE_CACHE_TTL_MS = 10 * 60 * 1000;
 const telegramProfileMemoryCache = new Map();
 
 function cachedTelegramProfile(userId, now = Date.now()) {
   const id = Number(userId);
   const row = telegramProfileMemoryCache.get(id);
   if (!row || Number(row.expiresAt || 0) <= Number(now)) {
-    if (row) telegramProfileMemoryCache.delete(id);
     return null;
   }
   return row.profile || null;
@@ -1204,11 +1203,9 @@ async function telegramPhotoDataUrl(fileId, options = {}) {
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
-function rudiProfileWithAvatar(profile, actor, env) {
-  if (!profile || actor !== 'Диана') return profile;
-  const data = String(env?.RUDI_DIANA_PROFILE_AVATAR_B64 || '').trim();
-  if (data.length < 16 || data.length > 32768 || !data.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return profile;
-  return { ...profile, photoDataUrl: 'data:image/jpeg;base64,' + data, rudiAvatar: true };
+function telegramProfileDelta(profile, knownKey) {
+  if (!profile || !profile.photoDataUrl || profile.photoKey !== knownKey) return profile;
+  return { name: profile.name, photoKey: profile.photoKey, photoUnchanged: true };
 }
 
 async function readTelegramProfile(userId, fallbackName, options = {}) {
@@ -1227,21 +1224,27 @@ async function readTelegramProfile(userId, fallbackName, options = {}) {
       || 'Партнёр';
 
     let fileId = String(chat?.photo?.small_file_id || '').trim();
+    let unique = String(chat?.photo?.small_file_unique_id || '').trim();
     if (!fileId) {
-      const photos = await telegramBotCall('getUserProfilePhotos', { user_id: id, offset: 0, limit: 1 }, options)
-        .catch(() => null);
+      const photos = await telegramBotCall('getUserProfilePhotos', { user_id: id, offset: 0, limit: 1 }, options);
       const firstSet = Array.isArray(photos?.photos) ? photos.photos[0] : null;
       if (Array.isArray(firstSet) && firstSet.length) {
         fileId = String(firstSet[0]?.file_id || '').trim();
+        unique = String(firstSet[0]?.file_unique_id || '').trim();
+      } else if (photos?.total_count !== 0 || !Array.isArray(photos?.photos)) {
+        throw new Error('telegram-profile-photo-unavailable');
       }
     }
 
+    const photoKey = fileId ? crypto.createHash('sha256').update(unique || fileId).digest('hex').slice(0,32) : 'none';
+    const previous = telegramProfileMemoryCache.get(id)?.profile;
     const photoDataUrl = fileId
-      ? await telegramPhotoDataUrl(fileId, options).catch(() => '')
+      ? (previous?.photoKey === photoKey && previous.photoDataUrl ? previous.photoDataUrl : await telegramPhotoDataUrl(fileId, options))
       : '';
-    return cacheTelegramProfile(id, { name, photoDataUrl }, now);
+    if (fileId && !photoDataUrl) return previous || fallback;
+    return cacheTelegramProfile(id, { name, photoDataUrl, photoKey }, now);
   } catch (_) {
-    return cachedTelegramProfile(id, now) || fallback;
+    return telegramProfileMemoryCache.get(id)?.profile || fallback;
   }
 }
 
@@ -3713,6 +3716,26 @@ async function handleRudiAction(req, res, action, options = {}) {
     }
   }
 
+  if (action === 'telegram-profiles') {
+    if (req.method !== 'POST') return res.status(405).json({ ok:false, error:'method-not-allowed' });
+    try {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+      const { actor, user } = authorizeRequest(req, body.initData, options);
+      const recipients = correctRecipientsForSession(await readRecipients(options).catch(() => null), actor, user?.id);
+      const partnerActor = actor === 'Рустам' ? 'Диана' : 'Рустам';
+      const [selfProfile, partnerProfile] = await Promise.all([
+        readTelegramProfile(Number(user?.id) || Number(recipients?.[actor]) || 0, actor, options),
+        readTelegramProfile(recipientFor(actor, recipients), partnerActor, options),
+      ]);
+      return res.status(200).json({ ok:true, actor,
+        selfProfile:telegramProfileDelta(selfProfile, body.knownProfilePhotos?.self),
+        partnerProfile:telegramProfileDelta(partnerProfile, body.knownProfilePhotos?.partner),
+      });
+    } catch (error) {
+      return res.status(statusForError(error)).json({ ok:false, error:String(error?.message || error) });
+    }
+  }
+
   if (action === 'app-bootstrap') {
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'method-not-allowed' });
     try {
@@ -3790,8 +3813,8 @@ async function handleRudiAction(req, res, action, options = {}) {
       const response = res.status(200).json({
         ok: true,
         actor,
-        ...(selfProfile ? { selfProfile: rudiProfileWithAvatar(selfProfile, actor, options.env || process.env) } : {}),
-        ...(partnerProfile ? { partnerProfile: rudiProfileWithAvatar(partnerProfile, partnerActor, options.env || process.env) } : {}),
+        ...(selfProfile ? { selfProfile: telegramProfileDelta(selfProfile, body.knownProfilePhotos?.self) } : {}),
+        ...(partnerProfile ? { partnerProfile: telegramProfileDelta(partnerProfile, body.knownProfilePhotos?.partner) } : {}),
         holidayHighlights: holidays?.items || [],
         uiPreferences: effectiveUiPreferences || null,
         partnerUiPreferences: partnerUiPreferences?.initialized ? partnerUiPreferences : null,

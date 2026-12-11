@@ -161,8 +161,8 @@ test('system theme follows device outside Telegram and updates live', () => {
 test('browser session resolves its own Telegram profile from saved recipient id', () => {
   assert.match(partner,/const selfId = Number\(user\?\.id\) \|\| Number\(recipients\?\.\[actor\]\) \|\| 0/);
   assert.match(partner,/readTelegramProfile\(selfId, actor, options\)/);
-  assert.match(app,/const selfProfile=payload\.selfProfile\|\|cachedProfiles\?\.selfProfile\|\|null/);
-  assert.match(app,/const partnerProfile=payload\.partnerProfile\|\|cachedProfiles\?\.partnerProfile\|\|null/);
+  assert.match(app,/const selfProfile=mergeTelegramProfile\(payload\.selfProfile,cached\?\.selfProfile\)/);
+  assert.match(app,/const partnerProfile=mergeTelegramProfile\(payload\.partnerProfile,cached\?\.partnerProfile\)/);
   assert.match(app,/applyTelegramProfiles\(selfProfile,partnerProfile\)/);
   assert.match(app,/selfProfile\?\.photoDataUrl/);
 });
@@ -194,8 +194,8 @@ test('home screen icon and detailed car header use the current supplied assets',
 
 
 test('profile photos are reused locally and Telegram profile fetches are skipped on fresh bootstrap cache', () => {
-  assert.match(app,/const PROFILE_CACHE_KEY='rudi-profile-cache-v1'/);
-  assert.match(app,/const PROFILE_CACHE_REFRESH_MS=24\*60\*60\*1000/);
+  assert.match(app,/const PROFILE_CACHE_KEY='rudi-profile-cache-v2'/);
+  assert.match(app,/const PROFILE_CACHE_REFRESH_MS=10\*60\*1000/);
   assert.match(app,/applySessionIdentity\(\);\s*applyCachedTelegramProfiles\(\);/);
   assert.match(app,/const includeProfiles=profileCacheNeedsRefresh\(cachedProfiles\)/);
   assert.match(app,/ticktickHandoff:ticktickHandoffToken,\s*includeProfiles/);
