@@ -1,15 +1,15 @@
 {
-  "current": "v5.49",
-  "versionBranch": "release/rudi-lulu-shared-calendar-jokes-v5-49-20261211",
+  "current": "v5.50",
+  "versionBranch": "release/rudi-lulu-home-cadence-v5-50-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.48",
+  "basedOnProduction": "v5.49",
   "notes": [
-    "Лулу иногда шутит про бытовые дела на сегодня в совместном календаре."
+    "На главной фразы Лулу меняются раз в 60–90 секунд."
   ],
   "changes": [
-    "Use already loaded shared agenda items to select household jokes without showing private events or copied task titles."
+    "Preserve the current home bubble and rotation deadline when briefly leaving home. Profile timing is unchanged."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

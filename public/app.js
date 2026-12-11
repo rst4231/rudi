@@ -9034,6 +9034,7 @@
       scheduleLuluThoughtHours();
       document.addEventListener('visibilitychange',scheduleLuluThoughtHours);
 
+      let luluHomeThoughtCadence=null;
       function bindLuluThought(host,profile,eligible){
         const bubble=document.createElement('span');
         bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
@@ -9104,14 +9105,24 @@
             walkJokeCooldown=Math.max(0,walkJokeCooldown-1);
             wellnessCooldown=Math.max(0,wellnessCooldown-1);
           }
-          last=phrase;track(true);after(profile?4900:randomDelay(12000,19000));
+          last=phrase;track(true);
+          if(profile){after(4900);return;}
+          const delay=randomDelay(60000,90000);
+          luluHomeThoughtCadence={actor:currentActor,day:today,phrase,nextAt:Date.now()+delay};
+          after(delay);
         }
         function stop(){
           clearTimeout(timer);timer=0;showing=false;bubble.hidden=true;track(false);
         }
         return {sync(){
           if(!eligible())stop();
-          else if(!timer&&!showing)after(profile?randomDelay(1300,2600):randomDelay(260,540));
+          else if(!timer&&!showing){
+            const saved=profile?null:luluHomeThoughtCadence;
+            const remaining=saved?saved.nextAt-Date.now():0;
+            if(remaining>0&&saved.actor===currentActor&&saved.day===todayState().key){
+              last=saved.phrase;bubble.textContent=last;showing=true;position();track(true);after(remaining);
+            }else after(profile?randomDelay(1300,2600):randomDelay(260,540));
+          }
           else if(showing)position();
         },destroy(){stop();bubble.remove();}};
       }
