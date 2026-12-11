@@ -9009,8 +9009,15 @@
         return luluSharedTaskThoughts(tasks,today);
       }
 
+      const luluMoscowClock=new Intl.DateTimeFormat('en-GB',{
+        timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+      });
+      function luluMoscowClockParts(date){
+        return Object.fromEntries(luluMoscowClock.formatToParts(date)
+          .filter(part=>part.type!=='literal').map(part=>[part.type,Number(part.value)]));
+      }
       function luluThoughtsQuietHours(now=new Date()){
-        const hour=Number(getMoscowParts(now).hour)%24;
+        const {hour}=luluMoscowClockParts(now);
         return hour>=22||hour<5;
       }
       function luluAvatarVideoSource(now=new Date()){
@@ -9021,9 +9028,8 @@
         clearTimeout(luluThoughtHoursTimer);
         luluThoughtHoursTimer=0;
         if(document.hidden)return;
-        const now=new Date(),parts=getMoscowParts(now);
-        const hour=Number(parts.hour)%24;
-        const elapsed=(hour*3600+Number(parts.minute)*60+Number(parts.second))*1000+now.getMilliseconds();
+        const now=new Date(),{hour,minute,second}=luluMoscowClockParts(now);
+        const elapsed=(hour*3600+minute*60+second)*1000+now.getMilliseconds();
         const boundary=(hour<5?5:hour<22?22:29)*3600000;
         luluThoughtHoursTimer=setTimeout(()=>{
           window.dispatchEvent(new Event('rudi:lulu-thought-hours'));

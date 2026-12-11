@@ -1,15 +1,15 @@
 {
-  "current": "v5.55",
-  "versionBranch": "release/rudi-lulu-bedtime-22-v5-55-20261211",
+  "current": "v5.56",
+  "versionBranch": "release/rudi-lulu-real-clock-v5-56-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.54",
+  "basedOnProduction": "v5.55",
   "notes": [
-    "С 22:00 до 05:00 по Москве Лулу спит, а её баблы не показываются."
+    "Исправлено ночное переключение видео и баблов Лулу."
   ],
   "changes": [
-    "Use the same 22:00–05:00 Moscow window for the sleeping clip and thought bubbles."
+    "Read proper Moscow clock components in Lulu scheduling instead of the date-only helper. Regression test uses source time helpers, including the reported time."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

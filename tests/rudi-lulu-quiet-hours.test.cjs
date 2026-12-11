@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const app=fs.readFileSync('public/app.js','utf8');
 const range=app.slice(app.indexOf('      const luluPlayfulThoughts='),app.indexOf('      function bindLuluThought('));
-const create=new Function('getMoscowParts','document','window','setTimeout','clearTimeout','Event','Date',range+'\nreturn {luluThoughtsQuietHours,pickLuluPlayfulThought,luluSeenPlayfulThoughts,pickLuluWalkThought,recordLuluWalkThought,luluAvatarVideoSource,luluWellnessThoughts,createLuluDailyLedger,luluSharedTaskThoughts};');
+const dateHelper=app.slice(app.indexOf('      function getMoscowParts('),app.indexOf('      function todayState('));
+const create=new Function('TZ','document','window','setTimeout','clearTimeout','Event','Date',dateHelper+range+'\nreturn {luluThoughtsQuietHours,pickLuluPlayfulThought,luluSeenPlayfulThoughts,pickLuluWalkThought,recordLuluWalkThought,luluAvatarVideoSource,luluWellnessThoughts,createLuluDailyLedger,luluSharedTaskThoughts};');
 function at(time){
  let now=new Date(time); let queued=null,events=0;
- const parts=d=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
  const current=class extends Date{constructor(){super(+now);}};
- const api=create(parts,{hidden:false,addEventListener(){}},{dispatchEvent(){events++;}},(fn,delay)=>{queued={fn,delay};return 1},()=>{},class{},current);
+ const api=create('Europe/Moscow',{hidden:false,addEventListener(){}},{dispatchEvent(){events++;}},(fn,delay)=>{queued={fn,delay};return 1},()=>{},class{},current);
  return {api,get delay(){return queued.delay},get events(){return events},advance(time){now=new Date(time);queued.fn();}};
 }
 test('Lulu sleeps and hides all thoughts from 22:00 to 05:00 Moscow',()=>{
@@ -21,6 +21,10 @@ test('Lulu sleeps and hides all thoughts from 22:00 to 05:00 Moscow',()=>{
  assert.equal(clock.api.luluThoughtsQuietHours(),true);
  assert.equal(clock.api.luluAvatarVideoSource(),'/lulu-sleep-546.mp4');
  assert.equal(clock.delay,7*3600000);
+ const atReport=at('2026-12-11T19:42:39Z');
+ assert.equal(atReport.api.luluThoughtsQuietHours(),true);
+ assert.equal(atReport.api.luluAvatarVideoSource(),'/lulu-sleep-546.mp4');
+ assert.equal(atReport.delay,(6*3600+17*60+21)*1000);
  const overnight=at('2026-12-11T22:30:00Z');
  assert.equal(overnight.api.luluThoughtsQuietHours(),true);
  assert.equal(overnight.delay,3.5*3600000);
