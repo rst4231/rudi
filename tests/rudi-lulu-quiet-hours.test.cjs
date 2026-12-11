@@ -26,14 +26,14 @@ test('quiet hours start exactly at 23:00 Moscow and end at 06:00, even without r
  assert.equal(clock.delay,17*3600000);
  assert.match(app,/bindLuluThought\(host,profile,\(\)=>visible\(\)&&!luluThoughtsQuietHours\(\)/);
 });
-test('all twenty-four playful lines rotate before repetition',()=>{
+test('all thirty-six playful lines rotate before repetition',()=>{
  const {api}=at('2026-12-11T12:00:00Z');
  let last='';
- for(let i=0;i<24;i++){
+ for(let i=0;i<36;i++){
    const line=api.pickLuluPlayfulThought(last,()=>0);
    assert.ok(line);assert.ok(!api.luluSeenPlayfulThoughts.has(line));
    api.luluSeenPlayfulThoughts.add(line);last=line;
  }
- assert.equal(api.luluSeenPlayfulThoughts.size,24);
+ assert.equal(api.luluSeenPlayfulThoughts.size,36);
  assert.notEqual(api.pickLuluPlayfulThought(last,()=>0),last);
 });

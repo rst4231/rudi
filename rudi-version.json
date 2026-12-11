@@ -1,17 +1,15 @@
 {
-  "current": "v5.42",
-  "versionBranch": "release/rudi-lulu-night-v5-42-20261211",
+  "current": "v5.43",
+  "versionBranch": "release/rudi-lulu-humor-v5-43-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.41",
+  "basedOnProduction": "v5.42",
   "notes": [
-    "Облачка мыслей Лулу скрываются с 23:00 до 06:00 по Москве.",
-    "24 обычные фразы без повторов до конца цикла; напоминания о прогулке не чаще раза в 15 минут на каждом экране."
+    "36 фраз Лулу, в том числе короткие оригинальные шутки."
   ],
   "changes": [
-    "Suppress Lulu thought bubbles during Moscow quiet hours without changing avatar playback or walk history.",
-    "Rotate playful thoughts without replacement and cap repeated walk prompts."
+    "Add dry humor to Lulu’s rotating daytime thoughts."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
