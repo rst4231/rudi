@@ -80,3 +80,16 @@ test('foreground remains inside the compact card on a narrow phone',async({page}
     await page.screenshot({path:process.env.RUDI_SANTA_NARROW_SCREENSHOT});
   }
 });
+test('each completed run moves Santa to another visible card',async({page})=>{
+  const lane=await openHome(page);
+  await expect(lane).toHaveAttribute('data-santa-route','homeDashboard');
+  const runner=lane.locator('.rudi-santa-runner');
+  const original=await lane.boundingBox();
+  await runner.evaluate(node=>node.dispatchEvent(new AnimationEvent('animationiteration',{bubbles:true,animationName:'rudiSantaRun'})));
+  await expect(lane).toHaveAttribute('data-santa-route','homeRustamTile');
+  const next=await lane.boundingBox();
+  expect(next.y).toBeGreaterThan(original.y+40);
+  await page.locator('#homeDianaTile').scrollIntoViewIfNeeded();
+  await runner.evaluate(node=>node.dispatchEvent(new AnimationEvent('animationiteration',{bubbles:true,animationName:'rudiSantaRun'})));
+  await expect(lane).not.toHaveAttribute('data-santa-route','homeRustamTile');
+});

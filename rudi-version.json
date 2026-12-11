@@ -1,17 +1,15 @@
 {
-  "current": "v5.31",
-  "versionBranch": "release/rudi-ded-moroz-v5-31-20261211",
+  "current": "v5.32",
+  "versionBranch": "release/rudi-santa-routes-v5-32-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.30",
+  "basedOnProduction": "v5.31",
   "notes": [
-    "Дед Мороз на переднем плане главного экрана до 7 января включительно.",
-    "Шапки на аватарах убраны."
+    "Дед Мороз меняет маршрут между видимыми карточками главного экрана."
   ],
   "changes": [
-    "Run a decorative Santa in a foreground layer without resizing the home cards.",
-    "Remove Santa hats from the two home profile avatars."
+    "Cycle the foreground Santa across visible Home cards after every run."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
