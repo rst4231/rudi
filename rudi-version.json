@@ -1,15 +1,15 @@
 {
-  "current": "v5.53",
-  "versionBranch": "release/rudi-gamepad-header-v5-53-20261211",
+  "current": "v5.54",
+  "versionBranch": "release/rudi-games-tiles-only-v5-54-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.52",
+  "basedOnProduction": "v5.53",
   "notes": [
-    "В игровом блоке ровная иконка геймпада и заголовок «Игры» без надписи «Мини-аркада»."
+    "На главной в игровом блоке остались только плитки игр."
   ],
   "changes": [
-    "Use a level, symmetrical controller outline and simplify the games header."
+    "Remove the decorative controller and visible games heading while preserving the accessible label, tiles, and notifications."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

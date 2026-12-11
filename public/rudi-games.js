@@ -195,7 +195,6 @@ function ensurePage(){
  },{passive:true});
 }
 const homeArcadeIcons={
-  controller:'<path d="M37 24H83C96 24 103 34 106 47L112 68C116 82 101 89 92 79L80 66H40L28 79C19 89 4 82 8 68L14 47C17 34 24 24 37 24Z" fill="#26234F" stroke="#F7F1FF" stroke-width="4" stroke-linejoin="round"/><path d="M38 37V55M29 46H47" stroke="#C9B6FF" stroke-width="6" stroke-linecap="round"/><circle cx="82" cy="36" r="3.6" fill="#FFE090"/><circle cx="92" cy="46" r="3.6" fill="#FF89C2"/><circle cx="82" cy="56" r="3.6" fill="#BDA9FF"/><circle cx="72" cy="46" r="3.6" fill="#84DBEF"/><path d="M54 55H66" stroke="#DED0F8" stroke-width="3" stroke-linecap="round"/>',
   memory:'<path d="M27 27l35-10 14 56-35 9z" fill="#521FA1" stroke="#DBCAFF" stroke-width="3" stroke-linejoin="round"/><rect x="48" y="21" width="43" height="62" rx="8" fill="#FFF6FC"/><path d="M69 34l11 15-11 15-11-15z" fill="#9852E7"/><path d="M54 72h9m11-44h9" stroke="#D39AF0" stroke-width="3" stroke-linecap="round"/><path d="M21 19v12m-6-6h12m75 41v14m-7-7h14" stroke="#FFF1FA" stroke-width="3" stroke-linecap="round"/>',
   thinking:'<path d="M36 21l26 7v25l-26-7z" fill="#F6AA4C"/><path d="M36 21l23-9 26 7-23 9z" fill="#FFE79D"/><path d="M62 28l23-9v26l-23 8z" fill="#FFE0A3"/><path d="M22 56l26 7v25l-26-7z" fill="#7443BB"/><path d="M22 56l23-9 26 7-23 9z" fill="#DFB0FE"/><path d="M48 63l23-9v25l-23 9z" fill="#AA71E9"/><path d="M69 56l16 5v21l-16-5z" fill="#B9476B"/><path d="M69 56l15-6 16 5-15 6z" fill="#FFBCD7"/><path d="M85 61l15-6v21l-15 6z" fill="#F37CAC"/><path d="M25 20v12m-6-6h12m70-4v12m-6-6h12" stroke="#FFF4CE" stroke-width="3" stroke-linecap="round"/>',
   battle:'<path d="M20 74c10-8 17-8 27 0s17 8 27 0 17-8 27 0m-81 9c10-8 17-8 27 0s17 8 27 0 17-8 27 0" fill="none" stroke="#67E2EF" stroke-width="3" stroke-linecap="round"/><path d="M23 56h73l-11 14H35z" fill="#F0FBFF"/><path d="M41 56V45h30v11m-20-11V34h12v11m-6-11V20m0 1h16l-5 5 5 5H57" fill="#A2D7FF" stroke="#A2D7FF" stroke-width="3" stroke-linejoin="round"/><path d="M40 62h7m8 0h7m8 0h7" stroke="#275386" stroke-width="3" stroke-linecap="round"/><path d="M83 47h11m-6-5v10" stroke="#E1FAFF" stroke-width="2.5" stroke-linecap="round"/>'
@@ -210,8 +209,7 @@ function syncHomeBlock(){
  if(!card){
   card=document.createElement('section');card.id='rudiHomeGamesBlock';card.className='rudi-home-game-block';
   card.dataset.appTabSection='home';card.setAttribute('aria-label','Игры');
-  card.innerHTML='<header class="rudi-arcade-head"><h2>Игры</h2><div class="rudi-arcade-controller">'+homeArcadeIcon('controller')+'</div></header>'+
-   '<div class="rudi-home-game-grid"><button type="button" data-home-game="memory"><span class="rudi-game-icon memory">'+homeArcadeIcon('memory')+'</span><strong>Память</strong></button>'+
+  card.innerHTML='<div class="rudi-home-game-grid"><button type="button" data-home-game="memory"><span class="rudi-game-icon memory">'+homeArcadeIcon('memory')+'</span><strong>Память</strong></button>'+
    '<button type="button" data-home-game="thinking"><span class="rudi-game-icon thinking">'+homeArcadeIcon('thinking')+'</span><strong>Мышление</strong></button>'+
    '<button type="button" id="rudiHomeBattleButton" data-home-game="battleship"><span class="rudi-game-icon battle">'+homeArcadeIcon('battle')+'</span><strong>Морской бой</strong></button></div>';
   card.addEventListener('click',event=>{const game=event.target.closest?.('[data-home-game]')?.dataset.homeGame;if(game)open(game)});

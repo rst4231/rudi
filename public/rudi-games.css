@@ -601,10 +601,6 @@ body:not(.rudi-games-open) .rudi-battle-vessel *::after{visibility:hidden!import
  box-shadow:inset 0 1px #ffffff22,0 5px 16px #22214a22;
 }
 .rudi-home-game-block[hidden]{display:none!important}
-.rudi-home-game-block .rudi-arcade-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 6px 3px;min-height:42px}
-.rudi-home-game-block .rudi-arcade-head h2{color:#fff;font:800 21px/1.1 system-ui;margin:0}
-.rudi-home-game-block .rudi-arcade-controller{width:62px;height:47px;flex:none;display:grid;place-items:center}
-.rudi-home-game-block .rudi-arcade-controller svg{display:block;width:62px;height:47px}
 .rudi-home-game-block .rudi-home-game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .rudi-home-game-block .rudi-home-game-grid button{
  appearance:none;box-sizing:border-box;display:grid;grid-template-rows:minmax(47px,1fr) minmax(28px,auto);justify-items:center;align-items:center;gap:0;

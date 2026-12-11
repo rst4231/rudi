@@ -11,7 +11,8 @@ test('game block renders three distinct arcade SVG icons and still launches each
  const doc={body:{dataset:{appTab:'home'},classList:{contains:()=>true}},createElement(){return {hidden:false,dataset:{},setAttribute(){},addEventListener(_,fn){click=fn}}}};
  const sync=new Function('$','document','window','actor','open',icons+src+'\nreturn syncHomeBlock;')(id=>id==='dynamicHomeNoteTile'?note:card,doc,{RudiGameExtras:{renderBadges(){badges++}}},()=> 'Рустам',id=>launches.push(id));
  const create=doc.createElement;doc.createElement=()=>card=create();sync();
- assert.match(card.innerHTML,/class="rudi-arcade-head"/);
+ assert.ok(!/<header|<h2|rudi-arcade-controller/.test(card.innerHTML));
+ assert.match(card.innerHTML,/^<div class="rudi-home-game-grid">/);
  const buttons=[...card.innerHTML.matchAll(/<button[^>]*data-home-game="([^"]+)"[^>]*>(.*?)<\/button>/g)];
  assert.deepEqual(buttons.map(b=>b[1]),['memory','thinking','battleship']);
  const drawings=buttons.map(b=>b[2].match(/<svg.*?<\/svg>/)?.[0]);
@@ -27,12 +28,3 @@ test('arcade styles are scoped to the home module and preserve focus and reduced
  assert.match(css,/@media\s*\(prefers-reduced-motion:no-preference\)/);
 });
 
-test('arcade header has one title and an upright illustrated gamepad',()=>{
- const head=js.match(/<header class="rudi-arcade-head".*?<\/header>/)?.[0];
- assert.ok(head);
- assert.match(head,/<h2>Игры<\/h2>/);
- assert.ok(!head.includes('МИНИ-АРКАДА'));
- const style=css.match(/\.rudi-arcade-controller svg\{([^}]+)\}/)?.[1];
- assert.ok(style && !style.includes('transform'));
- assert.match(js,/controller:'<path d="M37 24H83/);
-});
