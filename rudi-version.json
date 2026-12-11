@@ -1,15 +1,15 @@
 {
-  "current": "v5.48",
-  "versionBranch": "release/rudi-lulu-daily-bubbles-v5-48-20261211",
+  "current": "v5.49",
+  "versionBranch": "release/rudi-lulu-shared-calendar-jokes-v5-49-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.47",
+  "basedOnProduction": "v5.48",
   "notes": [
-    "Облачка снова над аватаркой. Показанная фраза не повторяется в тот же день по Москве, включая смену экранов и переоткрытие RUDI."
+    "Лулу иногда шутит про бытовые дела на сегодня в совместном календаре."
   ],
   "changes": [
-    "Restore the home speech bubble overlay without overlap suppression and persist daily phrase deduplication."
+    "Use already loaded shared agenda items to select household jokes without showing private events or copied task titles."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

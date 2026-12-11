@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const app=fs.readFileSync('public/app.js','utf8');
 const range=app.slice(app.indexOf('      const luluPlayfulThoughts='),app.indexOf('      function bindLuluThought('));
-const create=new Function('getMoscowParts','document','window','setTimeout','clearTimeout','Event','Date',range+'\nreturn {luluThoughtsQuietHours,pickLuluPlayfulThought,luluSeenPlayfulThoughts,pickLuluWalkThought,recordLuluWalkThought,luluAvatarVideoSource,luluWellnessThoughts,createLuluDailyLedger};');
+const create=new Function('getMoscowParts','document','window','setTimeout','clearTimeout','Event','Date',range+'\nreturn {luluThoughtsQuietHours,pickLuluPlayfulThought,luluSeenPlayfulThoughts,pickLuluWalkThought,recordLuluWalkThought,luluAvatarVideoSource,luluWellnessThoughts,createLuluDailyLedger,luluSharedTaskThoughts};');
 function at(time){
  let now=new Date(time); let queued=null,events=0;
  const parts=d=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
@@ -102,4 +102,24 @@ test('home thought mounts as an overlay without a row, hit testing, or clock ove
  assert.ok(!source.includes('elementFromPoint'));
  assert.ok(!source.includes('protectedRects'));
  assert.ok(source.includes('ledger.record(phrase)'));
+});
+
+test('only unfinished household tasks from the shared day produce calendar jokes',()=>{
+ const {api}=at('2026-12-11T18:00:00Z');
+ const today='2026-12-11';
+ const out=api.luluSharedTaskThoughts([
+    {title:'Вынести мусор',date:today},
+    {title:'Продукты: закрытый комментарий',date:today,personal:true},
+    {title:'Постирать полотенца',date:today,privateLocal:true},
+    {title:'Помыть машину',date:today,completed:true},
+    {title:'Купить продукты',date:'2026-12-12'},
+    {title:'Личное здоровье',date:today},
+    {title:'Пылесос + личная заметка',date:today},
+    {title:'Уборка квартиры',date:today}
+ ],today);
+ assert.equal(out.length,2);
+ assert.ok(out.some(x=>x.key==='shared-task:trash:'+today));
+ assert.ok(out.some(x=>x.key==='shared-task:tidy:'+today));
+ assert.ok(!JSON.stringify(out).includes('личная заметка'));
+ assert.match(app,/currentLuluSharedTaskThoughts\(today\)/);
 });

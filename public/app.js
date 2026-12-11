@@ -8978,6 +8978,37 @@
           habits:{[self]:tools?.getActor?.()===self?tools?.getLuluHabitSummary?.():null,[partner]:homeDashboardState.partnerHabits}
         });
       }
+      const luluSharedTaskJokes=[
+        ['trash',/мусор|выкинуть\s+пакет/iu,["Вынести мусор? У двери я уже стою. Дальше ваша часть.","Мусор сам не вынесется. Я с ним поговорила."]],
+        ['groceries',/продукт|продуктов|за\s+едой|закупиться/iu,["В календаре поход за продуктами. Курица — это предложение, не давление.","У вас список покупок. У меня предложения по мясному отделу."]],
+        ['tidy',/уборк|убраться|пылесос|пропылесос|навести порядок/iu,["В календаре уборка. Я уже унесла один носок. Прогресс.","Пылесос сегодня в расписании. Пусть тоже записывается на прогулку."]],
+        ['laundry',/стирк|постира|развесить бель/iu,["Стираете вещи? Шерсть после стирки добавлю бесплатно.","Стирка в плане. Одна пара носков — некомплект. Не знаю почему."]],
+        ['meal',/приготов|готовить|сварить|запечь|ужин|обед/iu,["В плане готовка. Могу проконтролировать падение еды на пол.","Готовка — совместное дело. Я отвечаю за то, что упадёт."]],
+        ['dishes',/посуд|посудомо/iu,["Сегодня моем посуду. У моей миски претензий нет.","Посуду помыть? Со своей миской я почти справилась."]],
+        ['walk',/погулять\s+с\s+лулу|выгулять\s+лулу|прогулк[ауи]\s+с\s+лулу/iu,["Прогулка со мной в календаре. Наконец-то дело с приоритетом.","У вас прогулка отмечена в календаре. У меня — у двери."]],
+        ['carwash',/помыть машину|мойк[ауи]\s+машин|автомойк/iu,["Машину помоем. На мои лапы надеюсь отдельно запланировали время.","Машина едет на мойку. Я еду, если там не моют собак."]]
+      ];
+      function luluSharedTaskThoughts(tasks,today){
+        const matched=new Map();
+        for(const row of Array.isArray(tasks)?tasks:[]){
+          if(!row||row.personal===true||row.privateLocal===true||row.completed||row.status===2||row.status==='completed'||(row.date&&row.date!==today))continue;
+          const rule=luluSharedTaskJokes.find(([,pattern])=>pattern.test(String(row.title||row.name||'')));
+          if(rule)matched.set(rule[0],{key:'shared-task:'+rule[0]+':'+today,lines:rule[2]});
+        }
+        return [...matched.values()];
+      }
+      function currentLuluSharedTaskThoughts(today){
+        if(!currentActor)return [];
+        const shared=sharedAgendaPayloads.get(currentActor+'|shared');
+        const live=sharedAgendaLatestPayload;
+        const applicable=p=>p&&p.date===today&&!p.agendaLoading&&p.connected!==false&&p.enabled!==false;
+        const source=applicable(shared)?shared:
+          (['shared','combined'].includes(sharedAgendaScope)&&applicable(live)?live:null);
+        const tasks=source?.tasks?.filter?.(row=>row&&(!row.id||(
+          !tickTickTaskRecentlyCompleted(row.id)&&!tickTickTaskRecentlyCompleted(row.id+'|'+(row.date||today)))))||[];
+        return luluSharedTaskThoughts(tasks,today);
+      }
+
       function luluThoughtsQuietHours(now=new Date()){
         const hour=Number(getMoscowParts(now).hour)%24;
         return hour<6;
@@ -9052,7 +9083,7 @@
           const walkJoke=!walkPrompt&&!missPrompt&&walkJokeCooldown===0&&Number.isFinite(age)&&age>=0
             ?pickLuluWalkThought(walk?.actor,last,Math.random,allow):'';
           const wellness=!walkPrompt&&!missPrompt&&!walkJoke&&wellnessCooldown===0
-            ?currentLuluWellnessThoughts(today).filter(row=>!wellnessShown.has(row.key)).map(row=>({...row,lines:row.lines.filter(allow)})).filter(row=>row.lines.length):[];
+            ?[...currentLuluWellnessThoughts(today),...currentLuluSharedTaskThoughts(today)].filter(row=>!wellnessShown.has(row.key)).map(row=>({...row,lines:row.lines.filter(allow)})).filter(row=>row.lines.length):[];
           const picked=wellness[Math.floor(Math.random()*wellness.length)];
           const phrase=walkPrompt?'Хочу гулять!':missPrompt?missing:walkJoke||
             (picked?picked.lines[Math.floor(Math.random()*picked.lines.length)]:pickLuluPlayfulThought(last,Math.random,allow));
