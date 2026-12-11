@@ -26,3 +26,13 @@ test('arcade styles are scoped to the home module and preserve focus and reduced
  assert.match(css,/\.rudi-home-game-block .*:focus-visible/);
  assert.match(css,/@media\s*\(prefers-reduced-motion:no-preference\)/);
 });
+
+test('arcade header has one title and an upright illustrated gamepad',()=>{
+ const head=js.match(/<header class="rudi-arcade-head".*?<\/header>/)?.[0];
+ assert.ok(head);
+ assert.match(head,/<h2>Игры<\/h2>/);
+ assert.ok(!head.includes('МИНИ-АРКАДА'));
+ const style=css.match(/\.rudi-arcade-controller svg\{([^}]+)\}/)?.[1];
+ assert.ok(style && !style.includes('transform'));
+ assert.match(js,/controller:'<path d="M37 24H83/);
+});

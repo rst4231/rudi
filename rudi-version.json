@@ -1,15 +1,15 @@
 {
-  "current": "v5.52",
-  "versionBranch": "release/rudi-lulu-home-bubble-below-v5-52-20261211",
+  "current": "v5.53",
+  "versionBranch": "release/rudi-gamepad-header-v5-53-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.51",
+  "basedOnProduction": "v5.52",
   "notes": [
-    "На главной баблы Лулу отображаются под аватаркой."
+    "В игровом блоке ровная иконка геймпада и заголовок «Игры» без надписи «Мини-аркада»."
   ],
   "changes": [
-    "Anchor the home thought bubble below the avatar and flip the tail, leaving the Lulu profile untouched."
+    "Use a level, symmetrical controller outline and simplify the games header."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
