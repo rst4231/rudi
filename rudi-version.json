@@ -1,15 +1,15 @@
 {
-  "current": "v5.51",
-  "versionBranch": "release/rudi-home-arcade-v5-51-20261211",
+  "current": "v5.52",
+  "versionBranch": "release/rudi-lulu-home-bubble-below-v5-52-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.50",
+  "basedOnProduction": "v5.51",
   "notes": [
-    "Игровой блок на главной оформлен как мини-аркада с иллюстрациями для трёх игр."
+    "На главной баблы Лулу отображаются под аватаркой."
   ],
   "changes": [
-    "Restyle only the home games block and preserve routing, badge behavior, and home placement."
+    "Anchor the home thought bubble below the avatar and flip the tail, leaving the Lulu profile untouched."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

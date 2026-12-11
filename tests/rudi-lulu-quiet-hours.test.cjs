@@ -127,14 +127,14 @@ test('only unfinished household tasks from the shared day produce calendar jokes
 function checkLuluCadence(app){
  const src=app.slice(app.indexOf("      let luluHomeThoughtCadence=")>=0?app.indexOf("      let luluHomeThoughtCadence="):app.indexOf("      function bindLuluThought("),app.indexOf("      function bindLuluAvatarVideo("));
  function harness(profile=false,random=0){
-  let now=1000000,timer=null,eligible=true,index=0,bubble;
-  const seen=new Set(), host={closest(){return root},getBoundingClientRect(){return {width:50,height:50,left:80,top:100,bottom:150}}};
+  let now=1000000,timer=null,eligible=true,index=0,bubble,avatarBottom=150;
+  const seen=new Set(), host={closest(){return root},getBoundingClientRect(){return {width:50,height:50,left:80,top:avatarBottom-50,bottom:avatarBottom}}};
   const root={append(x){bubble=x}};
   const doc={createElement(){return {setAttribute(){},offsetWidth:30,offsetHeight:20,style:{setProperty(){}},remove(){}}},body:root,documentElement:{clientWidth:375}};
   const win={innerHeight:800,addEventListener(){},removeEventListener(){},setTimeout(fn,delay){timer={fn,delay};return 1}};
   const bind=new Function('document','window','clearTimeout','Date','Math','homeDashboardState','todayState','luluDailyLedger','currentLuluWellnessThoughts','currentLuluSharedTaskThoughts','pickLuluPlayfulThought','luluSeenPlayfulThoughts','currentActor',src+'\nreturn bindLuluThought;')(doc,win,()=>{timer=null},{now:()=>now,parse:Date.parse},{random:()=>random,max:Math.max,min:Math.min,floor:Math.floor},{},()=>({key:'2026-12-11'}),{load:()=>({has:line=>seen.has(line),record:line=>seen.add(line)})},()=>[],()=>[],()=>'line '+(++index),seen,'Рустам');
   let b=bind(host,profile,()=>eligible);b.sync();
-  return {get delay(){return timer?.delay},get line(){return bubble.hidden?'':bubble.textContent},seen,advance(ms){now+=ms},tick(){const t=timer;now+=t.delay;timer=null;t.fn()},setVisible(value){eligible=value;b.sync()},remount(){b.destroy();b=bind(host,profile,()=>eligible);b.sync()}};
+  return {get delay(){return timer?.delay},get top(){return bubble.style.top},get variant(){return bubble.className},moveAvatar(bottom){avatarBottom=bottom;b.sync()},get line(){return bubble.hidden?'':bubble.textContent},seen,advance(ms){now+=ms},tick(){const t=timer;now+=t.delay;timer=null;t.fn()},setVisible(value){eligible=value;b.sync()},remount(){b.destroy();b=bind(host,profile,()=>eligible);b.sync()}};
  }
  const assert=(actual,expected)=>{if(actual!==expected)throw new Error('wanted '+expected+', got '+actual)};
  let home=harness();home.tick();assert(home.line,'line 1');assert(home.delay,60000);
@@ -142,7 +142,8 @@ function checkLuluCadence(app){
  home.remount();assert(home.line,'line 1');assert(home.delay,50000);
  home.tick();assert(home.line,'line 2');assert(home.seen.size,2);
  home.setVisible(false);home.advance(91000);home.setVisible(true);assert(home.line,'');home.tick();assert(home.line,'line 3');
+ let placement=harness();placement.tick();assert(placement.top,'158px');assert(placement.variant,'lulu-thought lulu-thought--below');placement.moveAvatar(789);assert(placement.line,'');placement.moveAvatar(300);assert(placement.top,'308px');assert(placement.line,'line 1');
  let end=harness(false,1);end.tick();assert(end.delay,90000);
- let profile=harness(true);profile.tick();assert(profile.delay,4900);profile.tick();assert(profile.line,'');assert(profile.delay,23000);
+ let profile=harness(true);profile.tick();assert(profile.top,'72px');assert(profile.variant,'lulu-thought');assert(profile.delay,4900);profile.tick();assert(profile.line,'');assert(profile.delay,23000);
 }
 test('home Lulu rotates every 60–90 seconds, retains the phrase on return, and leaves profile timing unchanged',()=>checkLuluCadence(app));

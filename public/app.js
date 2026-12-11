@@ -9037,7 +9037,7 @@
       let luluHomeThoughtCadence=null;
       function bindLuluThought(host,profile,eligible){
         const bubble=document.createElement('span');
-        bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
+        bubble.className=profile?'lulu-thought':'lulu-thought lulu-thought--below';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
         (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
         let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity,walkJokeCooldown=0,wellnessCooldown=0;
         const wellnessShown=new Set();
@@ -9052,7 +9052,8 @@
           bubble.hidden=false;
           const center=a.left+a.width/2,w=bubble.offsetWidth,h=bubble.offsetHeight;
           const x=Math.min(width-w-8,Math.max(8,center-19));
-          const y=Math.max(8,a.top-h-8);
+          const y=profile?Math.max(8,a.top-h-8):a.bottom+8;
+          if(!profile&&y+h>window.innerHeight-8){bubble.hidden=true;return;}
           bubble.style.left=x+'px';bubble.style.top=y+'px';
           bubble.style.setProperty('--lulu-thought-tail',Math.max(3,Math.min(w-6,center-x))+'px');
         }
