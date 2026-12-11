@@ -82,7 +82,6 @@ html[data-theme=dark] .lulu-profile-page .partner-profile-layout>section{backgro
 /* Lulu overview: health first, care plan, then practical summaries. */
 .lulu-profile-page .lulu-profile-hero{display:flex;gap:10px;align-items:center}
 .lulu-profile-page .lulu-profile-hero::after{display:none}
-.lulu-profile-page .lulu-profile-hero img{width:60px;height:60px;border-width:3px}
 .lulu-profile-page .lulu-profile-hero h2{font-size:19px!important;letter-spacing:-.3px}
 .lulu-profile-page .lulu-profile-hero p{font-size:11px;line-height:1.35}
 .lulu-profile-page .lulu-profile-eyebrow{display:none}
@@ -135,7 +134,7 @@ html[data-theme=dark] .rudi-meditation-page.lulu-profile-page{
 }
 html[data-theme=dark] .lulu-profile-page .partner-profile-layout>.lulu-profile-hero{background:linear-gradient(120deg,#202936,#1b2232 65%,#20233c)!important}
 .lulu-profile-page .lulu-profile-hero h2{color:#f4f5ff!important;-webkit-text-fill-color:#f4f5ff!important;font-size:22px!important}
-.lulu-profile-page .lulu-profile-hero img{border-color:#e6e5f6;box-shadow:none}
+.lulu-profile-page .lulu-profile-avatar{border-color:#e6e5f6}
 .lulu-profile-page .lulu-profile-hero>div{min-width:0}
 .lulu-profile-page .lulu-profile-hero .lulu-profile-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;color:#c6cbd9;font-size:12px}
 .lulu-profile-page .lulu-overview-weight{display:inline-flex;align-items:baseline;gap:4px;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#c6cbd9;font:inherit;cursor:pointer}

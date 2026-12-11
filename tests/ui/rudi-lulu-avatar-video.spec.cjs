@@ -34,3 +34,34 @@ test('reduced motion keeps the original photo and never starts downloading the c
  await expect(link.locator('img')).toBeVisible();
  await expect(link.locator('video')).not.toHaveAttribute('src',/.+/);
 });
+test('Lulu loops in both places without enlarging the profile avatar',async({page})=>{
+ await launch(page);
+ const button=page.locator('#luluProfileAvatar'),home=button.locator('video');
+ async function checkLoop(video){
+   await expect.poll(()=>video.evaluate(v=>!v.paused&&v.readyState>=2)).toBe(true);
+   await expect(video).toHaveJSProperty('loop',true);
+   await video.evaluate(v=>{v.currentTime=v.duration-.22;});
+   await expect.poll(()=>video.evaluate(v=>!v.paused&&v.currentTime>0&&v.currentTime<1)).toBe(true);
+ }
+ await button.scrollIntoViewIfNeeded();
+ await checkLoop(home);
+ await button.click();
+ const host=page.locator('.lulu-profile-page .lulu-profile-avatar');
+ const profile=host.locator('video');
+ await checkLoop(profile);
+ const geometry=await host.evaluate(h=>{
+   const img=h.querySelector('img'),video=h.querySelector('video'),frame=video.parentElement;
+   const box=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+   const b=parseFloat(getComputedStyle(h).borderLeftWidth)||0;
+   const r=box(h);
+   return {host:r.slice(2),photo:box(img),frame:box(frame),video:box(video),inner:[r[0]+b,r[1]+b,r[2]-2*b,r[3]-2*b]};
+ });
+ expect(geometry.host).toEqual([60,60]);
+ expect(geometry.photo).toEqual(geometry.inner);
+ expect(geometry.frame).toEqual(geometry.inner);
+ expect(geometry.video[2]/geometry.frame[2]).toBeCloseTo(512/432,3);
+ await expect.poll(()=>home.evaluate(v=>v.paused)).toBe(true);
+ await page.locator('.lulu-profile-back').click();
+ await button.scrollIntoViewIfNeeded();
+ await expect.poll(()=>home.evaluate(v=>!v.paused)).toBe(true);
+});

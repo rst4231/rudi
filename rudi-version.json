@@ -1,15 +1,15 @@
 {
-  "current": "v5.35",
-  "versionBranch": "release/rudi-lulu-video-v5-35-20261211",
+  "current": "v5.36",
+  "versionBranch": "release/rudi-lulu-loop-v5-36-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.34",
+  "basedOnProduction": "v5.35",
   "notes": [
-    "Ролик Лулу на главной и в углу её страницы, с фото при недоступном воспроизведении."
+    "Видео Лулу зациклено на главной и в профиле. Размер аватарки не меняется."
   ],
   "changes": [
-    "Use the requested silent Lulu video on both existing avatars."
+    "Loop the clip on both avatars and keep identical photo and video bounds."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
