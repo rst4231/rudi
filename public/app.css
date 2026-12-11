@@ -18342,6 +18342,30 @@ body.auth-pending [data-app-tab-section="home"]{display:none!important}
 /* Lulu profile follows the existing full-page family profiles. */
 .lulu-avatar-button{display:block;flex:none;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 .lulu-avatar-button .lulu-avatar{display:block}
+.lulu-avatar-button{position:relative}
+.lulu-avatar-motion{display:none;position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);overflow:hidden;border-radius:12px;pointer-events:none}
+.lulu-motion-ear-left,.lulu-motion-ear-right,.lulu-motion-eyelids{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  body[data-app-tab="home"] .lulu-avatar-motion{display:block}
+  .lulu-motion-ear-left{transform-origin:20% 39%;animation:luluAvatarEarLeft 7s ease-in-out 2}
+  .lulu-motion-ear-right{transform-origin:82% 39%;animation:luluAvatarEarRight 7s ease-in-out 2}
+  .lulu-motion-eyelids{animation:luluAvatarBlink 7s ease-in-out 2}
+}
+@keyframes luluAvatarEarLeft{
+  0%,13%,21%,100%{opacity:0;transform:none}
+  15%,19%{opacity:1}
+  17%{opacity:1;transform:rotate(-5deg) translateX(-6px)}
+}
+@keyframes luluAvatarEarRight{
+  0%,17%,25%,100%{opacity:0;transform:none}
+  19%,23%{opacity:1}
+  21%{opacity:1;transform:rotate(5deg) translateX(6px)}
+}
+@keyframes luluAvatarBlink{
+  0%,27%,30.2%,61%,64.3%,100%{opacity:0}
+  28.5%,29.4%,62.5%,63.5%{opacity:1}
+}
+
 body.lulu-profile-open{overflow:hidden!important;overscroll-behavior:none}
 body.lulu-profile-open #appTabBar{display:none!important}
 .rudi-meditation-page.lulu-profile-page{position:fixed;inset:0;z-index:1200}
@@ -18548,4 +18572,15 @@ body.auth-login .rudi-auth-status{min-height:17px}
 .home-daily-compliment{margin:0;padding-inline-start:13px;font-size:12px;line-height:1.35;color:inherit;overflow-wrap:anywhere}
 .home-daily-compliment[hidden]{display:none}
 
-.score-history-row .score-history-undo{align-self:flex-start;border:1px solid currentColor;border-radius:9px;padding:4px 8px;margin-top:3px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.score-history-actions{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}
+.score-history-actions>b{font-size:12px}
+.score-history-row.is-earn .score-history-actions>b{color:#2f9b67}
+.score-history-row .score-history-undo{box-sizing:border-box;min-height:26px;margin:0;padding:0 3px;border:0;border-radius:6px;background:none;color:var(--accent);font:inherit;font-size:10px;font-weight:650;line-height:1.2;cursor:pointer;touch-action:manipulation}
+.score-history-undo:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.score-history-undo:disabled{opacity:.55}
+body:not(.home-layout-editing) .shell>.footer{display:none!important}
+.home-dashboard-tools .home-layout-edit-button{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:12px}
+.home-dashboard-tools .home-layout-edit-button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+
+body.home-layout-editing #homeLayoutEditButton{pointer-events:auto!important;cursor:pointer}

@@ -1,18 +1,18 @@
 {
-  "current": "v5.33",
-  "versionBranch": "release/rudi-note-likes-stars-undo-v5-33-20261211",
+  "current": "v5.34",
+  "versionBranch": "release/rudi-compact-home-controls-v5-34-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.32",
+  "basedOnProduction": "v5.33",
   "notes": [
-    "Лайки и переход из уведомления к общей заметке, компактный отступ у фотографий.",
-    "Отмена начисления собственных звёзд за текущий московский день."
+    "Кнопка «Отменить» рядом с начислением звёзд.",
+    "Карандаш рядом с уведомлениями управляет порядком блоков.",
+    "Убраны подпись © 2026 и карточка «Твой 2026».",
+    "Лулу моргает и шевелит ушами, дождь и снег анимируются только на главной."
   ],
   "changes": [
-    "Shared note reactions and deep links.",
-    "Compact spacing for note photos.",
-    "Undo a credited action in today’s score history."
+    "Compact undo and home controls; remove decorative year blocks."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

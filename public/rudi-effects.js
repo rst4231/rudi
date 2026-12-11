@@ -136,8 +136,8 @@ function tick(now=new Date()){
  if(!initialized)return;
  if(weatherExpiresAt&&Date.now()>=weatherExpiresAt)clearWeather();
  const d=moscow(now),birthday=birthdayNow(d);
- // The forecast page has its own precipitation layer. Only one should run.
- const globalWeather=weatherEnabled&&document.body?.dataset?.appTab!=='weather'&&!shownModal;
+ // Keep weather animation on unobstructed Home only.
+ const globalWeather=weatherEnabled&&document.body?.dataset?.appTab==='home'&&!shownModal;
  show('rain',globalWeather&&weather==='rain'&&enabled('rain'));
  show('snow',globalWeather&&weather==='snow'&&enabled('snow'));
  const human=birthday.find(x=>x.name==='Рустам'||x.name==='Диана');

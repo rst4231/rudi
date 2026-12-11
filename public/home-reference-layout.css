@@ -1583,10 +1583,10 @@ body[data-app-tab="home"] .home-dashboard-head .home-hero-intro::before{
   border-radius:4px;background:linear-gradient(#7384ff,#7663dc);
 }
 body[data-app-tab="home"] .home-hero-intro .home-dashboard-greeting::before{content:none}
-body[data-app-tab="home"] .home-dashboard-tools :is(.home-settings-button,.home-activity-notifications-button){
+body[data-app-tab="home"] .home-dashboard-tools :is(.home-settings-button,.home-activity-notifications-button,.home-layout-edit-button){
   width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;border-radius:10px!important;
 }
-body[data-app-tab="home"] .home-dashboard-tools :is(.home-settings-button,.home-activity-notifications-button) svg{width:17px;height:17px}
+body[data-app-tab="home"] .home-dashboard-tools :is(.home-settings-button,.home-activity-notifications-button,.home-layout-edit-button) svg{width:17px;height:17px}
 
 /* Astronomy sits directly below the date in the greeting column. */
 body[data-app-tab="home"] .home-hero-intro .rudi-home-astronomy{
@@ -1599,20 +1599,6 @@ body[data-app-tab="home"] .home-dashboard-summary .home-dashboard-head{grid-temp
 body[data-app-tab="home"] .home-dashboard-head:not(.has-weather){grid-template-rows:auto}
 
 body[data-app-tab="home"] :is(#homeRustamTile,#homeDianaTile) .profile-person-head .identity :is(#selfWorkStatus,#partnerWorkStatus).profile-work-status:is([hidden],:empty){display:none!important;margin:0!important;padding:0!important;min-height:0!important}
-
-/* Temporary personal year recap; independent of saved home tile ordering. */
-.rudi-year-recap[hidden]{display:none!important}
-.rudi-year-recap{box-sizing:border-box;width:100%;min-width:0;border-radius:22px;overflow:hidden;background:linear-gradient(125deg,#30235e,#513c80 53%,#244c65);color:#fff;box-shadow:0 6px 20px #211d4030}
-.rudi-year-recap button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.rudi-recap-header{width:100%;border:0;background:transparent;color:inherit;display:flex;align-items:center;text-align:left;justify-content:space-between;gap:12px;padding:17px 18px}
-.rudi-recap-copy{display:grid;gap:5px;min-width:0}.rudi-recap-copy small{font-size:10px;font-weight:700;letter-spacing:1.6px;color:#ddd5fa}.rudi-recap-copy strong{font-size:27px;font-weight:800;line-height:1.08}.rudi-recap-copy>span{font-size:12px;color:#e5e0f4}
-.rudi-recap-orb{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;background:#ffffff1f;border:1px solid #ffffff44;font-size:23px}
-.rudi-recap-content{padding:0 16px 15px;animation:rudiRecapIn .25s ease-out}.rudi-recap-slide{display:grid;gap:7px;min-height:145px;align-content:center;border-radius:16px;padding:14px;background:#ffffff14;border:1px solid #ffffff24;animation:rudiRecapIn .22s ease-out;overflow-wrap:anywhere}
-.rudi-recap-icon{font-size:24px;color:#e1d4ff}.rudi-recap-slide>small{font-size:13px;color:#e3ddf6}.rudi-recap-slide>strong{font-size:clamp(23px,6.6vw,32px);line-height:1.12}.rudi-recap-content p{font-size:12px;color:#e3ddf6;margin:0;line-height:1.4}.rudi-recap-nav{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px}.rudi-recap-nav button,.rudi-recap-retry{border:1px solid #ffffff38;background:#ffffff14;color:inherit;border-radius:12px;min-height:42px;min-width:44px}.rudi-recap-nav button{font-size:23px}.rudi-recap-nav button:disabled{opacity:.35}.rudi-recap-retry{width:100%;margin-top:8px;font-size:12px}
-@keyframes rudiRecapIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.rudi-recap-content,.rudi-recap-slide{animation:none}}
-
-.rudi-recap-sections{box-sizing:border-box;width:100%;margin:0 0 8px;padding:10px 12px;border:1px solid #ffffff38;background:#ffffff14;color:#fff;border-radius:12px;font:inherit;font-size:13px;min-height:42px}.rudi-recap-sections option{color:#222;background:#fff}
 
 /* Partner reward: one compact row per outstanding reward, no additional polling. */
 .rudi-home-reward-banner[hidden]{display:none!important}

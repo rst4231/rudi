@@ -24,8 +24,11 @@
 .rudi-birthday-accept{border:0;border-radius:17px;min-height:49px;width:100%;padding:14px 23px;background:linear-gradient(130deg,#ff7bb7,#8d82fa);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 .rudi-birthday-accept:focus-visible{outline:3px solid #574acf;outline-offset:3px}
 /* Route and modal guards also apply before the JS event handler runs. */
-body[data-app-tab="weather"] .rudi-effect-rain,
-body[data-app-tab="weather"] .rudi-effect-snow{display:none!important}
+body:not([data-app-tab="home"]) :is(.rudi-effect-rain,.rudi-effect-snow),
+body:is(.notes-center-open,.partner-profile-open,.lulu-profile-open,.cbt-page-open,.meditation-page-open,.rudi-center-open,.rudi-games-open,.rudi-modal-open,.photo-viewer-open,.mood-history-open,.recipe-cooking-open,.rudi-product-modal-open,.supplement-editor-open,.ticktick-task-modal-open) :is(.rudi-effect-rain,.rudi-effect-snow){display:none!important}
+body:not([data-app-tab="home"]) :is(.forecast-precipitation,.calendar-hour-precipitation){display:none!important}
+.weather-forecast-page .forecast-precipitation{animation:none!important}
+
 @media(prefers-reduced-motion:reduce){
  .rudi-effect,.rudi-birthday-decorations{display:none!important}
  .rudi-birthday-decorations .rudi-particle{animation:none!important}

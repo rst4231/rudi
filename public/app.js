@@ -1882,7 +1882,10 @@
         const button=document.getElementById('homeLayoutEditButton');
         const reset=document.getElementById('homeLayoutResetButton');
         if(button){
-          button.textContent=homeLayoutEditing?'Готово':'Изменить';
+          const label=homeLayoutEditing?'Готово':'Изменить порядок блоков';
+          button.title=label;
+          button.setAttribute('aria-label',label);
+          button.querySelector('path')?.setAttribute('d',homeLayoutEditing?'m5 12 4 4L19 6':'m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z');
           button.setAttribute('aria-pressed',homeLayoutEditing?'true':'false');
         }
         if(reset) reset.hidden=!homeLayoutEditing;
@@ -8516,6 +8519,7 @@
               const value=Number(item.points||0);
               points.textContent=(value>0?'+':'')+scoreNumber(value);
               if(item.reversedAt) meta.textContent+=' · Начисление отменено';
+              let trailing=points;
               if(own&&item.canUndo&&item.dateKey===scoreHistoryDateKey(new Date().toISOString())){
                 const undo=document.createElement('button');
                 undo.type='button';
@@ -8535,9 +8539,11 @@
                     undo.disabled=false;
                   }
                 });
-                copy.append(undo);
+                trailing=document.createElement('span');
+                trailing.className='score-history-actions';
+                trailing.append(points,undo);
               }
-              row.append(icon,copy,points);
+              row.append(icon,copy,trailing);
               list.appendChild(row);
             }
             history.appendChild(group);
@@ -10765,7 +10771,10 @@
           settingsPage.hidden=currentAppTab!=='settings';
         }
 
-        tools.append(notifications,settings);
+        tools.append(notifications);
+        const homeEditButton=document.getElementById('homeLayoutEditButton');
+        if(homeEditButton) tools.append(homeEditButton);
+        tools.append(settings);
         const intro=document.createElement('div');
         intro.className='home-hero-intro';
         const compliment=document.createElement('p');
@@ -11017,7 +11026,7 @@
         luluTile.innerHTML=
           '<div class="lulu-head">'+
             '<div class="lulu-identity">'+
-              '<button id="luluProfileAvatar" class="lulu-avatar-button" type="button" aria-label="Открыть профиль Лулу"><img class="lulu-avatar" src="/lulu-avatar-hq.webp?v=4.393" alt="Лулу" width="58" height="58"></button>'+
+              '<button id="luluProfileAvatar" class="lulu-avatar-button" type="button" aria-label="Открыть профиль Лулу"><img class="lulu-avatar" src="/lulu-avatar-hq.webp?v=4.393" alt="Лулу" width="58" height="58"><svg class="lulu-avatar-motion" viewBox="0 0 1254 1254" aria-hidden="true" focusable="false"><defs><clipPath id="luluEarLeftCut"><path d="M40 0H529V262L498 293 412 327 328 389 254 488 143 562 32 446Z"/></clipPath><clipPath id="luluEarRightCut"><path d="M727 0H1222L1233 479 1120 574 1014 505 939 404 857 330 773 293 727 264Z"/></clipPath><clipPath id="luluLidLeftCut"><path d="M364 528Q380 485 415 480Q454 478 478 543Q432 573 381 566Q365 554 364 528Z"/></clipPath><clipPath id="luluLidRightCut"><path d="M805 548Q823 489 862 487Q897 489 915 536Q920 565 901 574Q855 586 805 548Z"/></clipPath></defs><g clip-path="url(#luluEarLeftCut)"><g class="lulu-motion-ear-left"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="0" width="1254" height="1254"/></g></g><g clip-path="url(#luluEarRightCut)"><g class="lulu-motion-ear-right"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="0" width="1254" height="1254"/></g></g><g class="lulu-motion-eyelids"><g clip-path="url(#luluLidLeftCut)"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="87" width="1254" height="1254"/><path d="M373 535Q418 560 469 538" fill="none" stroke="#291d18" stroke-width="12" stroke-linecap="round"/></g><g clip-path="url(#luluLidRightCut)"><image href="/lulu-avatar-hq.webp?v=4.393" x="0" y="80" width="1254" height="1254"/><path d="M813 544Q860 569 907 542" fill="none" stroke="#291d18" stroke-width="12" stroke-linecap="round"/></g></g></svg></button>'+
               '<div class="lulu-copy"><h2><button id="luluWalkHistoryToggle" class="lulu-name lulu-name-button" type="button" aria-label="Открыть профиль Лулу">Лулу</button></h2><div id="luluWalkStatus" class="lulu-walk-status">Сегодня с Лулу ещё не гуляли</div></div>'+
             '</div>'+
             '<div class="lulu-head-actions">'+
@@ -13437,8 +13446,6 @@
       }
       updateClock();
       setInterval(updateClock,30000);
-
-      document.getElementById('currentYear').textContent = new Intl.DateTimeFormat('en',{year:'numeric',timeZone:TZ}).format(new Date());
 
       function updateYearProgress(){
         const {parts,utc}=todayState();

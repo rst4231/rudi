@@ -1,0 +1,26 @@
+const {test,expect}=require('@playwright/test');
+test.use({serviceWorkers:'block'});
+test('home pencil is beside bell on narrow iPhone and still turns ordering mode on and off',async({page})=>{
+ await page.setViewportSize({width:320,height:680});
+ await page.route(/https:\/\/telegram\.org\/js\/telegram-web-app\.js/,route=>route.fulfill({contentType:'application/javascript',body:'window.Telegram={WebApp:{initData:"test",initDataUnsafe:{user:{id:123}},platform:"ios",ready(){},expand(){}}};'}));
+ await page.route('**/api/**',route=>route.fulfill({json:{ok:true,actor:'Рустам'}}));
+ await page.clock.setFixedTime(new Date('2026-12-30T14:00:00+03:00'));
+ await page.goto('/');await expect(page.locator('body')).toHaveClass(/auth-ok/);
+ const pencil=page.locator('#homeDashboard #homeLayoutEditButton'),bell=page.locator('#homeActivityNotificationsButton');
+ await expect(pencil).toBeVisible();
+ const a=await bell.boundingBox(),b=await pencil.boundingBox();
+ expect(b.x).toBeGreaterThan(a.x);
+ expect(Math.abs(a.y-b.y)).toBeLessThan(3);
+ expect(b.width).toBeLessThanOrEqual(36);
+ await expect(pencil.locator('svg')).toHaveCount(1);
+ await expect(page.locator('.footer')).toBeHidden();
+ await expect(page.locator('#currentYear,#rudiYearRecap2026')).toHaveCount(0);
+ if(process.env.RUDI_HOME_PENCIL_SHOT)await page.screenshot({path:process.env.RUDI_HOME_PENCIL_SHOT});
+ await pencil.click();
+ await expect(page.locator('body')).toHaveClass(/home-layout-editing/);
+ await expect(pencil).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#homeLayoutResetButton')).toBeVisible();
+ await pencil.click();
+ await expect(pencil).toHaveAttribute('aria-pressed','false');
+ await expect(page.locator('.footer')).toBeHidden();
+});
