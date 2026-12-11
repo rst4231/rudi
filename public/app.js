@@ -8903,9 +8903,70 @@
       function recordLuluWalkThought(actor,line){
         luluSeenWalkThoughts.get(actor)?.add(line);
       }
+      const luluWellnessReadouts={supplementDates:{},supplements:{},fasting:{}};
+      const luluSupplementLabels=[
+        [/магни|magnesium/iu,'магний'],[/омега|omega/iu,'омега‑3'],
+        [/(?:витамин|vitamin)\s*[dд](?:3)?\b|холекальциферол/iu,'витамин D'],
+        [/(?:[bвб]\s*12|кобаламин)/iu,'B12'],[/аскорбин|(?:витамин|vitamin)\s*[cс]\b/iu,'витамин C'],
+        [/цинк|zinc/iu,'цинк'],[/пробиотик|probiotic/iu,'пробиотик'],
+        [/коллаген|collagen/iu,'коллаген'],[/теанин|theanine/iu,'L‑теанин'],[/креатин|creatine/iu,'креатин']
+      ];
+      function luluWellnessThoughts(state,now=Date.now()){
+        const out=[];
+        for(const actor of ['Рустам','Диана']){
+          const ofActor=actor==='Диана'?'Дианы':'Рустама';
+          const names=new Set();
+          for(const row of state.supplements?.[actor]||[]){
+            if(row?.status!=='active')continue;
+            const label=luluSupplementLabels.find(([pattern])=>pattern.test(String(row.name||'')))?.[1];
+            if(label)names.add(label);
+          }
+          for(const label of names)out.push({
+            key:'supp:'+actor+':'+label,
+            lines:['У '+ofActor+' в списке '+label+'. У меня всё проще: печенька.',
+              'У '+ofActor+' '+label+' по плану. У меня по плану подойти к миске.']
+          });
+          const timer=state.fasting?.[actor],started=Date.parse(timer?.startedAt||'');
+          if(Number.isFinite(started)&&started<=now&&!timer.endedAt)out.push({
+            key:'fast:'+actor+':'+started,
+            lines:['У '+ofActor+' таймер голодания. У меня таймер до завтрака.',
+              actor+(actor==='Диана'?' поставила':' поставил')+' еду на паузу. Моя миска в этом не участвует.']
+          });
+          const habits=state.habits?.[actor];
+          if(state.evening&&habits?.date===state.today&&Number(habits.total)>Number(habits.done||0))out.push({
+            key:'habit:'+actor+':'+state.today,
+            lines:['У '+ofActor+' одна привычка ещё открыта. У меня закрыта: полежала.',
+              'В отчёте '+ofActor+' не все галочки. Могу поставить отпечаток лапы.']
+          });
+        }
+        return out;
+      }
+      function currentLuluWellnessThoughts(today){
+        const self=currentActor==='Диана'?'Диана':'Рустам',partner=self==='Диана'?'Рустам':'Диана';
+        const tools=window.RudiSupplementApp;
+        const own=tools?.getActor?.()===self?tools.getItems?.():null;
+        const ownCourses=Array.isArray(own)?own.filter(row=>!window.RudiSupplementCourse||window.RudiSupplementCourse.canMark(row)):[];
+        const supplements=Object.fromEntries(['Рустам','Диана'].map(actor=>[actor,
+          luluWellnessReadouts.supplementDates[actor]===today?(luluWellnessReadouts.supplements[actor]||[]):[]]));
+        supplements[self]=[...supplements[self],...ownCourses];
+        return luluWellnessThoughts({
+          supplements,fasting:luluWellnessReadouts.fasting,today,evening:homeCurrentMinutes()>=20*60,
+          habits:{[self]:tools?.getActor?.()===self?tools?.getLuluHabitSummary?.():null,[partner]:homeDashboardState.partnerHabits}
+        });
+      }
+      function luluThoughtSideLane(card,avatar,copyRight,actionLeft,viewportWidth){
+        const left=Math.max(8,avatar.right+6,copyRight+5,card.left+8);
+        const right=Math.min(viewportWidth-8,card.right-8,actionLeft-5);
+        return right-left>=72?{left,right}:null;
+      }
+
       function luluThoughtsQuietHours(now=new Date()){
         const hour=Number(getMoscowParts(now).hour)%24;
-        return hour>=23||hour<6;
+        return hour<6;
+      }
+      function luluAvatarVideoSource(now=new Date()){
+        const hour=Number(getMoscowParts(now).hour)%24;
+        return hour<5?'/lulu-sleep-546.mp4':'/lulu-avatar-535.mp4';
       }
       let luluThoughtHoursTimer=0;
       function scheduleLuluThoughtHours(){
@@ -8915,7 +8976,7 @@
         const now=new Date(),parts=getMoscowParts(now);
         const hour=Number(parts.hour)%24;
         const elapsed=(hour*3600+Number(parts.minute)*60+Number(parts.second))*1000+now.getMilliseconds();
-        const boundary=(hour<6?6:hour<23?23:30)*3600000;
+        const boundary=(hour<5?5:hour<6?6:24)*3600000;
         luluThoughtHoursTimer=setTimeout(()=>{
           window.dispatchEvent(new Event('rudi:lulu-thought-hours'));
           scheduleLuluThoughtHours();
@@ -8928,7 +8989,8 @@
         const bubble=document.createElement('span');
         bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
         (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
-        let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity,walkJokeCooldown=0;
+        let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity,walkJokeCooldown=0,wellnessCooldown=0;
+        const wellnessShown=new Set();
         const viewport=window.visualViewport;
         const personTiles=profile?[]:[...document.querySelectorAll('#homeRustamTile,#homeDianaTile')];
         const timeWatch=personTiles.length?new MutationObserver(()=>position()):null;
@@ -8938,8 +9000,10 @@
           const a=host.getBoundingClientRect(),width=document.documentElement.clientWidth;
           const center=a.left+a.width/2,mid=a.top+a.height/2;
           const hit=document.elementFromPoint(center,mid);
-          if(!host.contains(hit)||a.top<48){bubble.hidden=true;return;}
+          if(!host.contains(hit)){bubble.hidden=true;return;}
           bubble.hidden=false;
+          bubble.style.maxWidth='';
+          bubble.classList.remove('lulu-thought-side');
           const w=bubble.offsetWidth,h=bubble.offsetHeight;
           const clampX=x=>Math.min(width-w-8,Math.max(8,x));
           const startX=clampX(center-19);
@@ -8955,8 +9019,27 @@
           const clear=(x,y)=>protectedRects.every(r=>x+w+3<=r.left||x-5>=r.right||y+h+8<=r.top||y-2>=r.bottom);
           let placed=null;
           for(const x of xCandidates){
-            for(const y of yCandidates){if(clear(x,y)){placed={x,y};break;}}
+            for(const y of yCandidates){if(y>=8&&clear(x,y)){placed={x,y};break;}}
             if(placed)break;
+          }
+          if(!placed&&!profile){
+            const card=host.closest('#homeLuluTile');
+            const action=card?.querySelector('#luluWalkButton')?.getBoundingClientRect();
+            const r=card?.getBoundingClientRect();
+            let copyRight=a.right;
+            for(const node of card?.querySelectorAll('.lulu-copy h2 button,.lulu-copy #luluWalkStatus')||[]){
+              const range=document.createRange();range.selectNodeContents(node);
+              copyRight=Math.max(copyRight,range.getBoundingClientRect().right);
+            }
+            const lane=r?luluThoughtSideLane(r,a,copyRight,action?.left??r.right,width):null;
+            if(lane){
+              bubble.style.maxWidth=Math.min(210,lane.right-lane.left)+'px';
+              const hh=bubble.offsetHeight,ww=bubble.offsetWidth;
+              if(hh<=r.height-8&&ww<=lane.right-lane.left){
+                placed={x:lane.left,y:Math.max(r.top+4,a.top+(a.height-hh)/2)};
+                bubble.classList.add('lulu-thought-side');
+              }
+            }
           }
           if(!placed){bubble.hidden=true;return;}
           const {x,y}=placed;
@@ -8991,7 +9074,11 @@
           const missPrompt=missesDiana&&missedOn!==today;
           const walkJoke=!walkPrompt&&!missPrompt&&walkJokeCooldown===0&&Number.isFinite(age)&&age>=0
             ?pickLuluWalkThought(walk?.actor,last):'';
-          const phrase=walkPrompt?'Хочу гулять!':missPrompt?missing:walkJoke||pickLuluPlayfulThought(last);
+          const wellness=!walkPrompt&&!missPrompt&&!walkJoke&&wellnessCooldown===0
+            ?currentLuluWellnessThoughts(today).filter(row=>!wellnessShown.has(row.key)):[];
+          const picked=wellness[Math.floor(Math.random()*wellness.length)];
+          const phrase=walkPrompt?'Хочу гулять!':missPrompt?missing:walkJoke||
+            (picked?picked.lines[Math.floor(Math.random()*picked.lines.length)]:pickLuluPlayfulThought(last));
           bubble.textContent=phrase;showing=true;position();
           if(bubble.hidden){showing=false;after(randomDelay(1800,3400));return;}
           if(phrase===missing)missedOn=today;
@@ -8999,9 +9086,13 @@
           else if(walkJoke){
             recordLuluWalkThought(walk?.actor,phrase);
             walkJokeCooldown=4;
+          }else if(picked){
+            wellnessShown.add(picked.key);
+            wellnessCooldown=3;
           }else{
             luluSeenPlayfulThoughts.add(phrase);
             walkJokeCooldown=Math.max(0,walkJokeCooldown-1);
+            wellnessCooldown=Math.max(0,wellnessCooldown-1);
           }
           last=phrase;track(true);after(4900);
         }
@@ -9020,7 +9111,7 @@
         if(luluAvatarBindings.has(video))return luluAvatarBindings.get(video);
         const frame=video.parentElement;
         const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-        let inView=typeof IntersectionObserver!=='function',pending=false,failed=false,closed=false;
+        let inView=typeof IntersectionObserver!=='function',pending=false,failed=false,closed=false,moviePath='';
         video.muted=true;
         const visible=()=>!closed&&host.isConnected&&inView&&!document.hidden&&document.body.classList.contains('auth-ok')&&
           (profile?document.body.classList.contains('lulu-profile-open'):
@@ -9029,18 +9120,23 @@
         const thought=bindLuluThought(host,profile,()=>visible()&&!luluThoughtsQuietHours()&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
         function sync(){
           thought.sync();
-          if(!eligible()||failed){
+
+          if(!eligible()){
             if(!video.paused)video.pause();
             frame.classList.remove('is-playing');
             return;
           }
-          if(pending||!video.paused)return;
-          if(!video.getAttribute('src'))video.src='/lulu-mouth-545.mp4';
+          const target=luluAvatarVideoSource();
+          if(moviePath!==target){
+            video.pause();frame.classList.remove('is-playing');
+            moviePath=target;failed=false;video.src=target;
+          }
+          if(pending||failed||!video.paused)return;
           pending=true;
-          video.play().then(()=>{if(!eligible())video.pause();}).catch(error=>{
-            if(error?.name!=='AbortError')failed=true;
+          video.play().then(()=>{if(moviePath===target&&!eligible())video.pause();}).catch(error=>{
+            if(moviePath===target&&error?.name!=='AbortError')failed=true;
             frame.classList.remove('is-playing');
-          }).finally(()=>{pending=false;});
+          }).finally(()=>{pending=false;if(moviePath!==target)sync();});
         }
         video.addEventListener('playing',()=>{if(eligible())frame.classList.add('is-playing');else sync();});
         video.addEventListener('pause',()=>frame.classList.remove('is-playing'));
@@ -10697,6 +10793,10 @@
               timeoutMs:7000
             });
             if(!data?.ok) throw new Error(String(data?.error||'supplement-overview-failed'));
+            for(const actor of ['Рустам','Диана']){
+              luluWellnessReadouts.supplementDates[actor]=data.today;
+              luluWellnessReadouts.supplements[actor]=Array.isArray(data.actors?.[actor])?data.actors[actor]:[];
+            }
             renderHomeSupplementIntakes('Рустам',data.actors?.['Рустам'],data.progress?.['Рустам']);
             renderHomeSupplementIntakes('Диана',data.actors?.['Диана'],data.progress?.['Диана']);
             return data;
@@ -21807,6 +21907,7 @@
           'Рустам':activeOf(overview?.['Рустам']),
           'Диана':activeOf(overview?.['Диана']),
         };
+        luluWellnessReadouts.fasting=fastingOverviewState;
 
         const selfActor=currentActor==='Диана'?'Диана':'Рустам';
         renderFastingProfileOutline(fastingOverviewState[selfActor]);

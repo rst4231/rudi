@@ -10,7 +10,7 @@ async function boot(page,hours,workDay=null){
    const walk={actor:'Рустам',walkedAt,peed:true};
    return route.fulfill({json:{ok:true,actor:'Рустам',home:{activity:{lulu:{lastWalk:walk,walksMonth:[walk]}},workDay},lulu:{lastWalk:walk,walksMonth:[walk]}}});
  });
- await page.route('**/lulu-mouth-545.mp4',route=>route.fulfill({path:path.join(__dirname,'../../public/lulu-mouth-545.mp4'),contentType:'video/mp4'}));
+ await page.route('**/lulu-avatar-535.mp4',route=>route.fulfill({path:path.join(__dirname,'../../public/lulu-avatar-535.mp4'),contentType:'video/mp4'}));
  await page.goto('/');await expect(page.locator('body')).toHaveClass(/auth-ok/);
  const avatar=page.locator('#luluProfileAvatar');
  await avatar.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));

@@ -1105,6 +1105,8 @@ window.RudiSupplementApp={
   calendarHabitStatus,
   getActor:()=>actor,
   getItems:()=>items,
+  getLuluHabitSummary:()=>({date:habitTodayReminder.today,total:habitTodayReminder.habits.length,
+    done:habitTodayReminder.habits.filter(habit=>habitTodayReminder.statuses?.[habit.id]==='done').length}),
   setItems:(next)=>{items=Array.isArray(next)?next:items;render()},
   render,
   setStatus,

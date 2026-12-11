@@ -18362,6 +18362,7 @@ body.auth-pending [data-app-tab-section="home"]{display:none!important}
   pointer-events:none;animation:lulu-thought-in .22s ease-out both;
 }
 .lulu-thought[hidden]{display:none}
+.lulu-thought.lulu-thought-side::before,.lulu-thought.lulu-thought-side::after{display:none}
 .lulu-profile-page>.lulu-thought{z-index:5}
 .lulu-thought::before,.lulu-thought::after{
   content:'';position:absolute;left:var(--lulu-thought-tail,22px);top:100%;width:5px;height:5px;

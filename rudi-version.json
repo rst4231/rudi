@@ -1,15 +1,17 @@
 {
-  "current": "v5.45",
-  "versionBranch": "release/rudi-lulu-walk-mouth-v5-45-20261211",
+  "current": "v5.46",
+  "versionBranch": "release/rudi-lulu-sleep-context-v5-46-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.44",
+  "basedOnProduction": "v5.45",
   "notes": [
-    "Десять реплик Лулу по последней прогулке и движение рта в видеоаватарке."
+    "Дневное видео с морганием и ушами восстановлено. С 00:00 до 05:00 Лулу спит.",
+    "Мысли показываются до полуночи, с новыми шутками по доступным данным о привычках, добавках и таймере."
   ],
   "changes": [
-    "Use different jokes for each last walker and refresh the Lulu avatar loop."
+    "Use separate day and sleep loops with a midnight-to-06 quiet window.",
+    "Add contextual thoughts and fit them inside the card when space above is blocked."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
