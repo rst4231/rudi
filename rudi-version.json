@@ -1,15 +1,15 @@
 {
-  "current": "v5.44",
-  "versionBranch": "release/rudi-lulu-extra-phrases-v5-44-20261211",
+  "current": "v5.45",
+  "versionBranch": "release/rudi-lulu-walk-mouth-v5-45-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.43",
+  "basedOnProduction": "v5.44",
   "notes": [
-    "Ещё 20 авторских реплик французского бульдога Лулу; всего 56 фраз."
+    "Десять реплик Лулу по последней прогулке и движение рта в видеоаватарке."
   ],
   "changes": [
-    "Expand playful Lulu thoughts to 56 unique lines."
+    "Use different jokes for each last walker and refresh the Lulu avatar loop."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

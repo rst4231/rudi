@@ -8886,6 +8886,23 @@
         return candidates[Math.floor(random()*candidates.length)];
       }
 
+      const luluWalkThoughts={"Рустам":["С Рустамом гуляла. Я выбирала маршрут, он держал карту.","Рустам сказал «последний круг». Это у нас жанр фантастики.","На прогулке с Рустамом я была навигатором. С голосом он уже смирился.","Рустам выгулял меня. Я его тоже. Кто меньше устал, не обсуждаем.","Гуляли с Рустамом. Он считал шаги, я считала кусты."],"Диана":["С Дианой гуляла. Она сказала «пойдём домой». Я попросила обосновать.","Диана взяла поводок. Не знаю, зачем. Я и так знала, куда ей идти.","Диана сказала «быстренько». Я понюхала это слово со всех сторон.","С Дианой сходили прогуляться. Выгулялись обе, отчёт пишу я.","С Дианой гуляла. Она выбирала дорогу, я — где задержаться."]};
+      const luluSeenWalkThoughts=new Map();
+      function pickLuluWalkThought(actor,last,random=Math.random){
+        if(!Object.hasOwn(luluWalkThoughts,actor))return '';
+        const lines=luluWalkThoughts[actor];
+        const shown=luluSeenWalkThoughts.get(actor)||new Set();
+        let candidates=lines.filter(line=>!shown.has(line)&&line!==last);
+        if(!candidates.length){
+          shown.clear();
+          candidates=lines.filter(line=>line!==last);
+        }
+        luluSeenWalkThoughts.set(actor,shown);
+        return candidates[Math.floor(random()*candidates.length)];
+      }
+      function recordLuluWalkThought(actor,line){
+        luluSeenWalkThoughts.get(actor)?.add(line);
+      }
       function luluThoughtsQuietHours(now=new Date()){
         const hour=Number(getMoscowParts(now).hour)%24;
         return hour>=23||hour<6;
@@ -8911,7 +8928,7 @@
         const bubble=document.createElement('span');
         bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
         (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
-        let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity;
+        let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity,walkJokeCooldown=0;
         const viewport=window.visualViewport;
         const personTiles=profile?[]:[...document.querySelectorAll('#homeRustamTile,#homeDianaTile')];
         const timeWatch=personTiles.length?new MutationObserver(()=>position()):null;
@@ -8964,19 +8981,28 @@
           if(showing){
             showing=false;bubble.hidden=true;track(false);after(randomDelay(23000,39000));return;
           }
-          const age=Date.now()-Date.parse(homeDashboardState.lulu?.lastWalk?.walkedAt||'');
+          const walk=homeDashboardState.lulu?.lastWalk;
+          const age=Date.now()-Date.parse(walk?.walkedAt||'');
           const overdue=age>=8*60*60*1000;
           const workDay=homeDashboardState.workDay,today=todayState().key;
           const missesDiana=workDay?.date===today&&dianaWorkingNow(workDay);
           const missing='Скучаю по хозяйке';
           const walkPrompt=overdue&&Date.now()-lastWalkPrompt>=15*60*1000;
-          const phrase=walkPrompt?'Хочу гулять!':
-            missesDiana&&missedOn!==today?missing:pickLuluPlayfulThought(last);
+          const missPrompt=missesDiana&&missedOn!==today;
+          const walkJoke=!walkPrompt&&!missPrompt&&walkJokeCooldown===0&&Number.isFinite(age)&&age>=0
+            ?pickLuluWalkThought(walk?.actor,last):'';
+          const phrase=walkPrompt?'Хочу гулять!':missPrompt?missing:walkJoke||pickLuluPlayfulThought(last);
           bubble.textContent=phrase;showing=true;position();
           if(bubble.hidden){showing=false;after(randomDelay(1800,3400));return;}
           if(phrase===missing)missedOn=today;
           else if(phrase==='Хочу гулять!')lastWalkPrompt=Date.now();
-          else luluSeenPlayfulThoughts.add(phrase);
+          else if(walkJoke){
+            recordLuluWalkThought(walk?.actor,phrase);
+            walkJokeCooldown=4;
+          }else{
+            luluSeenPlayfulThoughts.add(phrase);
+            walkJokeCooldown=Math.max(0,walkJokeCooldown-1);
+          }
           last=phrase;track(true);after(4900);
         }
         function stop(){
@@ -9009,7 +9035,7 @@
             return;
           }
           if(pending||!video.paused)return;
-          if(!video.getAttribute('src'))video.src='/lulu-avatar-535.mp4';
+          if(!video.getAttribute('src'))video.src='/lulu-mouth-545.mp4';
           pending=true;
           video.play().then(()=>{if(!eligible())video.pause();}).catch(error=>{
             if(error?.name!=='AbortError')failed=true;
