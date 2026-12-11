@@ -18513,7 +18513,7 @@ body.auth-login:has(.rudi-offline-banner:not([hidden])) .app-gate{padding-top:ca
 body.auth-login .app-gate-card{width:min(100%,320px);gap:7px;padding:0;border:0;background:transparent;box-shadow:none}
 body.auth-login .rudi-auth-form{gap:8px;margin-top:3px}
 body.auth-login .rudi-auth-pin{min-height:44px;border:0}
-body.auth-login .rudi-auth-pin:focus{box-shadow:none}
+body.auth-login .rudi-auth-pin:focus{outline:none;box-shadow:none}
 body.auth-login .rudi-auth-actor{min-height:42px}
 body.auth-login .rudi-pin-keypad{gap:8px}
 body.auth-login .rudi-pin-keypad button{border:0;background:var(--surface-strong)}
