@@ -11,7 +11,7 @@ function at(time){
  const api=create('Europe/Moscow',{hidden:false,addEventListener(){}},{dispatchEvent(){events++;}},(fn,delay)=>{queued={fn,delay};return 1},()=>{},class{},current);
  return {api,get delay(){return queued.delay},get events(){return events},advance(time){now=new Date(time);queued.fn();}};
 }
-test('Lulu sleeps and hides all thoughts from 22:00 to 05:00 Moscow',()=>{
+test('Lulu uses sleep mode from 22:00 to 05:00 Moscow',()=>{
  const clock=at('2026-12-11T18:59:59.600Z');
  assert.equal(clock.api.luluThoughtsQuietHours(),false);
  assert.equal(clock.api.luluAvatarVideoSource(),'/lulu-avatar-535.mp4');
@@ -33,7 +33,7 @@ test('Lulu sleeps and hides all thoughts from 22:00 to 05:00 Moscow',()=>{
  assert.equal(clock.api.luluAvatarVideoSource(),'/lulu-avatar-535.mp4');
  assert.equal(clock.api.luluThoughtsQuietHours(),false);
  assert.equal(clock.delay,17*3600000);
- assert.match(app,/bindLuluThought\(host,profile,\(\)=>\(profile\?visible\(\):surfaceVisible\(\)\)&&!luluThoughtsQuietHours\(\)/);
+ assert.match(app,/bindLuluThought\(host,profile,\(\)=>\(profile\?visible\(\):surfaceVisible\(\)\)&&!document\.body\.matches/);
 });
 test('all fifty-six playful lines rotate before repetition',()=>{
  const {api}=at('2026-12-11T12:00:00Z');
@@ -131,14 +131,14 @@ test('only unfinished household tasks from the shared day produce calendar jokes
 function checkLuluCadence(app){
  const src=app.slice(app.indexOf("      let luluHomeThoughtCadence=")>=0?app.indexOf("      let luluHomeThoughtCadence="):app.indexOf("      function bindLuluThought("),app.indexOf("      function bindLuluAvatarVideo("));
  function harness(profile=false,random=0){
-  let now=1000000,timer=null,eligible=true,index=0,bubble,avatarBottom=150;
+  let now=1000000,timer=null,eligible=true,index=0,bubble,avatarBottom=150,sleep=false;
   const seen=new Set(), host={closest(){return root},getBoundingClientRect(){return {width:50,height:50,left:80,top:avatarBottom-50,bottom:avatarBottom}}};
   const root={append(x){bubble=x}};
   const doc={createElement(){return {setAttribute(){},offsetWidth:30,offsetHeight:20,style:{setProperty(){}},remove(){}}},body:root,documentElement:{clientWidth:375}};
   const win={innerHeight:800,addEventListener(){},removeEventListener(){},setTimeout(fn,delay){timer={fn,delay};return 1}};
-  const bind=new Function('document','window','clearTimeout','Date','Math','homeDashboardState','todayState','luluDailyLedger','currentLuluWellnessThoughts','currentLuluSharedTaskThoughts','pickLuluPlayfulThought','luluSeenPlayfulThoughts','currentActor',src+'\nreturn bindLuluThought;')(doc,win,()=>{timer=null},{now:()=>now,parse:Date.parse},{random:()=>random,max:Math.max,min:Math.min,floor:Math.floor},{},()=>({key:'2026-12-11'}),{load:()=>({has:line=>seen.has(line),record:line=>seen.add(line)})},()=>[],()=>[],()=>'line '+(++index),seen,'Рустам');
+  const bind=new Function('document','window','clearTimeout','Date','Math','homeDashboardState','todayState','luluDailyLedger','currentLuluWellnessThoughts','currentLuluSharedTaskThoughts','pickLuluPlayfulThought','luluSeenPlayfulThoughts','currentActor','luluThoughtsQuietHours',src+'\nreturn bindLuluThought;')(doc,win,()=>{timer=null},{now:()=>now,parse:Date.parse},{random:()=>random,max:Math.max,min:Math.min,floor:Math.floor},{},()=>({key:'2026-12-11'}),{load:()=>({has:line=>seen.has(line),record:line=>seen.add(line)})},()=>[],()=>[],()=>'line '+(++index),seen,'Рустам',()=>sleep);
   let b=bind(host,profile,()=>eligible);b.sync();
-  return {get delay(){return timer?.delay},get top(){return bubble.style.top},get variant(){return bubble.className},moveAvatar(bottom){avatarBottom=bottom;b.sync()},get line(){return bubble.hidden?'':bubble.textContent},seen,advance(ms){now+=ms},tick(){const t=timer;now+=t.delay;timer=null;t.fn()},setVisible(value){eligible=value;b.sync()},remount(){b.destroy();b=bind(host,profile,()=>eligible);b.sync()}};
+  return {get delay(){return timer?.delay},get top(){return bubble.style.top},get variant(){return bubble.className},moveAvatar(bottom){avatarBottom=bottom;b.sync()},setSleep(value){sleep=value;b.sync()},get line(){return bubble.hidden?'':bubble.textContent},seen,advance(ms){now+=ms},tick(){const t=timer;now+=t.delay;timer=null;t.fn()},setVisible(value){eligible=value;b.sync()},remount(){b.destroy();b=bind(host,profile,()=>eligible);b.sync()}};
  }
  const assert=(actual,expected)=>{if(actual!==expected)throw new Error('wanted '+expected+', got '+actual)};
  let home=harness();home.tick();assert(home.line,'line 1');assert(home.delay,60000);
@@ -147,7 +147,15 @@ function checkLuluCadence(app){
  home.tick();assert(home.line,'line 2');assert(home.seen.size,2);
  home.setVisible(false);home.advance(91000);home.setVisible(true);assert(home.line,'');home.tick();assert(home.line,'line 3');
  let placement=harness();placement.tick();assert(placement.top,'158px');assert(placement.variant,'lulu-thought lulu-thought--below');placement.moveAvatar(789);assert(placement.line,'');placement.moveAvatar(300);assert(placement.top,'308px');assert(placement.line,'line 1');
+ for(const isProfile of [false,true]){
+   const night=harness(isProfile);night.tick();assert(night.line,'line 1');
+   night.setSleep(true);assert(night.line,'');assert(night.delay,1500);
+   night.tick();assert(night.line,'💤');assert(night.delay,6000);assert(night.seen.size,1);
+   night.tick();assert(night.line,'');assert(night.delay,90000);
+   night.tick();assert(night.line,'🌙');assert(night.seen.size,1);
+   night.setSleep(false);assert(night.line,'');night.tick();assert(night.line,'line 2');
+ }
  let end=harness(false,1);end.tick();assert(end.delay,90000);
  let profile=harness(true);profile.tick();assert(profile.top,'72px');assert(profile.variant,'lulu-thought');assert(profile.delay,4900);profile.tick();assert(profile.line,'');assert(profile.delay,23000);
 }
-test('home Lulu rotates every 60–90 seconds, retains the phrase on return, and leaves profile timing unchanged',()=>checkLuluCadence(app));
+test('home Lulu rotates every 60–90 seconds, retains the phrase on return, leaves profile timing unchanged, and shows only occasional sleep emojis',()=>checkLuluCadence(app));

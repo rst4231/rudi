@@ -1,15 +1,15 @@
 {
-  "current": "v5.56",
-  "versionBranch": "release/rudi-lulu-real-clock-v5-56-20261211",
+  "current": "v5.57",
+  "versionBranch": "release/rudi-lulu-sleep-emojis-v5-57-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.55",
+  "basedOnProduction": "v5.56",
   "notes": [
-    "Исправлено ночное переключение видео и баблов Лулу."
+    "С 22:00 до 05:00 у Лулу иногда появляются баблы только с эмодзи."
   ],
   "changes": [
-    "Read proper Moscow clock components in Lulu scheduling instead of the date-only helper. Regression test uses source time helpers, including the reported time."
+    "Separate nighttime emoji cadence from daytime quotes and their seen ledger."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

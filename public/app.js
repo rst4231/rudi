@@ -9040,11 +9040,13 @@
       document.addEventListener('visibilitychange',scheduleLuluThoughtHours);
 
       let luluHomeThoughtCadence=null;
+      const luluSleepEmojis=['💤','🌙','😴','🌙💤'];
       function bindLuluThought(host,profile,eligible){
         const bubble=document.createElement('span');
         bubble.className=profile?'lulu-thought':'lulu-thought lulu-thought--below';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
         (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
         let timer=0,showing=false,last='',listen=false,missedOn='',lastWalkPrompt=-Infinity,walkJokeCooldown=0,wellnessCooldown=0;
+        let sleeping=luluThoughtsQuietHours(),lastSleepEmoji='';
         const wellnessShown=new Set();
         const viewport=window.visualViewport;
         const randomDelay=(min,max)=>min+Math.random()*(max-min);
@@ -9075,6 +9077,15 @@
         function tick(){
           timer=0;
           if(!eligible()){stop();return;}
+          if(sleeping!==luluThoughtsQuietHours()){sync();return;}
+          if(sleeping){
+            if(showing){stop();after(randomDelay(90000,140000));return;}
+            const choices=luluSleepEmojis.filter(emoji=>emoji!==lastSleepEmoji);
+            const emoji=choices[Math.floor(Math.random()*choices.length)];
+            bubble.textContent=emoji;showing=true;position();
+            if(bubble.hidden){showing=false;after(randomDelay(90000,140000));return;}
+            lastSleepEmoji=emoji;track(true);after(6000);return;
+          }
           if(showing&&profile){
             showing=false;bubble.hidden=true;track(false);after(randomDelay(23000,39000));return;
           }
@@ -9120,9 +9131,12 @@
         function stop(){
           clearTimeout(timer);timer=0;showing=false;bubble.hidden=true;track(false);
         }
-        return {sync(){
+        function sync(){
+          const nextSleep=luluThoughtsQuietHours();
+          if(sleeping!==nextSleep){sleeping=nextSleep;stop();}
           if(!eligible())stop();
           else if(!timer&&!showing){
+            if(sleeping){after(randomDelay(1500,3500));return;}
             const saved=profile?null:luluHomeThoughtCadence;
             const remaining=saved?saved.nextAt-Date.now():0;
             if(remaining>0&&saved.actor===currentActor&&saved.day===todayState().key){
@@ -9130,7 +9144,8 @@
             }else after(profile?randomDelay(1300,2600):randomDelay(260,540));
           }
           else if(showing)position();
-        },destroy(){stop();bubble.remove();}};
+        }
+        return {sync,destroy(){stop();bubble.remove();}};
       }
       function bindLuluAvatarVideo(host,profile=false){
         const video=host?.querySelector('video');
@@ -9145,7 +9160,7 @@
             document.body.dataset.appTab==='home'&&!document.body.matches('.lulu-profile-open,.notes-center-open,.partner-profile-open,.rudi-modal-open'));
         const visible=()=>inView&&surfaceVisible();
         const eligible=()=>visible()&&!motion?.matches;
-        const thought=bindLuluThought(host,profile,()=>(profile?visible():surfaceVisible())&&!luluThoughtsQuietHours()&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
+        const thought=bindLuluThought(host,profile,()=>(profile?visible():surfaceVisible())&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
         function sync(){
           thought.sync();
 
