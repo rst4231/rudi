@@ -1,15 +1,15 @@
 {
-  "current": "v5.50",
-  "versionBranch": "release/rudi-lulu-home-cadence-v5-50-20261211",
+  "current": "v5.51",
+  "versionBranch": "release/rudi-home-arcade-v5-51-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.49",
+  "basedOnProduction": "v5.50",
   "notes": [
-    "На главной фразы Лулу меняются раз в 60–90 секунд."
+    "Игровой блок на главной оформлен как мини-аркада с иллюстрациями для трёх игр."
   ],
   "changes": [
-    "Preserve the current home bubble and rotation deadline when briefly leaving home. Profile timing is unchanged."
+    "Restyle only the home games block and preserve routing, badge behavior, and home placement."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
