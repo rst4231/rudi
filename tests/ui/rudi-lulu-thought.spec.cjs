@@ -2,13 +2,13 @@ const {test,expect}=require('@playwright/test');
 const path=require('node:path');
 test.use({serviceWorkers:'block'});
 const now=new Date('2026-12-11T16:30:00Z');
-async function boot(page,hours){
+async function boot(page,hours,workDay=null){
  await page.clock.setFixedTime(now);
  await page.route(/https:\/\/telegram\.org\/js\/telegram-web-app\.js/,route=>route.fulfill({contentType:'application/javascript',body:'window.Telegram={WebApp:{initData:"test",initDataUnsafe:{user:{id:123}},platform:"ios",ready(){},expand(){}}};'}));
  await page.route('**/api/**',route=>{
    const walkedAt=new Date(+now-hours*3600000).toISOString();
    const walk={actor:'Рустам',walkedAt,peed:true};
-   return route.fulfill({json:{ok:true,actor:'Рустам',home:{activity:{lulu:{lastWalk:walk,walksMonth:[walk]}}},lulu:{lastWalk:walk,walksMonth:[walk]}}});
+   return route.fulfill({json:{ok:true,actor:'Рустам',home:{activity:{lulu:{lastWalk:walk,walksMonth:[walk]}},workDay},lulu:{lastWalk:walk,walksMonth:[walk]}}});
  });
  await page.route('**/lulu-avatar-535.mp4',route=>route.fulfill({path:path.join(__dirname,'../../public/lulu-avatar-535.mp4'),contentType:'video/mp4'}));
  await page.goto('/');await expect(page.locator('body')).toHaveClass(/auth-ok/);
@@ -68,4 +68,17 @@ test('thought clears a visible time label below the partner avatar',async({page}
  expect(b.x>=t.x+t.width||b.x+b.width<=t.x||b.y>=t.y+t.height||b.y+b.height<=t.y).toBe(true);
  expect(await avatar.boundingBox()).not.toBeNull();
  if(process.env.LULU_THOUGHT_SCREENSHOTS)await page.screenshot({path:process.env.LULU_THOUGHT_SCREENSHOTS+'/Лулу — время видно.png'});
+});
+
+test('Lulu misses Diana on both screens only while her recorded shift is active',async({page})=>{
+ const avatar=await boot(page,1,{date:'2026-12-11',working:true,events:[{startTime:'16:00',endTime:'22:00'}]});
+ await expect(page.locator('.lulu-thought:not([hidden])')).toHaveText('Скучаю по хозяйке',{timeout:8000});
+ await avatar.click();
+ await expect(page.locator('.lulu-profile-page .lulu-thought:not([hidden])')).toHaveText('Скучаю по хозяйке',{timeout:8000});
+});
+test('Lulu uses her normal playful thoughts outside the working shift',async({page})=>{
+ await boot(page,1,{date:'2026-12-11',working:true,events:[{startTime:'09:00',endTime:'17:00'}]});
+ const bubble=page.locator('.lulu-thought:not([hidden])');
+ await expect(bubble).toBeVisible({timeout:8000});
+ await expect(bubble).not.toHaveText('Скучаю по хозяйке');
 });

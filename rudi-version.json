@@ -1,15 +1,17 @@
 {
-  "current": "v5.38",
-  "versionBranch": "release/rudi-lulu-clear-v5-38-20261211",
+  "current": "v5.39",
+  "versionBranch": "release/rudi-lulu-shift-v5-39-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.37",
+  "basedOnProduction": "v5.38",
   "notes": [
-    "Облачко Лулу меньше и не перекрывает время у аватарки партнёра."
+    "Лулу скучает по хозяйке во время рабочей смены Дианы.",
+    "Обновлено фото Дианы в RUDI."
   ],
   "changes": [
-    "Keep compact Lulu thought bubbles clear of partner avatars and time labels."
+    "Use the existing work schedule for Lulu thoughts.",
+    "Return the private Diana avatar from authenticated bootstrap only."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

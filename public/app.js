@@ -8880,7 +8880,7 @@
         const bubble=document.createElement('span');
         bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
         (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
-        let timer=0,showing=false,last='',listen=false;
+        let timer=0,showing=false,last='',listen=false,missedOn='';
         const viewport=window.visualViewport;
         const personTiles=profile?[]:[...document.querySelectorAll('#homeRustamTile,#homeDianaTile')];
         const timeWatch=personTiles.length?new MutationObserver(()=>position()):null;
@@ -8935,10 +8935,16 @@
           }
           const age=Date.now()-Date.parse(homeDashboardState.lulu?.lastWalk?.walkedAt||'');
           const overdue=age>=8*60*60*1000;
-          const free=luluPlayfulThoughts.filter(line=>line!==last);
-          const phrase=overdue&&last!=='Хочу гулять!'?'Хочу гулять!':free[Math.floor(Math.random()*free.length)];
+          const workDay=homeDashboardState.workDay,today=todayState().key;
+          const missesDiana=workDay?.date===today&&dianaWorkingNow(workDay);
+          const missing='Скучаю по хозяйке';
+          const pool=missesDiana?[...luluPlayfulThoughts,missing]:luluPlayfulThoughts;
+          const free=pool.filter(line=>line!==last);
+          const phrase=overdue&&last!=='Хочу гулять!'?'Хочу гулять!':
+            missesDiana&&missedOn!==today?missing:free[Math.floor(Math.random()*free.length)];
           bubble.textContent=phrase;showing=true;position();
           if(bubble.hidden){showing=false;after(randomDelay(1800,3400));return;}
+          if(phrase===missing)missedOn=today;
           last=phrase;track(true);after(4900);
         }
         function stop(){
@@ -13485,7 +13491,8 @@
       }
 
       function applyTelegramProfiles(selfProfile,partnerProfile){
-        if(!avatar.classList.contains('has-photo')&&selfProfile?.photoDataUrl){
+        const selfRudiPhoto=currentActor==='Диана'&&selfProfile?.rudiAvatar===true?String(selfProfile.photoDataUrl||''):'';
+        if((selfRudiPhoto||!avatar.classList.contains('has-photo'))&&selfProfile?.photoDataUrl){
           avatarImage.src=String(selfProfile.photoDataUrl);
           avatarImage.alt='Фото профиля '+(displayName.textContent||'Telegram');
           avatarImage.addEventListener('load',()=>avatar.classList.add('has-photo'),{once:true});
@@ -13521,7 +13528,7 @@
 
         const selfForWishlist={
           name:firstName||currentActor,
-          photoDataUrl:String(user?.photo_url||selfProfile?.photoDataUrl||'').trim()
+          photoDataUrl:String(selfRudiPhoto||user?.photo_url||selfProfile?.photoDataUrl||'').trim()
         };
         const rustamProfile=currentActor==='Рустам'?selfForWishlist:partnerProfile;
         const dianaProfile=currentActor==='Диана'?selfForWishlist:partnerProfile;

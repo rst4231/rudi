@@ -1204,6 +1204,13 @@ async function telegramPhotoDataUrl(fileId, options = {}) {
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
+function rudiProfileWithAvatar(profile, actor, env) {
+  if (!profile || actor !== 'Диана') return profile;
+  const data = String(env?.RUDI_DIANA_PROFILE_AVATAR_B64 || '').trim();
+  if (data.length < 16 || data.length > 32768 || !data.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return profile;
+  return { ...profile, photoDataUrl: 'data:image/jpeg;base64,' + data, rudiAvatar: true };
+}
+
 async function readTelegramProfile(userId, fallbackName, options = {}) {
   const id = Number(userId);
   const fallback = { name: String(fallbackName || 'Партнёр'), photoDataUrl: '' };
@@ -3783,8 +3790,8 @@ async function handleRudiAction(req, res, action, options = {}) {
       const response = res.status(200).json({
         ok: true,
         actor,
-        ...(selfProfile ? { selfProfile } : {}),
-        ...(partnerProfile ? { partnerProfile } : {}),
+        ...(selfProfile ? { selfProfile: rudiProfileWithAvatar(selfProfile, actor, options.env || process.env) } : {}),
+        ...(partnerProfile ? { partnerProfile: rudiProfileWithAvatar(partnerProfile, partnerActor, options.env || process.env) } : {}),
         holidayHighlights: holidays?.items || [],
         uiPreferences: effectiveUiPreferences || null,
         partnerUiPreferences: partnerUiPreferences?.initialized ? partnerUiPreferences : null,
