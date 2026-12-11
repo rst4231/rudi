@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const app=fs.readFileSync('public/app.js','utf8');
 const range=app.slice(app.indexOf('      const luluPlayfulThoughts='),app.indexOf('      function bindLuluThought('));
-const create=new Function('getMoscowParts','document','window','setTimeout','clearTimeout','Event','Date',range+'\nreturn {luluThoughtsQuietHours,pickLuluPlayfulThought,luluSeenPlayfulThoughts,pickLuluWalkThought,recordLuluWalkThought,luluAvatarVideoSource,luluWellnessThoughts,luluThoughtSideLane};');
+const create=new Function('getMoscowParts','document','window','setTimeout','clearTimeout','Event','Date',range+'\nreturn {luluThoughtsQuietHours,pickLuluPlayfulThought,luluSeenPlayfulThoughts,pickLuluWalkThought,recordLuluWalkThought,luluAvatarVideoSource,luluWellnessThoughts,createLuluDailyLedger};');
 function at(time){
  let now=new Date(time); let queued=null,events=0;
  const parts=d=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
@@ -58,7 +58,7 @@ test('last-walker jokes match the recorded person and do not repeat within the r
    assert.equal(seen.size,5);
    assert.notEqual(api.pickLuluWalkThought(actor,last,()=>0),last);
  }
- assert.match(app,/pickLuluWalkThought\(walk\?\.actor,last\)/);
+ assert.match(app,/pickLuluWalkThought\(walk\?\.actor,last,Math\.random,allow\)/);
 });
 
 test('only active known supplements, running fasting timers, and evening habit counts produce thoughts',()=>{
@@ -79,26 +79,27 @@ test('only active known supplements, running fasting timers, and evening habit c
  assert.ok(!JSON.stringify(result).includes('секретное название'));
  assert.ok(!api.luluWellnessThoughts({...st,evening:false},Date.parse('2026-12-11T18:00:00Z')).some(x=>x.key.startsWith('habit:')));
 });
-test('a narrow home card has a safe lane between the name and walk button',()=>{
- const {api}=at('2026-12-11T18:00:00Z');
- const lane=api.luluThoughtSideLane({left:12,right:308},{right:70},131,265,320);
- assert.equal(lane.left,136);
- assert.equal(lane.right,260);
- assert.equal(api.luluThoughtSideLane({left:12,right:308},{right:70},229,265,320),null);
-});
 
-test('home thought mounts in Lulu’s reserved row and is visible without browser hit testing',()=>{
+test('daily phrase memory is shared across reopen and resets on the next Moscow date',()=>{
+ const {api}=at('2026-12-11T18:00:00Z');
+ const saved=new Map(),storage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
+ const first=api.createLuluDailyLedger(()=>storage).load('2026-12-11');
+ assert.equal(first.has('Хочу гулять!'),false);
+ first.record('Хочу гулять!');
+ const second=api.createLuluDailyLedger(()=>storage).load('2026-12-11');
+ assert.equal(second.has('Хочу гулять!'),true);
+ assert.ok(![...saved.values()].join('').includes('гулять'));
+ const nextDay=api.createLuluDailyLedger(()=>storage).load('2026-12-12');
+ assert.equal(nextDay.has('Хочу гулять!'),false);
+ const filtered=api.pickLuluPlayfulThought('',()=>0,line=>line==='Можно на диван?');
+ assert.equal(filtered,'Можно на диван?');
+ assert.equal(api.pickLuluPlayfulThought('',()=>0,()=>false),undefined);
+ assert.equal(api.pickLuluWalkThought('Диана','',()=>0,()=>false),'');
+});
+test('home thought mounts as an overlay without a row, hit testing, or clock overlap suppression',()=>{
  const source=app.slice(app.indexOf('      function bindLuluThought('),app.indexOf('      function bindLuluAvatarVideo('));
- const element=()=>({hidden:false,classList:{add(){}},setAttribute(){},append(child){this.child=child},remove(){}});
- const tile=element();tile.prepend=tile.append;
- const document={createElement:element,querySelectorAll:()=>[]};
- const host={closest:(selector)=>selector==='#homeLuluTile'?tile:null};
- const timers=[];
- const create=new Function('document','luluThoughtsQuietHours','window','clearTimeout','homeDashboardState','todayState','dianaWorkingNow','pickLuluPlayfulThought','currentLuluWellnessThoughts','luluSeenPlayfulThoughts',source+'\nreturn bindLuluThought;');
- const bind=create(document,()=>false,{setTimeout:(fn)=>timers.push(fn)},()=>{}, {lulu:null},()=>({key:'day'}),()=>false,()=> 'Test visible thought',()=>[],new Set());
- const handle=bind(host,false,()=>true);handle.sync();timers.shift()();
- assert.equal(tile.child.className,'lulu-thought-home-slot');
- assert.equal(tile.child.child.hidden,false);
- assert.equal(tile.child.child.textContent,'Test visible thought');
- assert.ok(timers.length>0);
+ assert.match(source,/document\.body\)\.append\(bubble\)/);
+ assert.ok(!source.includes('elementFromPoint'));
+ assert.ok(!source.includes('protectedRects'));
+ assert.ok(source.includes('ledger.record(phrase)'));
 });

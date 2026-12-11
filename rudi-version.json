@@ -1,15 +1,15 @@
 {
-  "current": "v5.47",
-  "versionBranch": "release/rudi-lulu-home-slot-v5-47-20261211",
+  "current": "v5.48",
+  "versionBranch": "release/rudi-lulu-daily-bubbles-v5-48-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.46",
+  "basedOnProduction": "v5.47",
   "notes": [
-    "Облачко Лулу закреплено в собственной строке на главной, не перекрывая соседей."
+    "Облачка снова над аватаркой. Показанная фраза не повторяется в тот же день по Москве, включая смену экранов и переоткрытие RUDI."
   ],
   "changes": [
-    "Keep home thoughts visible between rotations without viewport hit testing."
+    "Restore the home speech bubble overlay without overlap suppression and persist daily phrase deduplication."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
