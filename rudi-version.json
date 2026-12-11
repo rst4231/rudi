@@ -1,15 +1,15 @@
 {
-  "current": "v5.40",
-  "versionBranch": "release/rudi-telegram-avatars-v5-40-20261211",
+  "current": "v5.41",
+  "versionBranch": "release/rudi-avatars-monthly-v5-41-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.39",
+  "basedOnProduction": "v5.40",
   "notes": [
-    "Обе аватарки синхронизируются с Telegram только при смене фото."
+    "Проверяем фото Telegram раз в месяц и не убираем аватарку при отсутствии фото."
   ],
   "changes": [
-    "Check Telegram avatar versions on open and while visible; reuse unchanged photos."
+    "Keep last successful profile photos and use a private fallback for Diana when Telegram does not supply an image."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

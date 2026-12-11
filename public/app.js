@@ -12884,15 +12884,19 @@
         return true;
       }
 
-      const PROFILE_CACHE_KEY='rudi-profile-cache-v2';
-      const PROFILE_CACHE_REFRESH_MS=10*60*1000;
+      const PROFILE_CACHE_KEY='rudi-profile-cache-v3';
+      const PROFILE_CACHE_REFRESH_MS=30*24*60*60*1000;
 
       function readProfileCache(actor=currentActor){
         try{
           const cached=JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY)||'null');
-          if(!cached||cached.actor!==actor) return null;
-          if(!cached.selfProfile&&!cached.partnerProfile) return null;
-          return cached;
+          if(cached?.actor===actor&&(cached.selfProfile||cached.partnerProfile))return cached;
+          const previous=['rudi-profile-cache-v2','rudi-profile-cache-v1'].map(key=>{
+            try{return JSON.parse(localStorage.getItem(key)||'null')}catch(_){return null}
+          }).filter(row=>row?.actor===actor);
+          const selfProfile=previous.find(row=>row.selfProfile?.photoDataUrl)?.selfProfile||null;
+          const partnerProfile=previous.find(row=>row.partnerProfile?.photoDataUrl)?.partnerProfile||null;
+          return selfProfile||partnerProfile?{actor,selfProfile,partnerProfile,updatedAt:0}:null;
         }catch(_){return null}
       }
 
@@ -12909,7 +12913,7 @@
 
       function profileCacheNeedsRefresh(cached){
         const updatedAt=Number(cached?.updatedAt||0);
-        return !updatedAt||Date.now()-updatedAt>PROFILE_CACHE_REFRESH_MS;
+        return !updatedAt||Date.now()-updatedAt>=PROFILE_CACHE_REFRESH_MS;
       }
 
       function knownTelegramProfilePhotos(cached){
@@ -12918,6 +12922,7 @@
       }
       function mergeTelegramProfile(profile,cached){
         if(!profile?.photoKey)return cached||profile||null;
+        if(cached?.photoDataUrl&&(profile.photoFallback||profile.photoKey==='none'))return cached;
         if(!profile.photoUnchanged)return profile;
         return cached?.photoKey===profile.photoKey&&cached.photoDataUrl
           ?{name:profile.name,photoKey:profile.photoKey,photoDataUrl:cached.photoDataUrl}
@@ -12947,7 +12952,6 @@
           }
         }).catch(()=>{}).finally(()=>{telegramProfileSync=null});
       }
-      setInterval(refreshVisibleTelegramProfiles,60*1000);
       window.addEventListener('focus',refreshVisibleTelegramProfiles);
       document.addEventListener('visibilitychange',refreshVisibleTelegramProfiles);
 

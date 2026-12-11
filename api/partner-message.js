@@ -1145,7 +1145,7 @@ async function sendMoodNotificationToPartner(actor, mood, options = {}) {
   }
 }
 
-const TELEGRAM_PROFILE_CACHE_TTL_MS = 10 * 60 * 1000;
+const TELEGRAM_PROFILE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const telegramProfileMemoryCache = new Map();
 
 function cachedTelegramProfile(userId, now = Date.now()) {
@@ -1203,9 +1203,16 @@ async function telegramPhotoDataUrl(fileId, options = {}) {
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
+function telegramProfileWithFallback(profile, actor, env) {
+  if (!profile || profile.photoDataUrl || actor !== 'Диана') return profile;
+  const data = String(env?.RUDI_DIANA_PROFILE_AVATAR_B64 || '').trim();
+  if (data.length < 16 || data.length > 32768 || !data.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return profile;
+  return { ...profile, photoDataUrl: 'data:image/jpeg;base64,' + data, photoKey: 'diana-fallback-v1', photoFallback: true };
+}
+
 function telegramProfileDelta(profile, knownKey) {
   if (!profile || !profile.photoDataUrl || profile.photoKey !== knownKey) return profile;
-  return { name: profile.name, photoKey: profile.photoKey, photoUnchanged: true };
+  return { name: profile.name, photoKey: profile.photoKey, photoUnchanged: true, ...(profile.photoFallback ? { photoFallback:true } : {}) };
 }
 
 async function readTelegramProfile(userId, fallbackName, options = {}) {
@@ -1217,7 +1224,7 @@ async function readTelegramProfile(userId, fallbackName, options = {}) {
   if (cached) return cached;
 
   try {
-    const chat = await telegramBotCall('getChat', { chat_id: id }, options);
+    const chat = await telegramBotCall('getChat', { chat_id: id }, options).catch(() => null);
     const name = String(chat?.first_name || '').trim()
       || String(chat?.title || '').trim().split(/\s+/)[0]
       || String(fallback.name || '').trim().split(/\s+/)[0]
@@ -1242,6 +1249,7 @@ async function readTelegramProfile(userId, fallbackName, options = {}) {
       ? (previous?.photoKey === photoKey && previous.photoDataUrl ? previous.photoDataUrl : await telegramPhotoDataUrl(fileId, options))
       : '';
     if (fileId && !photoDataUrl) return previous || fallback;
+    if (!chat && !fileId && previous?.photoDataUrl) return previous;
     return cacheTelegramProfile(id, { name, photoDataUrl, photoKey }, now);
   } catch (_) {
     return telegramProfileMemoryCache.get(id)?.profile || fallback;
@@ -3728,8 +3736,8 @@ async function handleRudiAction(req, res, action, options = {}) {
         readTelegramProfile(recipientFor(actor, recipients), partnerActor, options),
       ]);
       return res.status(200).json({ ok:true, actor,
-        selfProfile:telegramProfileDelta(selfProfile, body.knownProfilePhotos?.self),
-        partnerProfile:telegramProfileDelta(partnerProfile, body.knownProfilePhotos?.partner),
+        selfProfile:telegramProfileDelta(telegramProfileWithFallback(selfProfile, actor, options.env || process.env), body.knownProfilePhotos?.self),
+        partnerProfile:telegramProfileDelta(telegramProfileWithFallback(partnerProfile, partnerActor, options.env || process.env), body.knownProfilePhotos?.partner),
       });
     } catch (error) {
       return res.status(statusForError(error)).json({ ok:false, error:String(error?.message || error) });
@@ -3813,8 +3821,8 @@ async function handleRudiAction(req, res, action, options = {}) {
       const response = res.status(200).json({
         ok: true,
         actor,
-        ...(selfProfile ? { selfProfile: telegramProfileDelta(selfProfile, body.knownProfilePhotos?.self) } : {}),
-        ...(partnerProfile ? { partnerProfile: telegramProfileDelta(partnerProfile, body.knownProfilePhotos?.partner) } : {}),
+        ...(selfProfile ? { selfProfile: telegramProfileDelta(telegramProfileWithFallback(selfProfile, actor, options.env || process.env), body.knownProfilePhotos?.self) } : {}),
+        ...(partnerProfile ? { partnerProfile: telegramProfileDelta(telegramProfileWithFallback(partnerProfile, partnerActor, options.env || process.env), body.knownProfilePhotos?.partner) } : {}),
         holidayHighlights: holidays?.items || [],
         uiPreferences: effectiveUiPreferences || null,
         partnerUiPreferences: partnerUiPreferences?.initialized ? partnerUiPreferences : null,

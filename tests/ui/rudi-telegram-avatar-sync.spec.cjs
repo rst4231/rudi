@@ -27,6 +27,10 @@ test('Telegram photo changes on both cards, while unchanged photos keep their so
  await page.evaluate(()=>{window.avatarWrites=0;new MutationObserver(records=>{window.avatarWrites+=records.length}).observe(document.querySelector('#avatarImage'),{attributes:true,attributeFilter:['src']});});
  await page.clock.fastForward(11*60000);
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect(partner).toHaveAttribute('src',oldPartner);
+ expect(refresh).toBe(0);
+ await page.clock.fastForward(30*24*60*60000);
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await expect(partner).toHaveAttribute('src',newPartner);
  await expect(self).toHaveAttribute('src',oldSelf);
  expect(await page.evaluate(()=>window.avatarWrites)).toBe(0);

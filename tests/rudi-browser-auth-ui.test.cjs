@@ -194,8 +194,8 @@ test('home screen icon and detailed car header use the current supplied assets',
 
 
 test('profile photos are reused locally and Telegram profile fetches are skipped on fresh bootstrap cache', () => {
-  assert.match(app,/const PROFILE_CACHE_KEY='rudi-profile-cache-v2'/);
-  assert.match(app,/const PROFILE_CACHE_REFRESH_MS=10\*60\*1000/);
+  assert.match(app,/const PROFILE_CACHE_KEY='rudi-profile-cache-v3'/);
+  assert.match(app,/const PROFILE_CACHE_REFRESH_MS=30\*24\*60\*60\*1000/);
   assert.match(app,/applySessionIdentity\(\);\s*applyCachedTelegramProfiles\(\);/);
   assert.match(app,/const includeProfiles=profileCacheNeedsRefresh\(cachedProfiles\)/);
   assert.match(app,/ticktickHandoff:ticktickHandoffToken,\s*includeProfiles/);
