@@ -1,19 +1,19 @@
 {
-  "current": "v5.26",
-  "versionBranch": "release/rudi-round-pin-v5-26-20261211",
+  "current": "v5.27",
+  "versionBranch": "release/rudi-daily-compliments-v5-27-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.25",
+  "basedOnProduction": "v5.26",
   "notes": [
-    "Крупные круглые клавиши и увеличенные цифры на экране PIN.",
-    "Имя и аватар выбранного профиля над заголовком входа.",
-    "Новогоднее оформление главной страницы до 11 января включительно."
+    "364 разных комплимента на главной для обоих профилей, один в день по Москве.",
+    "Компактный PIN-экран без серой рамки, автопроверка после шестой цифры.",
+    "Гирлянда видна на первом экране; украшения до 11 января включительно."
   ],
   "changes": [
-    "Make the PIN keypad circular and larger.",
-    "Show the selected profile above the PIN heading.",
-    "Keep home decorations active through January 11 in Moscow time."
+    "Render daily compliments locally without repeating.",
+    "Fit PIN and auto-submit after six digits.",
+    "Make holiday decoration visible near the Home greeting."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

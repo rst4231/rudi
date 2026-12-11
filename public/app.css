@@ -18508,9 +18508,27 @@ html[data-theme="light"] #financeCategoryList .finance-add-category-coin{backgro
 .rudi-pin-keypad button{box-sizing:border-box;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--text);font:inherit;font-size:27px;font-weight:650;line-height:1;touch-action:manipulation;cursor:pointer}
 .rudi-pin-keypad button:active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .rudi-pin-keypad button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-body.auth-login .app-gate{overflow-y:auto;align-items:safe center}
+body.auth-login .app-gate{overflow-y:auto;align-items:safe center;padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+body.auth-login:has(.rudi-offline-banner:not([hidden])) .app-gate{padding-top:calc(max(8px,env(safe-area-inset-top)) + 42px)}
+body.auth-login .app-gate-card{width:min(100%,320px);gap:7px;padding:0;border:0;background:transparent;box-shadow:none}
+body.auth-login .rudi-auth-form{gap:8px;margin-top:3px}
+body.auth-login .rudi-auth-pin{min-height:44px}
+body.auth-login .rudi-auth-actor{min-height:42px}
+body.auth-login .rudi-pin-keypad{gap:8px}
+body.auth-login .rudi-pin-keypad button{border:0;background:var(--surface-strong)}
+body.auth-login .rudi-pin-keypad button:active{background:var(--accent-soft)}
+body.auth-login .rudi-auth-status{min-height:17px}
+@media (max-height:620px){
+  body.auth-login .app-gate-card{gap:5px}
+  body.auth-login .rudi-auth-form{gap:6px;margin-top:1px}
+  body.auth-login .rudi-pin-avatar{inline-size:42px;block-size:42px;font-size:21px}
+  body.auth-login .rudi-pin-keypad{max-width:196px;gap:6px}
+}
 /* Generated recipe photos never replace the recipe text or cooking controls. */
 .recipe-photo{margin:0 0 12px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
 .recipe-photo[hidden],.saved-recipe-photo-slot:empty{display:none}
 .recipe-photo img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
 .recipe-photo figcaption,.recipe-photo-loading{display:block;padding:7px 12px;color:var(--muted);font-size:11px}
+
+.home-daily-compliment{margin:0;padding-inline-start:13px;font-size:12px;line-height:1.35;color:inherit;overflow-wrap:anywhere}
+.home-daily-compliment[hidden]{display:none}
