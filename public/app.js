@@ -8875,6 +8875,59 @@
       let luluProfilePage=null,luluProfileTrigger=null,luluProfileTimer=null,luluCareUnmount=null,luluProfileVideoCleanup=null;
       const luluAvatarBindings=new WeakMap();
       const luluAvatarVideoMarkup='<span class="lulu-avatar-video-frame" aria-hidden="true"><video loop muted playsinline preload="none" disablepictureinpicture tabindex="-1"></video></span>';
+      const luluPlayfulThoughts=['Когда будем играть?','Где моя игрушка?','Почешешь за ушком?','Может, обнимемся?','Поиграем в догонялки?','Кто тут хорошая девочка?'];
+      function bindLuluThought(host,profile,eligible){
+        const bubble=document.createElement('span');
+        bubble.className='lulu-thought';bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
+        (profile?host.closest('.lulu-profile-page'):document.body).append(bubble);
+        let timer=0,showing=false,last='',listen=false;
+        const viewport=window.visualViewport;
+        const randomDelay=(min,max)=>min+Math.random()*(max-min);
+        function position(){
+          if(!showing||!eligible()){bubble.hidden=true;return;}
+          const a=host.getBoundingClientRect(),width=document.documentElement.clientWidth;
+          const center=a.left+a.width/2,mid=a.top+a.height/2;
+          const hit=document.elementFromPoint(center,mid);
+          if(!host.contains(hit)||a.top<48){bubble.hidden=true;return;}
+          bubble.hidden=false;
+          const x=Math.min(width-bubble.offsetWidth-8,Math.max(8,center-22));
+          const y=a.top-bubble.offsetHeight-10;
+          bubble.style.left=x+'px';bubble.style.top=y+'px';
+          bubble.style.setProperty('--lulu-thought-tail',(center-x)+'px');
+        }
+        function track(on){
+          if(listen===on)return;
+          listen=on;
+          const method=on?'addEventListener':'removeEventListener';
+          window[method]('scroll',position,true);window[method]('resize',position);
+          viewport?.[method]('resize',position);viewport?.[method]('scroll',position);
+        }
+        function after(delay){
+          timer=window.setTimeout(tick,delay);
+        }
+        function tick(){
+          timer=0;
+          if(!eligible()){stop();return;}
+          if(showing){
+            showing=false;bubble.hidden=true;track(false);after(randomDelay(23000,39000));return;
+          }
+          const age=Date.now()-Date.parse(homeDashboardState.lulu?.lastWalk?.walkedAt||'');
+          const overdue=age>=8*60*60*1000;
+          const free=luluPlayfulThoughts.filter(line=>line!==last);
+          const phrase=overdue&&last!=='Хочу гулять!'?'Хочу гулять!':free[Math.floor(Math.random()*free.length)];
+          bubble.textContent=phrase;showing=true;position();
+          if(bubble.hidden){showing=false;after(randomDelay(1800,3400));return;}
+          last=phrase;track(true);after(4900);
+        }
+        function stop(){
+          clearTimeout(timer);timer=0;showing=false;bubble.hidden=true;track(false);
+        }
+        return {sync(){
+          if(!eligible())stop();
+          else if(!timer&&!showing)after(randomDelay(1300,2600));
+          else if(showing)position();
+        },destroy(){stop();bubble.remove();}};
+      }
       function bindLuluAvatarVideo(host,profile=false){
         const video=host?.querySelector('video');
         if(!video)return null;
@@ -8883,10 +8936,13 @@
         const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
         let inView=typeof IntersectionObserver!=='function',pending=false,failed=false,closed=false;
         video.muted=true;
-        const eligible=()=>!closed&&inView&&!document.hidden&&!motion?.matches&&document.body.classList.contains('auth-ok')&&
+        const visible=()=>!closed&&host.isConnected&&inView&&!document.hidden&&document.body.classList.contains('auth-ok')&&
           (profile?document.body.classList.contains('lulu-profile-open'):
             document.body.dataset.appTab==='home'&&!document.body.matches('.lulu-profile-open,.notes-center-open,.partner-profile-open,.rudi-modal-open'));
+        const eligible=()=>visible()&&!motion?.matches;
+        const thought=bindLuluThought(host,profile,()=>visible()&&!document.body.matches('.lulu-walk-modal-open,.score-modal-open,.rudi-product-modal-open,.finance-coin-modal-open'));
         function sync(){
+          thought.sync();
           if(!eligible()||failed){
             if(!video.paused)video.pause();
             frame.classList.remove('is-playing');
@@ -8914,7 +8970,7 @@
         const cleanup=()=>{
           closed=true;intersection?.disconnect();bodyWatch.disconnect();
           document.removeEventListener('visibilitychange',sync);motion?.removeEventListener?.('change',sync);
-          video.pause();luluAvatarBindings.delete(video);
+          thought.destroy();video.pause();luluAvatarBindings.delete(video);
         };
         luluAvatarBindings.set(video,cleanup);
         sync();
