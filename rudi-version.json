@@ -1,16 +1,16 @@
 {
-  "current": "v5.29",
-  "versionBranch": "release/rudi-pin-touch-v5-29-20261211",
+  "current": "v5.30",
+  "versionBranch": "release/rudi-december-holidays-v5-30-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.28",
+  "basedOnProduction": "v5.29",
   "notes": [
-    "Чуть больше клавиши PIN; блокировка пролистывания и рывка при нажатии на iPhone."
+    "Восстановлены декабрьские праздники в утренней сводке и совместном календаре."
   ],
   "changes": [
-    "Cancel single-finger moves only during PIN sign-in and focus the PIN without scrolling.",
-    "Increase PIN keys within the available viewport."
+    "Use the calendar provider’s actual December path.",
+    "Reject soft 404 responses and refresh month caches previously marked complete but entirely empty."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

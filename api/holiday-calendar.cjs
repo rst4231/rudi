@@ -8,7 +8,7 @@ const PARTIAL_TTL_SECONDS = 60 * 30;
 const TIME_ZONE = 'Europe/Moscow';
 const MONTH_SLUGS = [
   'yanvarya','fevralya','marta','aprelya','maya','iyunya',
-  'iyulya','avgusta','sentyabrya','oktyabrya','noyabrya','dekabrya',
+  'iyulya','avgusta','sentyabrya','oktyabrya','noyabrya','decabrya',
 ];
 
 function cacheOf(options = {}) {
@@ -115,6 +115,10 @@ async function fetchHolidayDay(year, month, day, options = {}) {
     cache: 'no-store',
   });
   if (!response?.ok) throw new Error(`holiday-calendar-source-http-${response?.status || 0}`);
+  // The provider redirects unresolved paths to a branded 404 with HTTP 200.
+  if (/\/404\.html(?:[?#]|$)/i.test(String(response.url || ''))) {
+    throw new Error('holiday-calendar-source-soft-404');
+  }
   const html = await response.text();
   return {
     date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
@@ -172,7 +176,8 @@ async function getHolidayCalendar(options = {}) {
   const cache = cacheOf(options);
   const key = 'month:' + range.monthKey;
   const cached = validCachedMonth(await cache.get(key).catch(() => null), range);
-  if (cached && cached.complete) return cached;
+  // Old soft-404 responses could leave a whole month marked complete but empty.
+  if (cached && cached.complete && cached.days.some(day => day.items.length)) return cached;
 
   const fetched = await fetchHolidayMonth(range, options);
   const previousByDate = new Map((cached?.days || []).map((day) => [day.date, day]));

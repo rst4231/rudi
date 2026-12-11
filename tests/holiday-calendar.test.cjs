@@ -4,6 +4,7 @@ const {
   monthRange,
   parseHolidayPage,
   sourceUrl,
+  fetchHolidayDay,
   getHolidayCalendar,
 }=require('../api/holiday-calendar.cjs');
 
@@ -70,4 +71,36 @@ test('month result is cached and reused without refetching',async()=>{
   const second=await getHolidayCalendar({now,view:'month',cache,fetchImpl,batchSize:8});
   assert.equal(second.cached,true);
   assert.equal(fetches,30);
+});
+
+
+test('December uses the spelling required by the source',()=>{
+  assert.equal(sourceUrl(11,12),'https://kakoysegodnyaprazdnik.com/prazdniki-11-decabrya.html');
+});
+
+test('a redirected soft 404 never looks like a valid empty holiday date',async()=>{
+  const fake=new Response('<h1>404 - Документ не найден</h1>',{status:200});
+  Object.defineProperty(fake,'url',{value:'https://kakoysegodnyaprazdnik.com/404.html'});
+  await assert.rejects(fetchHolidayDay(2026,12,11,{fetchImpl:async()=>fake}),/holiday-calendar-source-soft-404/);
+});
+
+test('an all-empty December cache is rebuilt and a good cache is reused',async()=>{
+  const monthKey='2026-12';
+  const date=day=>monthKey+'-'+String(day).padStart(2,'0');
+  let saved={monthKey,complete:true,days:Array.from({length:31},(_,i)=>({date:date(i+1),items:[]}))};
+  const cache={async get(){return saved},async set(_key,value){saved=value}};
+  let fetches=0;
+  const fetchImpl=async(url)=>{
+    assert.match(url,/-decabrya\.html$/);
+    fetches++;
+    return new Response('<h1>Какой праздник?</h1><ul><li>Международный день танго</li></ul><h3>Православные праздники</h3>');
+  };
+  const opts={now:new Date('2026-12-11T04:00:00Z'),cache,fetchImpl};
+  const fresh=await getHolidayCalendar(opts);
+  assert.equal(fresh.cached,false);
+  assert.equal(fresh.complete,true);
+  assert.deepEqual(fresh.days[10].items,['Международный день танго']);
+  assert.equal(fetches,31);
+  assert.equal((await getHolidayCalendar(opts)).cached,true);
+  assert.equal(fetches,31);
 });

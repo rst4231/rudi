@@ -447,3 +447,15 @@ test('Rustam sees his explicitly selected workplace in his morning summary',()=>
  assert.match(buildMorningSummary('Рустам',{tasks:[],rustamWorkplace:'home'}),/Ты сегодня работаешь дома/);
  assert.doesNotMatch(buildMorningSummary('Рустам',{tasks:[]}),/Ты сегодня работаешь (?:дома|в коворкинге)/);
 });
+
+
+test('December holidays appear in the morning digest for the Moscow date',async()=>{
+  const items=await loadTodayHolidays({
+    now:new Date('2026-12-10T22:30:00Z'),
+    holidayFetchImpl:async url=>{
+      assert.match(url,/prazdniki-11-decabrya\.html$/);
+      return new Response('<h1>Какой праздник 11 декабря?</h1><ul><li>Международный день танго</li></ul><h3>Православные праздники</h3>');
+    }
+  });
+  assert.match(buildMorningSummary('Рустам',{holidays:items}),/Праздники сегодня[\s\S]*День танго/i);
+});
