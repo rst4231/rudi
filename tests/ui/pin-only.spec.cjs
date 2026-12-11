@@ -51,6 +51,14 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
     expect(layout.avatarTop).toBeGreaterThanOrEqual(layout.bannerBottom);
     expect(layout.scrollHeight).toBeLessThanOrEqual(layout.clientHeight+1);
     await expect(card).toHaveCSS('border-top-width','0px');
+    await expect(gate).toHaveCSS('overflow-y','clip');
+    await expect(gate).toHaveCSS('overscroll-behavior-y','none');
+    await expect(page.locator('html')).toHaveCSS('overflow-y','hidden');
+    const before=await page.evaluate(()=>[window.scrollY,document.getElementById('appGate').scrollTop]);
+    await page.mouse.move(160,280);
+    await page.mouse.wheel(0,600);
+    expect(await page.evaluate(()=>[window.scrollY,document.getElementById('appGate').scrollTop])).toEqual(before);
+
     await expect(gate.getByRole('button',{name:'Войти',exact:true})).toHaveCount(0);
   }
   await page.goto('/');
@@ -109,6 +117,7 @@ test('one keypad accepts a verified PIN, keeps the interval and reuses the form 
   await expect(portrait).toBeVisible();
   await expect(portrait.locator('img')).toBeVisible();
   expect((await identity.boundingBox()).y).toBeLessThan((await title.boundingBox()).y);
+  await page.setViewportSize({width:320,height:568});
   await expectOneScreen();
   if(process.env.RUDI_PIN_SCREENSHOT)await page.screenshot({path:process.env.RUDI_PIN_SCREENSHOT});
   await enter('023456');

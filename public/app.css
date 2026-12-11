@@ -18509,6 +18509,18 @@ html[data-theme="light"] #financeCategoryList .finance-add-category-coin{backgro
 .rudi-pin-keypad button:active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .rudi-pin-keypad button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 body.auth-login .app-gate{overflow-y:auto;align-items:safe center;padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+/* The compact auto-submit sign-in is a locked page, not a scrollable sheet. */
+html:has(body.auth-login .app-gate .rudi-pin-keypad):not(:has(body.auth-login .app-gate .rudi-auth-submit)),
+body.auth-login:has(.app-gate .rudi-pin-keypad):not(:has(.app-gate .rudi-auth-submit)){
+  overflow:hidden;overscroll-behavior:none;
+}
+body.auth-login .app-gate:has(.rudi-pin-keypad):not(:has(.rudi-auth-submit)){
+  overflow:clip;overscroll-behavior:none;touch-action:pinch-zoom;
+}
+@media (max-height:510px){
+  body.auth-login .app-gate:has(.rudi-pin-keypad):not(:has(.rudi-auth-submit)) .rudi-pin-keypad{max-width:156px;gap:4px}
+}
+
 body.auth-login:has(.rudi-offline-banner:not([hidden])) .app-gate{padding-top:calc(max(8px,env(safe-area-inset-top)) + 42px)}
 body.auth-login .app-gate-card{width:min(100%,320px);gap:7px;padding:0;border:0;background:transparent;box-shadow:none}
 body.auth-login .rudi-auth-form{gap:8px;margin-top:3px}

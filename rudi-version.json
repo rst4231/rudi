@@ -1,19 +1,15 @@
 {
-  "current": "v5.27",
-  "versionBranch": "release/rudi-daily-compliments-v5-27-20261211",
+  "current": "v5.28",
+  "versionBranch": "release/rudi-static-pin-v5-28-20261211",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
   "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.26",
+  "basedOnProduction": "v5.27",
   "notes": [
-    "364 разных комплимента на главной для обоих профилей, один в день по Москве.",
-    "Компактный PIN-экран без серой рамки и кнопки входа, автопроверка после шестой цифры.",
-    "Гирлянда видна на первом экране; украшения до 11 января включительно."
+    "Экран входа по PIN больше не прокручивается."
   ],
   "changes": [
-    "Render daily compliments locally without repeating.",
-    "Fit PIN and auto-submit after six digits.",
-    "Make holiday decoration visible near the Home greeting."
+    "Prevent scrolling and overscroll on the compact PIN sign-in screen only."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }
