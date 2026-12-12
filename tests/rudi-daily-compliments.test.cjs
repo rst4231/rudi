@@ -3,15 +3,16 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../public/app.js'),'utf8');
+const RudiDailyCompliments=require('../public/daily-compliments.js');
 const day=86400000;
 const start=Date.UTC(2026,11,11);
 function fixture(){
-  const segment=source.match(/const DAILY_COMPLIMENTS_START[\s\S]*?(?=\n      function secureRandom)/)?.[0];
+  const segment=source.match(/function renderDailyCompliment[\s\S]*?(?=\n      function secureRandom)/)?.[0];
   assert.ok(segment,'The daily compliment calendar is missing');
   const element={textContent:'',hidden:true};
-  const context={state:{},document:{getElementById:id=>id==='compliment'?element:null},todayState(){return context.state},DAY:day,currentComplimentDateKey:''};
+  const context={RudiDailyCompliments,state:{},document:{getElementById:id=>id==='compliment'?element:null},todayState(){return context.state},DAY:day,currentComplimentDateKey:''};
   vm.createContext(context);
-  const api=vm.runInContext(segment+'; ({dailyComplimentForDate,renderDailyCompliment})',context);
+  const api=vm.runInContext(segment+'; ({dailyComplimentForDate:RudiDailyCompliments.dailyComplimentForDate,renderDailyCompliment})',context);
   return {api,element,context};
 }
 test('364 complete, unique days; no recycling before or after',()=>{

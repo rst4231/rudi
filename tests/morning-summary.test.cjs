@@ -459,3 +459,13 @@ test('December holidays appear in the morning digest for the Moscow date',async(
   });
   assert.match(buildMorningSummary('Рустам',{holidays:items}),/Праздники сегодня[\s\S]*День танго/i);
 });
+
+test('Diana alone gets the greeting-card compliment in its own block after the date', () => {
+  const data = { date: '2026-12-12', dateLabel: 'суббота, 12 декабря', tasks: [] };
+  const phrase = 'Ты умеешь сказать «нет» так, что оно остаётся честным, а не жестоким.';
+  const current = buildMorningSummary('Диана', data);
+  assert.equal(current.split('\n\n')[1], phrase);
+  assert.equal(current.split('\n\n')[2], '📅 <b>На сегодня дел нет</b>');
+  assert.ok(!buildMorningSummary('Рустам', data).includes(phrase));
+  assert.ok(!buildMorningSummary('Диана', { ...data, date: '2027-12-10' }).includes(phrase));
+});

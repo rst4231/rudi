@@ -1,15 +1,15 @@
 {
-  "current": "v5.59",
-  "versionBranch": "release/rudi-santa-solar-hours-v5-59-20261211",
+  "current": "v5.60",
+  "versionBranch": "release/rudi-diana-morning-compliment-v5-60-20261212",
   "releaseCommit": "",
   "deploymentSourceCommit": "",
-  "createdAt": "2026-12-11",
-  "basedOnProduction": "v5.58",
+  "createdAt": "2026-12-12",
+  "basedOnProduction": "v5.59",
   "notes": [
-    "Дед Мороз появляется на главной от заката до восхода по городу прогноза."
+    "В утренней сводке Дианы после даты звучит комплимент с главной карточки."
   ],
   "changes": [
-    "Reuse the home weather forecast solar times with no new requests. Preserve route rotation and the January 7 cutoff."
+    "Reuse the Moscow-date compliment calendar for Diana’s morning summary only."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

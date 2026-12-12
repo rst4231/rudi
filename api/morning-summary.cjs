@@ -1,3 +1,4 @@
+const { dailyComplimentForDate } = require('../public/daily-compliments.js');
 const {loadLuluIntakes}=require('./lulu-summary.cjs');
 const {readWorkplaceForSummary}=require('./calendar-workplace.cjs');
 const { createStrictRuntimeCache } = require('./strict-runtime-cache.cjs');
@@ -507,6 +508,12 @@ function buildMorningSummary(actor, data = {}) {
   const blocks = [
     '☀️ <b>' + actor + ', доброе утро</b>\n' + escapeTelegramHtml(String(data.dateLabel || '')) + (data.moonPhaseLabel ? ' · ' + escapeTelegramHtml(String(data.moonPhaseLabel)) : ''),
   ];
+
+  if (actor === 'Диана' && data.date) {
+    // The data date is already the canonical Moscow calendar date.
+    const compliment = dailyComplimentForDate(Date.parse(data.date + 'T00:00:00Z'));
+    if (compliment) blocks.push(escapeTelegramHtml(compliment));
+  }
 
   if (actor === 'Рустам') {
     if (data.rustamWorkplace === 'coworking') blocks.push('💼 Ты сегодня работаешь в коворкинге');
