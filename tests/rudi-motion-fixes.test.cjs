@@ -22,70 +22,70 @@ function element(){
   style:{setProperty(k,v){styles.set(k,v)},removeProperty(k){styles.delete(k)}}};
 }
 function nav(native=true){
- const timers=clock(),rafs=[],transitions=[],calls=[],sections={home:element(),products:element(),schedule:element(),finances:element()};
+ const timers=clock(),transitions=[],calls=[],sections={home:element(),products:element(),schedule:element(),finances:element(),fasting:element()};
  const doc={body:{dataset:{appTab:'home'},classList:{contains:()=>true}},documentElement:{dataset:{}},activeElement:null,
   querySelectorAll(selector){
-   if(selector.startsWith('.rudi-route-'))return Object.values(sections).filter(el=>el.classes.has('rudi-route-enter')||el.classes.has('rudi-route-leave'));
+   if(selector.startsWith('.rudi-view-enter'))return Object.values(sections).filter(el=>el.classes.has('rudi-view-enter')||el.classes.has('rudi-internal-view-enter'));
    return Object.entries(sections).filter(([tab,el])=>selector.includes('"'+tab+'"')&&!el.hidden).map(([,el])=>el);
-  }};
+  },querySelector(selector){return this.querySelectorAll(selector)[0]}};
  for(const [tab,el] of Object.entries(sections))el.hidden=tab!=='home';
  if(native)doc.startViewTransition=callback=>{
-  let resolve,reject;const finished=new Promise((a,b)=>{resolve=a;reject=b});
-  const t={callback,resolve,reject,finished,skipped:false,skipTransition(){this.skipped=true}};transitions.push(t);return t;
+  let resolve,reject;const finished=new Promise((a,b)=>{resolve=a;reject=b});const t={callback,resolve,reject,finished,skipped:false,skipTransition(){this.skipped=true}};transitions.push(t);return t;
  };
  const source=app.slice(app.indexOf('      function canUseAppViewTransition()'),app.indexOf('      window.RUDI_NAVIGATE_TO_TAB='));
- // The real applyAppTab updates the closure's currentAppTab as well.
  const source2=source.replace('applyAppTab(tab,{scroll});','applyAppTab(tab,{scroll});currentAppTab=tab;');
- const actual=new Function('document','window','setTimeout','requestAnimationFrame','restorePrimaryTabBar','rudiMotionReduced','PRIMARY_NAV_TABS','INTERNAL_ANIMATED_TABS','applyAppTab','updateAppRoute','runTabSideEffects','persistAppTabScroll',
+ const actual=new Function('document','navigator','window','setTimeout','clearTimeout','requestAnimationFrame','restorePrimaryTabBar','rudiMotionReduced','PRIMARY_NAV_TABS','INTERNAL_ANIMATED_TABS','applyAppTab','updateAppRoute','runTabSideEffects','persistAppTabScroll','animateRudiView','cancelRudiMotion',
   "let appTransitionRevision=0,appViewTransitionActive=false,currentAppTab='home',appTabScroll={};"+source2+
-  ";return {go:navigateToAppTab,state:()=>({tab:currentAppTab,active:appViewTransitionActive})};")(doc,{scrollY:0,matchMedia:()=>({matches:false})},timers.set,fn=>rafs.push(fn),()=>{},()=>false,new Set(['home','products','schedule']),new Set(['finances']),
+  ";return {go:navigateToAppTab,state:()=>({tab:currentAppTab,active:appViewTransitionActive})};")(doc,{userAgent:'Test Desktop'},{scrollY:0,matchMedia:()=>({matches:false})},timers.set,timers.clear,fn=>fn(),()=>{},()=>false,new Set(['home','products','schedule']),new Set(['finances','fasting']),
   tab=>{doc.body.dataset.appTab=tab;for(const [key,el] of Object.entries(sections))el.hidden=key!==tab;},
-  tab=>calls.push(tab),()=>{},()=>{});
- return {...actual,doc,sections,timers,rafs,transitions,calls};
+  tab=>calls.push(tab),()=>{},()=>{},el=>el.classList.add('rudi-internal-view-enter'),(el,cls)=>el.classList.remove(cls));
+ return {...actual,doc,sections,timers,transitions,calls};
 }
 test('native navigation: old deferred update and completion cannot override the latest route',async()=>{
- const h=nav();h.go('products');h.go('schedule');
+ const h=nav();h.go('finances');h.go('schedule');
  assert.equal(h.state().tab,'schedule');assert.equal(h.transitions[0].skipped,true);
- h.go('finances');
+ h.go('fasting');
  h.transitions[0].callback();h.transitions[0].resolve();await Promise.resolve();
  assert.equal(h.state().tab,'schedule');assert.equal(h.state().active,true);
  assert.equal(h.doc.documentElement.dataset.rudiRouteTransition,'page');
  h.transitions[1].callback();h.transitions[1].resolve();await Promise.resolve();
- assert.equal(h.state().tab,'finances');assert.equal(h.state().active,false);
+ assert.equal(h.state().tab,'fasting');assert.equal(h.state().active,false);
  assert.equal(h.doc.documentElement.dataset.rudiRouteTransition,undefined);
- assert.deepEqual(h.calls,['schedule','finances']);
+ assert.deepEqual(h.calls,['schedule','fasting']);
 });
 test('native navigation: tapping the current tab cancels an outstanding navigation',async()=>{
- const h=nav();h.go('products');h.go('home');
+ const h=nav();h.go('finances');h.go('home');
  h.transitions[0].callback();h.transitions[0].reject(new Error('skipped'));await Promise.resolve();
  assert.equal(h.state().tab,'home');assert.equal(h.state().active,false);assert.deepEqual(h.calls,['home']);
 });
-test('fallback navigation: obsolete RAF cannot restore enter classes after cancellation',()=>{
- const h=nav(false);h.go('products');h.timers.advance(150);assert.equal(h.state().tab,'products');
- h.go('schedule');h.rafs.shift()();h.timers.advance(1000);
+test('fallback navigation: obsolete cleanup cannot hide a new route',()=>{
+ const h=nav(false);
+ h.go('finances');assert.equal(h.state().tab,'finances');
+ assert.equal(h.sections.finances.classes.has('rudi-internal-view-enter'),true);
+ h.go('schedule');h.timers.advance(1000);
  assert.equal(h.state().tab,'schedule');assert.equal(h.state().active,false);
  for(const el of Object.values(h.sections))assert.equal(el.classes.size,0);
 });
-test('fallback navigation: a frame delayed past cleanup cannot resurrect the animation',()=>{
- const h=nav(false);h.go('products');h.timers.advance(1000);h.rafs.shift()();
+test('primary tab navigation: no timers or deferred native callback',()=>{
+ const h=nav();h.go('products');
  assert.equal(h.state().tab,'products');assert.equal(h.state().active,false);
- assert.equal(h.sections.products.classes.has('rudi-route-enter'),false);
+ assert.equal(h.timers.timers.length,0);assert.equal(h.transitions.length,0);
 });
 function motion(){
  const timer=clock(),rafs=[];const source=app.slice(app.indexOf('      const rudiMotionTimers='),app.indexOf('      const APP_TABS='));
- const helpers=new Function('setTimeout','clearTimeout','requestAnimationFrame','rudiMotionReduced','INTERNAL_ANIMATED_TABS','currentAppTab',source+';return {restartRudiMotion,animateRudiCollection,animateRudiView};')(timer.set,timer.clear,fn=>rafs.push(fn),()=>false,new Set(['finances']),'finances');
+ const helpers=new Function('setTimeout','clearTimeout','requestAnimationFrame','rudiMotionReduced','INTERNAL_ANIMATED_TABS','currentAppTab','document','window','appViewTransitionActive',source+';return {restartRudiMotion,animateRudiCollection,animateRudiView};')(timer.set,timer.clear,fn=>rafs.push(fn),()=>false,new Set(['finances']),'finances',{hidden:false,documentElement:{dataset:{}}},{RudiMotion:{recentIntent:()=>true,busy:()=>false}},false);
  return {timer,rafs,...helpers};
 }
 test('restarting one element or view cancels only its own previous cleanup',()=>{
  const h=motion(),el=element();h.restartRudiMotion(el,'pulse',420);h.timer.advance(200);h.restartRudiMotion(el,'pulse',420);h.restartRudiMotion(el,'second',700);
  h.timer.advance(220);assert.equal(el.classes.has('pulse'),true);h.timer.advance(200);assert.equal(el.classes.has('pulse'),false);assert.equal(el.classes.has('second'),true);
- h.animateRudiView(el);h.timer.advance(300);h.animateRudiView(el);h.timer.advance(260);assert.equal(el.classes.has('rudi-internal-view-enter'),true);h.timer.advance(300);assert.equal(el.classes.has('rudi-internal-view-enter'),false);
+ h.animateRudiView(el);h.timer.advance(180);h.animateRudiView(el);h.timer.advance(120);assert.equal(el.classes.has('rudi-internal-view-enter'),true);h.timer.advance(140);assert.equal(el.classes.has('rudi-internal-view-enter'),false);
 });
 test('collection animation cancels stale frames, preserves the new stagger and skips detached rows',()=>{
  const h=motion(),first=element(),second=element();let reads=0;
  const root={isConnected:true,closest:()=>null,querySelectorAll:()=>[first,second],contains:()=>true,get offsetWidth(){reads++;return 300}};
  h.animateRudiCollection(root);h.animateRudiCollection(root);h.rafs.shift()();assert.equal(reads,0);
- h.rafs.shift()();assert.equal(reads,1);assert.equal(second.styles.get('--rudi-motion-delay'),'22ms');
+ h.rafs.shift()();assert.equal(reads,0);assert.equal(second.styles.get('--rudi-motion-delay'),'22ms');
  h.timer.advance(300);first.isConnected=false;h.animateRudiCollection(root);h.rafs.shift()();h.timer.advance(282);
  assert.equal(first.classes.has('rudi-list-enter'),false);assert.equal(second.classes.has('rudi-list-enter'),true);assert.equal(second.styles.get('--rudi-motion-delay'),'0ms');
  h.timer.advance(278);assert.equal(second.classes.size,0);assert.equal(second.styles.has('--rudi-motion-delay'),false);

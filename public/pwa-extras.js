@@ -1708,8 +1708,11 @@
 
   function removeRetiredQuickAdd(){
     byId('rudiQuickAdd')?.remove();
-    byId('rudiQuickAddSheet')?.remove();
-    document.body.classList.remove('rudi-modal-open');
+    const sheet=byId('rudiQuickAddSheet');
+    if(sheet){
+      sheet.remove();
+      document.body.classList.remove('rudi-modal-open');
+    }
   }
 
   function installDynamicExtras(){
@@ -1730,8 +1733,32 @@
   ensureSearchOverlay();
   installDynamicExtras();
 
-  const observer=new MutationObserver(()=>installDynamicExtras());
+  const dynamicMounts='#homeSettingsPanel,#recipeDetails,#rudiSearchButton,#rudiQuickAdd,#rudiQuickAddSheet,[data-saves-toggle]';
+  let dynamicInstallFrame=0;
+  const scheduleDynamicExtras=()=>{
+    if(!dynamicInstallFrame)dynamicInstallFrame=requestAnimationFrame(()=>{
+      dynamicInstallFrame=0;
+      installDynamicExtras();
+    });
+  };
+  const observer=new MutationObserver(records=>{
+    for(const record of records){
+      if(record.type==='attributes'&&record.target===document.body){
+        // Apply owner-only visibility before paint on actor changes.
+        installHealthSettings();
+        scheduleDynamicExtras();
+        return;
+      }
+      for(const node of record.addedNodes){
+        if(node.nodeType===1&&(node.matches(dynamicMounts)||node.querySelector(dynamicMounts))){
+          scheduleDynamicExtras();
+          return;
+        }
+      }
+    }
+  });
   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-rudi-actor']});
+  window.addEventListener('rudi:app-tab-change',event=>{if(event.detail?.tab==='products')scheduleDynamicExtras()});
 
   window.addEventListener('rudi:ui-preferences-applied',()=>{
     try{['recipe'].forEach(type=>restoreSavesCategoryState(type))}catch(_){}

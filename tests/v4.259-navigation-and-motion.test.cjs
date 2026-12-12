@@ -36,7 +36,7 @@ function navHarness(path='/?tab=products'){
   const backSource=app.slice(app.indexOf('      function navigateBackInApp('),app.indexOf('      window.RUDI_GO_BACK=navigateBackInApp;'));
   assert.ok(navSource.includes('function updateAppRoute'));
   assert.ok(backSource.includes('function navigateBackInApp'));
-  const context={URL,window,history,APP_TABS:['home','products','schedule','finances','car','wishlist','settings'],routeHistoryDepth:0};
+  const context={URL,window,history,APP_TABS:['home','products','schedule','finances','car','wishlist','settings'],routeHistoryDepth:0,luluProfilePage:null};
   context.navigateToAppTab=(tab,options)=>context.updateAppRoute(tab,options);
   vm.createContext(context);
   vm.runInContext(navSource+'\n'+backSource+'\nthis.ensureAppHistoryState=ensureAppHistoryState;this.updateAppRoute=updateAppRoute;this.navigateBackInApp=navigateBackInApp;',context,{timeout:1500});
@@ -94,7 +94,7 @@ test('Direct deep link cannot jump outside app on back',()=>{
 test('Interrupted fallback transition must not execute stale page update',()=>{
  assert.match(app,/const revision=\+\+appTransitionRevision/);
  assert.match(app,/if\(revision!==appTransitionRevision\)return/);
- assert.match(app,/document\.querySelectorAll\('\.rudi-route-enter,\.rudi-route-leave'\)/);
+ assert.match(app,/document\.querySelectorAll\('\.rudi-view-enter,\.rudi-internal-view-enter'\)/);
  assert.match(app,/const direction=nextDepth<routeHistoryDepth\?'back':'forward'/);
 });
 

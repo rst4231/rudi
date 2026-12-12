@@ -505,38 +505,81 @@
     return card;
   }
 
+  // Keep the live device object when a background read reports identical data. Device
+  // controls update their owned capability optimistically, so their references must stay valid.
+  function reuseUnchangedDevices(previous,received){
+    if(!Array.isArray(previous?.devices)||!Array.isArray(received?.devices))return received;
+    const before=new Map(previous.devices.filter(device=>device?.id).map(device=>[device.id,device]));
+    return {...received,devices:received.devices.map(device=>{
+      const old=before.get(device?.id);
+      return old&&(old===device||JSON.stringify(old)===JSON.stringify(device))?old:device;
+    })};
+  }
+
+  const roomRenderState=new WeakMap();
+  function syncSmartHomeChildren(root,nodes){
+    const wanted=new Set(nodes);
+    for(const child of [...root.children])if(!wanted.has(child))child.remove();
+    let cursor=root.firstElementChild;
+    for(const node of nodes){
+      if(node===cursor)cursor=cursor.nextElementSibling;
+      else root.insertBefore(node,cursor);
+    }
+  }
+
   function renderDevices(data){
     renderSummary(data);
     const root=document.getElementById('smartHomeRooms');
     if(!root)return;
-    root.replaceChildren();
     syncSmartHomeBatteryBadge(data);
+    const offline=controlsOffline();
     const tile=document.getElementById('smartHomeTile');
-    tile?.classList.toggle('is-offline',controlsOffline());
-    if(controlsOffline())setStatus(offlineControlMessage,'offline');
-    const groups=roomGroups(data);
-    for(const [room,devices] of groups){
-      const section=document.createElement('section');
-      section.className='smart-home-room';
-
-      const head=document.createElement('div');
-      head.className='smart-home-room-head';
-      const title=document.createElement('strong');
-      title.textContent=room;
-      const count=document.createElement('span');
-      count.textContent='('+devices.length+')';
-      const group=document.createElement('div');
-      group.className='smart-home-room-title';
-      group.append(title,count);
-      head.appendChild(group);
-
-      const list=document.createElement('div');
-      list.className='smart-home-device-list';
-      const sorted=devices.slice().sort((a,b)=>Number(lowBatteryDevices({devices:[b]}).length>0)-Number(lowBatteryDevices({devices:[a]}).length>0)||String(a.name||'').localeCompare(String(b.name||''),'ru'));
-      sorted.forEach(device=>list.appendChild(deviceCard(device)));
-      section.append(head,list);
-      root.appendChild(section);
+    tile?.classList.toggle('is-offline',offline);
+    if(offline)setStatus(offlineControlMessage,'offline');
+    const before=roomRenderState.get(root);
+    const rooms=before?.actor===state.actor?before.rooms:new Map();
+    const entries=new Map();
+    for(const [room,devices] of roomGroups(data)){
+      const old=rooms.get(room);
+      let section,list,count;
+      if(old&&old.section.parentElement===root){
+        ({section,list,count}=old);
+      }else{
+        section=document.createElement('section');
+        section.className='smart-home-room';
+        const head=document.createElement('div');
+        head.className='smart-home-room-head';
+        const title=document.createElement('strong');
+        title.textContent=room;
+        count=document.createElement('span');
+        const group=document.createElement('div');
+        group.className='smart-home-room-title';
+        group.append(title,count);
+        head.appendChild(group);
+        list=document.createElement('div');
+        list.className='smart-home-device-list';
+        section.append(head,list);
+      }
+      const label='('+devices.length+')';
+      if(count.textContent!==label)count.textContent=label;
+      const low=new Set(lowBatteryDevices({devices}));
+      const sorted=devices.slice().sort((a,b)=>Number(low.has(b))-Number(low.has(a))||String(a.name||'').localeCompare(String(b.name||''),'ru'));
+      const cards=new Map(),nodes=[];
+      for(const device of sorted){
+        const id=String(device?.id||'');
+        const expanded=state.expandedVacuumIds.has(id);
+        const snapshot=JSON.stringify(device);
+        const prior=id&&old?.cards.get(id);
+        const card=prior?.device===device&&prior.expanded===expanded&&prior.offline===offline&&prior.snapshot===snapshot
+          ?prior.card:deviceCard(device);
+        if(id)cards.set(id,{device,expanded,offline,snapshot,card});
+        nodes.push(card);
+      }
+      syncSmartHomeChildren(list,nodes);
+      entries.set(room,{section,list,count,cards});
     }
+    syncSmartHomeChildren(root,[...entries.values()].map(entry=>entry.section));
+    roomRenderState.set(root,{actor:state.actor,rooms:entries});
   }
 
   // Calendar-based seasons approximate the Russian indoor comfort standards.
@@ -577,9 +620,10 @@
   function renderIndoorClimateAssessment(id,assessment){
     const node=document.getElementById(id);
     if(!node)return;
-    node.textContent=assessment?.label||'';
-    node.className='smart-home-climate-assessment'+(assessment?' is-'+assessment.level:'');
-    node.hidden=!assessment;
+    const label=assessment?.label||'',className='smart-home-climate-assessment'+(assessment?' is-'+assessment.level:'');
+    if(node.textContent!==label)node.textContent=label;
+    if(node.className!==className)node.className=className;
+    if(node.hidden!==!assessment)node.hidden=!assessment;
   }
 
   function renderClimate(data){
@@ -597,14 +641,19 @@
 
     const validTemp=indoorClimateNumber(temp,'temperature');
     const validHumidity=indoorClimateNumber(humidity,'humidity');
-    if(tempNode)tempNode.textContent=validTemp===null?'—':validTemp.toFixed(1)+'°C';
-    if(humidityNode)humidityNode.textContent=validHumidity===null?'—':Math.round(validHumidity)+'%';
-    if(humidityHint)humidityHint.textContent='Влажность';
+    const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value};
+    setText(tempNode,validTemp===null?'—':validTemp.toFixed(1)+'°C');
+    setText(humidityNode,validHumidity===null?'—':Math.round(validHumidity)+'%');
+    setText(humidityHint,'Влажность');
     renderIndoorClimateAssessment('smartHomeTemperatureAssessment',assessIndoorClimate('temperature',validTemp));
     renderIndoorClimateAssessment('smartHomeHumidityAssessment',assessIndoorClimate('humidity',validHumidity));
     for(const name of ['Temperature','Humidity','TemperatureAssessment','HumidityAssessment']){
       const source=document.getElementById('smartHome'+name),target=document.getElementById('smartHomePage'+name);
-      if(source&&target){target.textContent=source.textContent;target.className=source.className;target.hidden=source.hidden}
+      if(source&&target){
+        setText(target,source.textContent);
+        if(target.className!==source.className)target.className=source.className;
+        if(target.hidden!==source.hidden)target.hidden=source.hidden;
+      }
     }
   }
 
@@ -707,7 +756,7 @@
     try{
       const received=await api('list',{force});
       if(actor!==String(document.body?.dataset?.rudiActor||''))return;
-      state.data=received;
+      state.data=reuseUnchangedDevices(state.data,received);
       state.lastLoadedAt=Date.now();
       renderClimate(state.data);
       renderDevices(state.data);

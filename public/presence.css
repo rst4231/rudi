@@ -81,17 +81,15 @@ html[data-theme="light"]{background-color:#f4f5f7!important}
 ::view-transition-old(root),
 ::view-transition-old(rudi-content){animation:rudi-opaque-route-exit 175ms ease-out both!important}
 @keyframes rudi-opaque-route-exit{from{opacity:1}to{opacity:0}}
-/* The JS fallback is only a small opacity/transform move, not a blank page. */
-body[data-rudi-fallback-transition] [data-app-tab-section].rudi-route-enter,
-[data-app-tab-section].rudi-internal-view-enter{
- animation:rudi-opaque-route-enter 210ms cubic-bezier(.2,.82,.2,1) both!important;
+/* One opt-in animation on the incoming page; removal leaves no base animation. */
+:root{--rudi-route-enter-duration:200ms;--rudi-route-back-duration:180ms;--rudi-route-easing:cubic-bezier(.2,.82,.2,1)}
+[data-app-tab-section]:is(.rudi-view-enter,.rudi-internal-view-enter){
+ animation:rudi-opaque-route-enter var(--rudi-route-enter-duration) var(--rudi-route-easing) both!important;
 }
-body[data-rudi-fallback-transition] [data-app-tab-section].rudi-route-leave{animation:rudi-opaque-route-leave 160ms ease-out both!important}
-@keyframes rudi-opaque-route-enter{from{opacity:.92;transform:translate3d(0,5px,0)}to{opacity:1;transform:none}}
-@keyframes rudi-opaque-route-leave{from{opacity:1}to{opacity:.93}}
+body[data-rudi-fallback-direction="back"] [data-app-tab-section]:is(.rudi-view-enter,.rudi-internal-view-enter){animation-duration:var(--rudi-route-back-duration)!important}
+@keyframes rudi-opaque-route-enter{from{transform:translateY(5px)}to{transform:none}}
 /* Background restore should not replay enter animations or animate large page surfaces. */
-html[data-rudi-resuming] [data-app-tab-section].rudi-route-enter,
-html[data-rudi-resuming] [data-app-tab-section].rudi-route-leave,
+html[data-rudi-resuming] .rudi-view-enter,
 html[data-rudi-resuming] .rudi-internal-view-enter,
 html[data-rudi-resuming] .app-tabbar,
 html[data-rudi-resuming] .shell{
@@ -102,7 +100,6 @@ html[data-rudi-resuming]::view-transition-new(root),
 html[data-rudi-resuming]::view-transition-old(rudi-content),
 html[data-rudi-resuming]::view-transition-new(rudi-content){animation:none!important}
 @media(prefers-reduced-motion:reduce){
- .rudi-presence-detail,body[data-rudi-fallback-transition] [data-app-tab-section].rudi-route-enter,
- body[data-rudi-fallback-transition] [data-app-tab-section].rudi-route-leave,
- [data-app-tab-section].rudi-internal-view-enter{animation:none!important}
+ .rudi-presence-detail,.rudi-view-enter,[data-app-tab-section].rudi-internal-view-enter{animation:none!important}
+ ::view-transition-old(root),::view-transition-old(rudi-content){animation:none!important}
 }

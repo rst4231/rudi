@@ -1828,26 +1828,41 @@
       }
 
       function moveHomeTileDrag(event){
-        const state=homeDragState,host=ensureHomeTileHost();
-        if(!state||!host||event.pointerId!==state.pointerId)return;
+        const state=homeDragState;
+        if(!state||event.pointerId!==state.pointerId)return;
         if(!state.moved&&Math.abs(event.clientY-state.startY)<5)return;
         state.moved=true;
+        state.clientY=event.clientY;
+        if(!state.frame)state.frame=requestAnimationFrame(()=>{
+          state.frame=0;
+          if(homeDragState===state)applyHomeTileDrag(state);
+        });
+        event.preventDefault();
+      }
+
+      function applyHomeTileDrag(state,allowAutoScroll=true){
+        const host=state.tile.parentElement;
+        if(!host||!state.tile.isConnected)return;
         const others=[...host.querySelectorAll(':scope > [data-home-tile]')].filter(tile=>tile!==state.tile);
         let before=null;
         for(const candidate of others){
           const rect=candidate.getBoundingClientRect();
-          if(event.clientY<rect.top+rect.height/2){before=candidate;break}
+          if(state.clientY<rect.top+rect.height/2){before=candidate;break}
         }
         if(before){if(state.tile.nextElementSibling!==before)host.insertBefore(state.tile,before)}
         else if(state.tile!==host.lastElementChild)host.appendChild(state.tile);
-        if(event.clientY<76)window.scrollBy({top:-14,behavior:'auto'});
-        else if(event.clientY>window.innerHeight-76)window.scrollBy({top:14,behavior:'auto'});
-        event.preventDefault();
+        if(allowAutoScroll&&state.clientY<76)window.scrollBy({top:-14,behavior:'auto'});
+        else if(allowAutoScroll&&state.clientY>window.innerHeight-76)window.scrollBy({top:14,behavior:'auto'});
       }
 
       function finishHomeTileDrag(event){
         const state=homeDragState;
         if(!state||event.pointerId!==state.pointerId)return;
+        if(state.frame){
+          cancelAnimationFrame(state.frame);
+          state.frame=0;
+          if(event.type!=='pointercancel')applyHomeTileDrag(state,false);
+        }
         homeDragState=null;
         state.tile.classList.remove('is-home-dragging');
         try{state.handle.releasePointerCapture?.(event.pointerId)}catch(_){}
@@ -2175,7 +2190,7 @@
       }
 
       function animateRudiCollection(root,selector=':scope > *',limit=16){
-        if(!root||rudiMotionReduced()||root.closest?.('[hidden]')) return;
+        if(!root||document.hidden||appViewTransitionActive||rudiMotionReduced()||root.closest?.('[hidden]')) return;
         if(!window.RudiMotion?.recentIntent?.()||window.RudiMotion?.busy?.())return;
         const nodes=[...root.querySelectorAll(selector)].slice(0,Math.min(5,Math.max(0,Number(limit)||0)));
         if(!nodes.length) return;
@@ -2206,10 +2221,10 @@
         if(!section)return;
         cancelRudiMotion(section,'rudi-view-enter');
         cancelRudiMotion(section,'rudi-internal-view-enter');
-        if(section.hidden||rudiMotionReduced())return;
+        if(section.hidden||document.hidden||document.documentElement.dataset.rudiResuming==='1'||rudiMotionReduced())return;
         const className=INTERNAL_ANIMATED_TABS.has(currentAppTab)?'rudi-internal-view-enter':'rudi-view-enter';
         section.classList.add(className);
-        scheduleRudiMotionEnd(section,className,560);
+        scheduleRudiMotionEnd(section,className,260);
       }
 
       const APP_TABS=['home','feed','schedule','photos','products','fasting','habits','finances','supplements','score','settings','car','smart-home','weather','alice-guide'];
@@ -2495,13 +2510,18 @@
       function financeMoney(value,currency='RUB'){
         const number=Number(value)||0;
         const code=String(currency||'RUB').toUpperCase();
+        const formats=financeMoney.formats||=(new Map());
+        const format=(key,options)=>{
+          if(!formats.has(key))formats.set(key,new Intl.NumberFormat('ru-RU',options));
+          return formats.get(key).format(number);
+        };
         if(['BTC','ETH','USDT'].includes(code)){
           const digits=code==='USDT'?2:Math.abs(number)>=1?6:8;
-          return new Intl.NumberFormat('ru-RU',{maximumFractionDigits:digits,minimumFractionDigits:0}).format(number)+' '+code;
+          return format('crypto|'+digits,{maximumFractionDigits:digits,minimumFractionDigits:0})+' '+code;
         }
         const safe=['RUB','USD','EUR','THB','IDR','MYR','AZN'].includes(code)?code:'RUB';
         const digits=Math.abs(number-Math.round(number))<.001?0:2;
-        return new Intl.NumberFormat('ru-RU',{style:'currency',currency:safe,minimumFractionDigits:digits,maximumFractionDigits:2}).format(number);
+        return format(safe+'|'+digits,{style:'currency',currency:safe,minimumFractionDigits:digits,maximumFractionDigits:2});
       }
       function financeCurrencySymbol(currency='RUB'){
         const code=String(currency||'RUB').toUpperCase();
@@ -6053,7 +6073,6 @@
         renderFinanceWallets();renderFinanceCapitalHistory();renderFinancePlan({preserveInputs:preservePlan});renderFinanceOperations();renderFinanceIncomeHistory();renderFinanceAnalytics();renderFinanceObligations();syncFinanceAnalystDailyState();
         if(activeFinanceTab==='personal')recordFinanceCapitalSnapshot().catch(()=>{});
         if(financeCategoryHistoryId)renderFinanceCategoryHistory();
-        restartRudiMotion(document.querySelector('.finance-balance-card'),'rudi-data-refresh',360);
         document.dispatchEvent(new CustomEvent('rudi-finances-updated',{detail:data}));
         financeHomeBudgetLastFetch=0;
         if(currentActor==='Рустам')loadCoinKeeperOverview().catch(()=>{});
@@ -6640,10 +6659,9 @@
         const now=Date.now(),previous=Number(appTabPreloadAt.get(next)||0);
         if(now-previous<7000) return;
         appTabPreloadAt.set(next,now);
-        if(next==='feed') loadFeed({silent:true}).catch(()=>{});
-        else if(next==='schedule') {/* Calendar loads on actual entry; no speculative network requests. */}
-        else if(next==='products') loadProducts({silent:true}).catch(()=>{});
-        else if(next==='photos') Promise.resolve(loadSharedAlbum()).catch(()=>{});
+        // Feed, calendar and photos load only on actual entry, not on a
+        // pointerdown that may be cancelled as the user begins scrolling.
+        if(next==='products') loadProducts({silent:true}).catch(()=>{});
         else if(next==='finances'){
           loadFinances({silent:true}).catch(()=>{});
           loadMarketTicker({silent:true}).catch(()=>{});
@@ -6656,6 +6674,7 @@
         try{
           return Boolean(
             document.startViewTransition
+            && !document.hidden && document.documentElement.dataset.rudiResuming!=='1'
             && !/iPhone|iPad|iPod/i.test(navigator.userAgent||'')
             && document.body.classList.contains('auth-ok')
             && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
@@ -6688,49 +6707,34 @@
         delete document.body.dataset.rudiFallbackDirection;
       }
 
+      let fallbackAppTransitionTimer=0;
       function runFallbackAppTransition(update,{kind='page',direction='forward',from=''}={}){
-        if(typeof update!=='function') return null;
-        // Mobile browsers: update immediately, then animate only the incoming view.
-        if(/iPhone|iPad|iPod/i.test(navigator.userAgent||'')){
+        if(typeof update!=='function')return null;
+        const previous=from||currentAppTab;
+        const revision=++appTransitionRevision;
+        if(kind==='tab'||rudiMotionReduced()||document.hidden||document.documentElement.dataset.rudiResuming==='1'){
           update();
           restorePrimaryTabBar();
           return null;
         }
-        const revision=++appTransitionRevision;
-        if(rudiMotionReduced()){
-          update();
-          return null;
-        }
-        const oldSections=[...document.querySelectorAll('[data-app-tab-section="'+String(from||currentAppTab)+'"]:not([hidden])')];
+        // Apply the new route before the next paint; the outgoing screen no longer delays taps.
         appViewTransitionActive=true;
         document.body.dataset.rudiFallbackTransition=kind;
         document.body.dataset.rudiFallbackDirection=direction;
-        oldSections.forEach(section=>{
-          section.classList.remove('rudi-route-enter','rudi-route-leave');
-          section.classList.add('rudi-route-leave');
-        });
-        setTimeout(()=>{
+        const finish=()=>{
           if(revision!==appTransitionRevision)return;
-          oldSections.forEach(section=>section.classList.remove('rudi-route-leave'));
+          fallbackAppTransitionTimer=0;
+          appViewTransitionActive=false;
+          clearAppTransitionState();
+          restorePrimaryTabBar();
+        };
+        try{
           update();
-          const newSections=[...document.querySelectorAll('[data-app-tab-section="'+currentAppTab+'"]:not([hidden])')];
-          requestAnimationFrame(()=>{
-            if(revision!==appTransitionRevision)return;
-            if(!appViewTransitionActive||rudiMotionReduced())return;
-            newSections.forEach(section=>{
-              if(section.hidden||!section.isConnected)return;
-              section.classList.remove('rudi-route-enter');
-              section.classList.add('rudi-route-enter');
-            });
-          });
-          setTimeout(()=>{
-            if(revision!==appTransitionRevision)return;
-            newSections.forEach(section=>section.classList.remove('rudi-route-enter'));
-            appViewTransitionActive=false;
-            clearAppTransitionState();
-            restorePrimaryTabBar();
-          },430);
-        },150);
+          const incoming=document.querySelector('[data-app-tab-section="'+currentAppTab+'"]:not([hidden])');
+          if(previous===currentAppTab||!incoming){finish();return null}
+          animateRudiView(incoming);
+          fallbackAppTransitionTimer=setTimeout(finish,260);
+        }catch(error){finish();throw error}
         return null;
       }
 
@@ -6745,14 +6749,18 @@
           const obsolete=nativeAppTransition;
           nativeAppTransition=null;
           try{obsolete?.skipTransition?.()}catch(_){}
-          document.querySelectorAll('.rudi-route-enter,.rudi-route-leave').forEach(section=>section.classList.remove('rudi-route-enter','rudi-route-leave'));
+          if(fallbackAppTransitionTimer){clearTimeout(fallbackAppTransitionTimer);fallbackAppTransitionTimer=0;}
+          document.querySelectorAll('.rudi-view-enter,.rudi-internal-view-enter').forEach(section=>{
+            cancelRudiMotion(section,'rudi-view-enter');
+            cancelRudiMotion(section,'rudi-internal-view-enter');
+          });
           appViewTransitionActive=false;
           clearAppTransitionState();
           update();
           restorePrimaryTabBar();
           return null;
         }
-        if(!canUseAppViewTransition()){
+        if(meta.kind==='tab'||!canUseAppViewTransition()){
           return runFallbackAppTransition(update,{...meta,from});
         }
         const revision=++appTransitionRevision;
@@ -6914,14 +6922,6 @@
           section.hidden=section.dataset.appTabSection!==next||!available||(section.dataset.homeEmpty==='1');
         });
 
-        // iOS switches primary sections immediately; starting the new section at 1%
-        // opacity after hiding the previous one creates a dark frame on every switch.
-        const instantIosPrimarySwitch=PRIMARY_NAV_TABS.has(previous)&&PRIMARY_NAV_TABS.has(next)&&
-          /iPhone|iPad|iPod/i.test(navigator.userAgent||'');
-        if(changed&&!appViewTransitionActive&&!instantIosPrimarySwitch){
-          document.querySelectorAll('[data-app-tab-section="'+next+'"]:not([hidden])').forEach(animateRudiView);
-        }
-
         document.querySelectorAll('[data-app-tab]').forEach(button=>{
           const active=button.dataset.appTab===next;
           button.classList.toggle('active',active);
@@ -7029,7 +7029,7 @@
               appTabScroll[next]=0;
               persistAppTabScroll();
               updateAppRoute(next,{replace:true});
-              requestAnimationFrame(()=>modal.scrollTo({top:0,left:0,behavior:'auto'}));
+              window.RudiMotion?.scrollTabToTop?.(next);
               if(next==='schedule')loadWorkCalendar('month',{silent:true});
               try{tg?.HapticFeedback?.selectionChanged?.()}catch(_){}
               return;
@@ -9049,6 +9049,7 @@
         let sleeping=luluThoughtsQuietHours(),lastSleepEmoji='';
         const wellnessShown=new Set();
         const viewport=window.visualViewport;
+        let positionFrame=0;
         const randomDelay=(min,max)=>min+Math.random()*(max-min);
         function position(){
           if(!showing||!eligible()){bubble.hidden=true;return;}
@@ -10531,14 +10532,15 @@
       function renderHomeDashboard(){
         const dashboard=document.getElementById('homeDashboard');
         if(!dashboard) return;
+        const setText=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
         updateSharedTasksAttentionBadge();
         const greeting=document.getElementById('homeDashboardGreeting');
         const date=document.getElementById('homeDashboardDate');
         const moon=document.getElementById('homeDashboardMoon');
         dashboard.dataset.daypart=homeDaypart();
-        if(greeting) greeting.textContent=homeGreeting();
+        setText(greeting,homeGreeting());
         if(date) renderHomeDashboardDateWeather(date);
-        if(moon) moon.textContent=homeMoonPhaseLabel();
+        setText(moon,homeMoonPhaseLabel());
         renderHomeSunEvent();
 
         const today=document.getElementById('homeTodayRows');
@@ -10574,10 +10576,10 @@
           const advice=document.getElementById('homeCycleAdvice');
           const brain=document.getElementById('homeCycleBrain');
           const appetite=document.getElementById('homeCycleAppetite');
-          if(status) status.textContent=word?'🌸 '+word:'';
-          if(advice) advice.textContent=dianaCycleDailyAdvice(cycleModel,currentActor!=='Диана');
-          if(brain) brain.textContent=dianaCycleBrainNote(cycleModel,currentActor!=='Диана');
-          if(appetite) appetite.textContent=dianaCycleAppetiteNote(cycleModel,currentActor!=='Диана');
+          setText(status,word?'🌸 '+word:'');
+          setText(advice,dianaCycleDailyAdvice(cycleModel,currentActor!=='Диана'));
+          setText(brain,dianaCycleBrainNote(cycleModel,currentActor!=='Диана'));
+          setText(appetite,dianaCycleAppetiteNote(cycleModel,currentActor!=='Диана'));
           cycle.hidden=!word;
           const open=document.getElementById('homeCycleOpen');
           if(open)open.hidden=currentActor!=='Диана';
@@ -10735,7 +10737,6 @@
         if(disclaimer) disclaimer.textContent=String(fact?.disclaimer||'Это средняя групповая закономерность, а не описание каждого мужчины.');
         card.dataset.factId=id;
         card.hidden=false;
-        restartRudiMotion(card,'rudi-data-refresh',360);
       }
 
       let malePsychologyLoadPromise=null;
@@ -12540,6 +12541,18 @@
         let tracking=false;
         let armed=false;
         let refreshing=false;
+        let indicatorFrame=0,visible=false;
+        const excludedPage=()=>document.body.dataset.appTab==='weather'||document.body.dataset.appTab==='schedule'&&calendarDisplayMode==='week';
+        const refreshLabel=text=>{if(label&&label.textContent!==text)label.textContent=text;};
+        const cancelIndicator=()=>{if(indicatorFrame){cancelAnimationFrame(indicatorFrame);indicatorFrame=0;}};
+        const paintIndicator=()=>{
+          indicatorFrame=0;
+          if(!tracking||refreshing)return;
+          indicator.style.setProperty('--pull-distance',distance.toFixed(1)+'px');
+          indicator.classList.toggle('is-visible',visible);
+          indicator.classList.toggle('is-armed',armed);
+          refreshLabel(armed?'Отпусти, чтобы обновить':'Потяни для обновления');
+        };
 
         const scrollTop=()=>Math.max(
           Number(window.scrollY||0),
@@ -12549,16 +12562,17 @@
         );
 
         const reset=()=>{
+          cancelIndicator();
           tracking=false;
           armed=false;
           distance=0;
           indicator.classList.remove('is-visible','is-armed','is-refreshing','is-done');
           indicator.style.setProperty('--pull-distance','0px');
-          if(label) label.textContent='Потяни для обновления';
+          refreshLabel('Потяни для обновления');
         };
 
         document.addEventListener('touchstart',event=>{
-          if(document.body.dataset.appTab==='weather'||document.body.dataset.appTab==='schedule'&&calendarDisplayMode==='week'){reset();return}
+          if(excludedPage()){if(tracking)reset();return;}
           if(refreshing||!appAccessReady||!currentActor||event.touches?.length!==1||scrollTop()>topTolerance) return;
           if(document.body.classList.contains('score-modal-open')) return;
           if(event.target?.closest?.('[data-no-pull-refresh="true"]')) return;
@@ -12567,11 +12581,11 @@
           distance=0;
           tracking=true;
           armed=false;
-        },{passive:false,capture:true});
+        },{passive:true,capture:true});
 
         document.addEventListener('touchmove',event=>{
-          if(document.body.dataset.appTab==='weather'||document.body.dataset.appTab==='schedule'&&calendarDisplayMode==='week'){reset();return}
-          if(!tracking||refreshing||event.touches?.length!==1) return;
+          if(!tracking||refreshing||event.touches?.length!==1)return;
+          if(excludedPage()){reset();return;}
           if(document.body.classList.contains('score-modal-open')){reset();return}
           if(event.target?.closest?.('[data-no-pull-refresh="true"]')){reset();return}
           if(scrollTop()>topTolerance){reset();return}
@@ -12581,17 +12595,16 @@
           const resisted=Math.min(maxDistance,Math.max(0,delta*.58));
           distance=resisted;
           armed=delta>=threshold;
-          indicator.style.setProperty('--pull-distance',resisted.toFixed(1)+'px');
-          indicator.classList.toggle('is-visible',delta>12);
-          indicator.classList.toggle('is-armed',armed);
-          if(label) label.textContent=armed?'Отпусти, чтобы обновить':'Потяни для обновления';
-          if(delta>14) event.preventDefault();
+          visible=delta>12;
+          if(!indicatorFrame)indicatorFrame=requestAnimationFrame(paintIndicator);
+          if(delta>14&&event.cancelable)event.preventDefault();
         },{passive:false,capture:true});
 
         const finish=()=>{
-          if(document.body.dataset.appTab==='weather'||document.body.dataset.appTab==='schedule'&&calendarDisplayMode==='week'){if(!refreshing)reset();return}
+          if(excludedPage()){if(tracking&&!refreshing)reset();return;}
           if(!tracking||refreshing) return;
           if(!armed){reset();return}
+          cancelIndicator();
           tracking=false;
           refreshing=true;
           indicator.classList.add('is-visible','is-refreshing');
@@ -13775,10 +13788,10 @@
       }
 
       function getMoscowParts(date=new Date()){
-        return Object.fromEntries(
-          new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric'})
-            .formatToParts(date).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)])
-        );
+        const formatter=getMoscowParts.formatter||=(new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric'}));
+        const values={};
+        for(const part of formatter.formatToParts(date))if(part.type!=='literal')values[part.type]=Number(part.value);
+        return values;
       }
 
       function todayState(){
@@ -16591,17 +16604,36 @@
         block.title=String(task?.repeatFlag||'').trim()
           ?'Удерживайте и перетащите: время изменится у всех повторений'
           :'Удерживайте карточку и перетащите для изменения времени';
-        const originalTop=block.style.top;
+        const originalTransform=block.style.transform;
         const originalTime=stamp.textContent;
         const duration=Math.max(15,event.end-event.start);
         const maxStart=Math.max(0,Math.floor((1440-duration)/15)*15);
         const timeLabel=minutes=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
         const HOLD_MS=420;
-        let gesture=null,holdTimer=null,busy=false,suppressClickUntil=0;
+        let gesture=null,holdTimer=null,visualFrame=null,busy=false,suppressClickUntil=0;
         const clearHold=()=>{if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}};
+        const cancelVisual=()=>{if(visualFrame!==null){cancelAnimationFrame(visualFrame);visualFrame=null;}};
+        const drawPreview=g=>{
+          if(g.dragging){
+            const offset=(g.nextMinutes-event.start)*CALENDAR_AGENDA_HOUR_HEIGHT/60;
+            block.style.transform=offset===0?originalTransform:[originalTransform,'translateY('+offset+'px)'].filter(Boolean).join(' ');
+            const label=timeLabel(g.nextMinutes);
+            if(stamp.textContent!==label)stamp.textContent=label;
+          }else if(g.scrolling&&g.kind==='touch'){
+            viewport.scrollTop=g.scrollTop;
+          }
+        };
+        const queueVisual=g=>{
+          if(visualFrame!==null)return;
+          visualFrame=requestAnimationFrame(()=>{
+            visualFrame=null;
+            if(gesture===g&&block.isConnected)drawPreview(g);
+          });
+        };
         const restorePreview=()=>{
-          block.style.top=originalTop;
-          stamp.textContent=originalTime;
+          cancelVisual();
+          block.style.transform=originalTransform;
+          if(stamp.textContent!==originalTime)stamp.textContent=originalTime;
           block.classList.remove('is-dragging');
         };
         block.addEventListener('pointerdown',pointerEvent=>{
@@ -16638,22 +16670,29 @@
             // scrolling. Before long-press, emulate normal timeline scrolling.
             if(g.scrolling&&g.kind==='touch'){
               pointerEvent.preventDefault();
-              viewport.scrollTop=Math.max(0,g.startScroll-movedY);
+              g.scrollTop=Math.max(0,g.startScroll-movedY);
+              queueVisual(g);
             }
             return;
           }
           pointerEvent.preventDefault();
           pointerEvent.stopPropagation();
           const snapped=Math.round((event.start+movedY*60/CALENDAR_AGENDA_HOUR_HEIGHT)/15)*15;
-          g.nextMinutes=Math.min(maxStart,Math.max(0,snapped));
-          g.changed=g.nextMinutes!==event.start;
-          block.style.top=String(g.nextMinutes/60*CALENDAR_AGENDA_HOUR_HEIGHT+2)+'px';
-          stamp.textContent=timeLabel(g.nextMinutes);
+          const next=Math.min(maxStart,Math.max(0,snapped));
+          if(next===g.nextMinutes)return;
+          g.nextMinutes=next;
+          g.changed=next!==event.start;
+          queueVisual(g);
         });
         const finish=async(pointerEvent,cancelled=false)=>{
           const g=gesture;
           if(!g||g.id!==pointerEvent.pointerId)return;
-          clearHold();gesture=null;
+          clearHold();
+          if(visualFrame!==null){
+            cancelVisual();
+            if(!cancelled&&block.isConnected)drawPreview(g);
+          }
+          gesture=null;
           try{block.releasePointerCapture(g.id)}catch(_){}
           if(g.dragging||g.scrolling)suppressClickUntil=Date.now()+800;
           block.classList.remove('is-dragging');
@@ -16671,6 +16710,8 @@
             console.warn('RUDI_PERSONAL_CALENDAR_DRAG_WARN',String(error?.message||error));
             try{tg?.HapticFeedback?.notificationOccurred?.('error')}catch(_){}
           }finally{
+            // Final layout comes from the confirmed calendar render; remove the preview.
+            restorePreview();
             busy=false;block.classList.remove('is-saving');
           }
         };
@@ -17032,11 +17073,12 @@
         const keep=document.body.dataset.appTab==='schedule'&&calendarDisplayMode==='week'&&viewport&&agenda.dataset.calendarDate===date&&
           agenda.dataset.calendarScope===calendarScope&&agenda.dataset.calendarActor===currentActor;
         if(!keep)return renderWorkCalendarContent(payload,options);
-        if(!options.force&&workCalendarRenderSignature(payload)===currentWorkCalendarRenderSignature)return renderWorkCalendarContent(payload,options);
+        const signature=workCalendarRenderSignature(payload);
+        if(!options.force&&signature===currentWorkCalendarRenderSignature)return renderWorkCalendarContent(payload,{...options,signature});
         const timelineScroll=viewport.scrollTop,pageX=window.scrollX,pageY=window.scrollY;
         const minHeight=selected.style.minHeight;
         selected.style.minHeight=selected.getBoundingClientRect().height+'px';
-        try{return renderWorkCalendarContent(payload,{...options,timelineScroll})}
+        try{return renderWorkCalendarContent(payload,{...options,timelineScroll,signature})}
         finally{
           selected.style.minHeight=minHeight;
           const replacement=selected.querySelector('.calendar-week-agenda');
@@ -17048,10 +17090,16 @@
         }
       }
 
-      function renderWorkCalendarContent(payload,{force=false,timelineScroll=null}={}){
+      function workCalendarLabel(date,options){
+        const formats=workCalendarLabel.formats||=(new Map());
+        const key=JSON.stringify(options);
+        if(!formats.has(key))formats.set(key,new Intl.DateTimeFormat('ru-RU',options));
+        return formats.get(key).format(date);
+      }
+
+      function renderWorkCalendarContent(payload,{force=false,timelineScroll=null,signature=workCalendarRenderSignature(payload)}={}){
         if(calendarScope==='personal')calendarPersonalTickTickConnected=currentActor==='Рустам'&&payload?.personalTickTickConnected===true;
         calendarUpdateCreateButtons();
-        const signature=workCalendarRenderSignature(payload);
         if(!force&&signature===currentWorkCalendarRenderSignature){
           const currentStatus=document.getElementById('workCalendarStatus');
           if(payload?.offlinePending){currentStatus.hidden=false;currentStatus.textContent=payload.offlineNeedsReview?'Нужна проверка синхронизации · '+payload.offlinePending:'Ожидают синхронизации: '+payload.offlinePending}
@@ -17101,13 +17149,13 @@
         const isMonth=calendarDisplayMode==='month';
         if((calendarScope==='shared'||currentActor==='Диана')&&calendarActiveMonth()===todayState().key.slice(0,7))renderPartnerWorkStatus(allDays);
         if(isMonth){
-          const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}).format(first);
-          const monthOnly=new Intl.DateTimeFormat('ru-RU',{month:'long',timeZone:'UTC'}).format(first);
+          const monthLabel=workCalendarLabel(first,{month:'long',year:'numeric',timeZone:'UTC'});
+          const monthOnly=workCalendarLabel(first,{month:'long',timeZone:'UTC'});
           label.textContent=monthOnly.charAt(0).toUpperCase()+monthOnly.slice(1);
           label.title=monthLabel;
         }else{
-          const firstText=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}).format(first).replace('.','');
-          const lastText=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}).format(last).replace('.','');
+          const firstText=workCalendarLabel(first,{day:'numeric',month:'short',timeZone:'UTC'}).replace('.','');
+          const lastText=workCalendarLabel(last,{day:'numeric',month:'short',timeZone:'UTC'}).replace('.','');
           label.textContent=firstText+' — '+lastText;
         }
         setWorkCalendarRangeActive(calendarDisplayMode);
@@ -17194,7 +17242,7 @@
           cell.setAttribute(
             'aria-label',
             (calendarScope==='shared'||currentActor==='Диана'?(day.working?'Работа ':'Выходной '):'Дата ')+
-            new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(date)+
+            workCalendarLabel(date,{day:'numeric',month:'long',timeZone:'UTC'})+
             (tasks.length?', дел: '+tasks.length:'')+
             (overdueCount?', просроченных дел: '+overdueCount:'')+
             (holidays.length?', праздников: '+holidays.length:'')+
@@ -17204,7 +17252,7 @@
           if(!isMonth){
             const week=document.createElement('span');
             week.className='calendar-week-label';
-            week.textContent=new Intl.DateTimeFormat('ru-RU',{weekday:'short',timeZone:'UTC'}).format(date).replace('.','');
+            week.textContent=workCalendarLabel(date,{weekday:'short',timeZone:'UTC'}).replace('.','');
             cell.appendChild(week);
           }
 
@@ -17250,7 +17298,7 @@
             const copy=document.createElement('span');
             copy.className='work-selected-copy';
             const heading=document.createElement('strong');
-            heading.textContent=new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(date);
+            heading.textContent=workCalendarLabel(date,{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
 
             const info=document.createElement('span');
             info.className='work-selected-status';
@@ -17262,9 +17310,9 @@
               const weekNumber=document.createElement('span');
               weekNumber.className='calendar-week-heading-number';
               weekNumber.textContent='Нед '+calendarIsoWeekNumber(date);
-              const fullDate=new Intl.DateTimeFormat('ru-RU',{
+              const fullDate=workCalendarLabel(date,{
                 weekday:'long',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'
-              }).format(date).replace(',',' —');
+              }).replace(',',' —');
               heading.textContent=fullDate.charAt(0).toUpperCase()+fullDate.slice(1);
               copy.prepend(weekNumber);
             }
@@ -17444,7 +17492,7 @@
             else void window.RUDI_WEATHER_FORECAST?.renderCalendarHours(selected,day.date);
             if(habitGroup)void window.RUDI_CALENDAR_HABITS?.render(habitGroup,day.date,currentActor);
             selected.hidden=false;
-            if(!selected.hidden)restartRudiMotion(selected,'rudi-data-refresh',360);
+            if(withHaptic)window.RudiMotion?.play?.(selected);
             if(withHaptic){
               try{tg?.HapticFeedback?.selectionChanged?.()}catch(_){}
             }
@@ -17713,7 +17761,7 @@
         }
 
         const first=dateFromKey(days[0].date);
-        const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}).format(first);
+        const monthLabel=workCalendarLabel(first,{month:'long',year:'numeric',timeZone:'UTC'});
         label.textContent=monthLabel.charAt(0).toUpperCase()+monthLabel.slice(1);
         setSharedCalendarRangeActive(String(payload?.view||currentSharedCalendarView||'month'));
         status.hidden=true;
@@ -17746,7 +17794,7 @@
           cell.title=hasEvents?events.map(event=>event.title).join(' · '):'Совместных дел нет';
           cell.setAttribute(
             'aria-label',
-            new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(date)+
+            workCalendarLabel(date,{day:'numeric',month:'long',timeZone:'UTC'})+
             (hasEvents?', '+events.length+' совместных дел':' — совместных дел нет')+
             (overdueCount?', просроченных дел: '+overdueCount:'')
           );
@@ -17781,7 +17829,7 @@
             const copy=document.createElement('span');
             copy.className='work-selected-copy';
             const heading=document.createElement('strong');
-            heading.textContent=new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(date);
+            heading.textContent=workCalendarLabel(date,{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
             const info=document.createElement('span');
 
             if(hasEvents){
@@ -17800,7 +17848,7 @@
             selected.replaceChildren(icon,copy);
             void window.RUDI_WEATHER_FORECAST?.renderCalendarDay(selected,day.date);
             selected.hidden=false;
-            restartRudiMotion(selected,'rudi-data-refresh',360);
+            if(withHaptic)window.RudiMotion?.play?.(selected);
             if(withHaptic){
               try{tg?.HapticFeedback?.selectionChanged?.()}catch(_){}
             }
@@ -17961,14 +18009,29 @@
         stage.classList.toggle('is-zoomed',photoViewerZoomScale>1.001);
       }
 
+      let photoViewerZoomFrame=0;
+      function flushPhotoViewerZoom(paint=true){
+        if(!photoViewerZoomFrame)return;
+        cancelAnimationFrame(photoViewerZoomFrame);photoViewerZoomFrame=0;
+        if(paint)applyPhotoViewerZoom();
+      }
+      function queuePhotoViewerZoom(){
+        if(photoViewerZoomFrame)return;
+        photoViewerZoomFrame=requestAnimationFrame(()=>{
+          photoViewerZoomFrame=0;
+          applyPhotoViewerZoom();
+        });
+      }
+
       function resetPhotoViewerZoom(){
+        flushPhotoViewerZoom(false);
         photoViewerZoomScale=1;
         photoViewerZoomX=0;
         photoViewerZoomY=0;
         const image=document.getElementById('photoViewerImage');
         const stage=document.querySelector('.photo-viewer-stage');
         if(image) image.style.transform='';
-        stage?.classList.remove('is-zoomed');
+        stage?.classList.remove('is-zoomed','is-gesturing');
       }
 
       function renderSharedAlbumPhotoViewer(){
@@ -18216,62 +18279,65 @@
       function sharedAlbumViewerDateLabel(photo){
         const time=sharedAlbumPhotoTime(photo);
         if(!time) return '';
-        return new Intl.DateTimeFormat('ru-RU',{
-          timeZone:TZ,
-          day:'numeric',
-          month:'long',
-          year:'numeric'
-        }).format(new Date(time));
+        return sharedAlbumFormatter('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(time);
+      }
+
+      const sharedAlbumFormatters=new Map();
+      function sharedAlbumFormatter(locale,options){
+        const key=locale+'|'+JSON.stringify(options);
+        let formatter=sharedAlbumFormatters.get(key);
+        if(!formatter){
+          formatter=new Intl.DateTimeFormat(locale,{timeZone:TZ,...options});
+          sharedAlbumFormatters.set(key,formatter);
+        }
+        return formatter;
       }
 
       function sharedAlbumDateKey(value){
         const date=value instanceof Date?value:new Date(value);
         if(Number.isNaN(date.getTime())) return '';
-        const parts=new Intl.DateTimeFormat('en-CA',{
-          timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'
-        }).formatToParts(date);
-        const map=Object.fromEntries(parts.map(part=>[part.type,part.value]));
-        return map.year+'-'+map.month+'-'+map.day;
+        const parts=sharedAlbumFormatter('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+        let year='',month='',day='';
+        for(const part of parts){
+          if(part.type==='year')year=part.value;
+          else if(part.type==='month')month=part.value;
+          else if(part.type==='day')day=part.value;
+        }
+        return year+'-'+month+'-'+day;
       }
 
-      function sharedAlbumYesterdayKey(){
-        const today=sharedAlbumDateKey(new Date());
+      function sharedAlbumYesterdayKey(today=sharedAlbumDateKey(new Date())){
         if(!today) return '';
         const [year,month,day]=today.split('-').map(Number);
-        return sharedAlbumDateKey(new Date(Date.UTC(year,month-1,day-1,12)));
+        return new Date(Date.UTC(year,month-1,day-1,12)).toISOString().slice(0,10);
       }
 
-      function sharedAlbumMonthLabel(photo){
+      function sharedAlbumMonthLabel(photo,key=sharedAlbumDateKey(sharedAlbumPhotoTime(photo)),today=sharedAlbumDateKey(new Date())){
         const time=sharedAlbumPhotoTime(photo);
         if(!time) return 'Без даты';
-        const date=new Date(time);
-        const now=new Date();
-        const sameYear=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric'}).format(date)
-          ===new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric'}).format(now);
-        const label=new Intl.DateTimeFormat('ru-RU',{
-          timeZone:TZ,
-          month:'long',
-          ...(sameYear?{}:{year:'numeric'})
-        }).format(date);
+        const options=key.slice(0,4)===today.slice(0,4)?{month:'long'}:{month:'long',year:'numeric'};
+        const label=sharedAlbumFormatter('ru-RU',options).format(time);
         return label.charAt(0).toLocaleUpperCase('ru-RU')+label.slice(1);
       }
 
-      function sharedAlbumGroupLabel(photo){
+      function sharedAlbumGroupLabel(photo,today=sharedAlbumDateKey(new Date()),yesterday=sharedAlbumYesterdayKey(today),keyFor=sharedAlbumDateKey,labels=new Map()){
         const time=sharedAlbumPhotoTime(photo);
         if(!time) return {key:'undated',label:'Без даты'};
-        const key=sharedAlbumDateKey(time);
+        const key=keyFor(time);
         if(!key) return {key:'undated',label:'Без даты'};
-        const today=sharedAlbumDateKey(new Date());
         if(key===today) return {key:'today',label:'Сегодня'};
-        if(key===sharedAlbumYesterdayKey()) return {key:'yesterday',label:'Вчера'};
-        return {key:key.slice(0,7),label:sharedAlbumMonthLabel(photo)};
+        if(key===yesterday) return {key:'yesterday',label:'Вчера'};
+        const month=key.slice(0,7);
+        if(!labels.has(month))labels.set(month,sharedAlbumMonthLabel(photo,key,today));
+        return {key:month,label:labels.get(month)};
       }
 
-      function sharedAlbumGroups(photos){
+      function sharedAlbumGroups(photos,today=sharedAlbumDateKey(new Date()),keyFor=sharedAlbumDateKey){
         const groups=[];
-        const byKey=new Map();
+        const byKey=new Map(),labels=new Map();
+        const yesterday=sharedAlbumYesterdayKey(today);
         for(const photo of photos){
-          const group=sharedAlbumGroupLabel(photo);
+          const group=sharedAlbumGroupLabel(photo,today,yesterday,keyFor,labels);
           let row=byKey.get(group.key);
           if(!row){
             row={key:group.key,label:group.label,photos:[]};
@@ -18292,14 +18358,13 @@
         return hash>>>0;
       }
 
-      function sharedAlbumMemoryPhoto(photos){
-        const todayKey=sharedAlbumDateKey(new Date());
+      function sharedAlbumMemoryPhoto(photos,todayKey=sharedAlbumDateKey(new Date()),keyFor=sharedAlbumDateKey){
         const todayMs=Date.parse(todayKey+'T12:00:00Z');
         const candidates=photos.filter(photo=>{
           if(photo?.type==='video') return false;
           const photoTime=sharedAlbumPhotoTime(photo);
           if(!photoTime) return false;
-          const key=sharedAlbumDateKey(photoTime);
+          const key=keyFor(photoTime);
           if(!key) return false;
           const time=Date.parse(key+'T12:00:00Z');
           return Number.isFinite(time)&&Number.isFinite(todayMs)&&todayMs-time>=7*DAY;
@@ -18331,12 +18396,10 @@
         const photoDate=new Date(time);
         const now=nowValue instanceof Date?nowValue:new Date(nowValue);
         if(Number.isNaN(now.getTime())) return '';
-        const parts=value=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{
-          timeZone:TZ,year:'numeric',month:'numeric',day:'numeric'
-        }).formatToParts(value).map(part=>[part.type,Number(part.value)||part.value]));
+        const parts=value=>sharedAlbumDateKey(value).split('-').map(Number);
         const photoParts=parts(photoDate),nowParts=parts(now);
-        let months=(Number(nowParts.year)-Number(photoParts.year))*12+(Number(nowParts.month)-Number(photoParts.month));
-        if(Number(nowParts.day)<Number(photoParts.day)) months-=1;
+        let months=(nowParts[0]-photoParts[0])*12+(nowParts[1]-photoParts[1]);
+        if(nowParts[2]<photoParts[2]) months-=1;
         months=Math.max(0,months);
         if(months>=12){
           const years=Math.floor(months/12),remainingMonths=months%12;
@@ -18391,13 +18454,13 @@
         return {type:'photo-memory',key:'photo:'+sharedAlbumHash(source).toString(16)};
       }
 
-      function renderSharedAlbumMemory(photos){
+      function renderSharedAlbumMemory(photos,today,keyFor){
         const wrap=document.getElementById('sharedAlbumMemory');
         const image=document.getElementById('sharedAlbumMemoryImage');
         const age=document.getElementById('sharedAlbumMemoryAge');
         const button=document.getElementById('sharedAlbumMemoryButton');
         if(!wrap||!image||!age||!button) return;
-        const photo=sharedAlbumMemoryPhoto(photos);
+        const photo=sharedAlbumMemoryPhoto(photos,today,keyFor);
         if(!photo){
           currentPhotoMemoryReactionTarget=null;
           renderReaction({likedBy:[]},'sharedAlbumMemoryLike','sharedAlbumMemoryLikedBy');
@@ -18429,32 +18492,40 @@
         wrap.hidden=false;
       }
 
+      const sharedAlbumGridState=new WeakMap();
       function renderSharedAlbum(payload){
         const section=document.getElementById('sharedAlbumSection');
         const grid=document.getElementById('sharedAlbumGrid');
         const status=document.getElementById('sharedAlbumStatus');
         const count=document.getElementById('sharedAlbumCount');
         const open=document.getElementById('sharedAlbumOpen');
-        const photos=(Array.isArray(payload?.photos)?payload.photos:[])
-          .slice(0,250)
-          .sort((a,b)=>sharedAlbumPhotoTime(b)-sharedAlbumPhotoTime(a));
-        sharedAlbumPhotos=photos;
-
         if(!payload?.configured){
-          section.dataset.tabAvailable='0';
-          applyAppTab(currentAppTab,{scroll:false});
+          sharedAlbumGridState.delete(grid);
+          sharedAlbumPhotos=[];
+          if(section.dataset.tabAvailable!=='0'){
+            section.dataset.tabAvailable='0';
+            applyAppTab(currentAppTab,{scroll:false});
+          }
           return;
         }
-        section.dataset.tabAvailable='1';
-        applyAppTab(currentAppTab,{scroll:false});
+        if(section.dataset.tabAvailable!=='1'){
+          section.dataset.tabAvailable='1';
+          applyAppTab(currentAppTab,{scroll:false});
+        }
+        const previousPhoto=sharedAlbumPhotos?.[currentSharedAlbumPhotoIndex];
+        const photos=(Array.isArray(payload.photos)?payload.photos:[]).slice(0,250)
+          .map(photo=>({photo,time:sharedAlbumPhotoTime(photo)}))
+          .sort((a,b)=>b.time-a.time).map(row=>row.photo);
         sharedAlbumUrl=String(payload.albumUrl||'');
         open.disabled=!sharedAlbumUrl;
         const totalCount=Number.isFinite(Number(payload?.totalCount))
           ?Math.max(0,Number(payload.totalCount))
           :photos.length;
-        homeDashboardState.photoCount=totalCount;
-        renderHomeNew();
-        if(count) count.textContent=totalCount+' медиа';
+        if(homeDashboardState.photoCount!==totalCount){
+          homeDashboardState.photoCount=totalCount;
+          renderHomeNew();
+        }
+        if(count&&count.textContent!==totalCount+' медиа')count.textContent=totalCount+' медиа';
 
         if(payload.stale){
           status.hidden=false;
@@ -18463,7 +18534,28 @@
           status.hidden=true;
           status.textContent='';
         }
-        grid.replaceChildren();
+        const today=sharedAlbumDateKey(new Date());
+        // Retain original nodes/listeners when the exact data and Moscow date are unchanged.
+        // Include the complete records because the viewer consumes media fields beyond the thumbnail.
+        const fingerprint=JSON.stringify([currentActor,today,photos]);
+        if(sharedAlbumGridState.get(grid)===fingerprint){
+          // Reactions can change independently of the album response.
+          if(currentPhotoMemoryReactionTarget)refreshReaction(currentPhotoMemoryReactionTarget,'sharedAlbumMemoryLike','sharedAlbumMemoryLikedBy');
+          return;
+        }
+        const dates=new Map();
+        const keyFor=value=>{
+          if(!dates.has(value))dates.set(value,sharedAlbumDateKey(value));
+          return dates.get(value);
+        };
+        sharedAlbumPhotos=photos;
+        if(previousPhoto){
+          const identity=photo=>String(photo?.id||photo?.originalUrl||photo?.url||'');
+          const index=photos.findIndex(photo=>identity(photo)===identity(previousPhoto));
+          if(index>=0)currentSharedAlbumPhotoIndex=index;
+          else if(currentSharedAlbumPhotoIndex>=photos.length)currentSharedAlbumPhotoIndex=photos.length-1;
+        }
+        const fragment=document.createDocumentFragment();
 
         if(!photos.length){
           sharedAlbumPhotos=[];
@@ -18472,12 +18564,14 @@
           const empty=document.createElement('div');
           empty.className='wishlist-empty';
           empty.textContent='В альбоме пока нет фото и видео.';
-          grid.appendChild(empty);
+          grid.replaceChildren(empty);
+          sharedAlbumGridState.set(grid,fingerprint);
           return;
         }
 
-        renderSharedAlbumMemory(photos);
-        const groups=sharedAlbumGroups(photos);
+        renderSharedAlbumMemory(photos,today,keyFor);
+        const indexByPhoto=new Map(photos.map((photo,index)=>[photo,index]));
+        const groups=sharedAlbumGroups(photos,today,keyFor);
         for(const group of groups){
           const sectionEl=document.createElement('section');
           sectionEl.className='shared-album-group';
@@ -18493,17 +18587,27 @@
           const groupGrid=document.createElement('div');
           groupGrid.className='shared-album-grid';
           for(const photo of group.photos){
-            const index=photos.indexOf(photo);
-            groupGrid.appendChild(sharedAlbumPhotoButton(photo,index));
+            groupGrid.appendChild(sharedAlbumPhotoButton(photo,indexByPhoto.get(photo)));
           }
 
           sectionEl.append(head,groupGrid);
-          grid.appendChild(sectionEl);
+          fragment.appendChild(sectionEl);
         }
+        grid.replaceChildren(fragment);
+        sharedAlbumGridState.set(grid,fingerprint);
       }
 
+      const sharedAlbumFlights=new Map();
       async function loadSharedAlbum(){
-        if(!currentActor) return;
+        const actor=currentActor;
+        if(!actor)return;
+        if(sharedAlbumFlights.has(actor))return sharedAlbumFlights.get(actor);
+        const job=fetchSharedAlbum(actor).finally(()=>sharedAlbumFlights.delete(actor));
+        sharedAlbumFlights.set(actor,job);
+        return job;
+      }
+
+      async function fetchSharedAlbum(actor){
         const status=document.getElementById('sharedAlbumStatus');
         status.hidden=false;
         status.textContent='Обновляю';
@@ -18516,9 +18620,11 @@
           });
           const payload=await response.json().catch(()=>({}));
           if(!response.ok) throw new Error(payload.error||'album');
+          if(actor!==currentActor)return;
           renderSharedAlbum(payload);
-          setTimeout(()=>loadActivityJournal({silent:true}),180);
+          setTimeout(()=>{if(actor===currentActor)void loadActivityJournal({silent:true})},180);
         }catch(_){
+          if(actor!==currentActor)return;
           status.hidden=false;
           status.textContent='Ошибка';
         }
@@ -18553,6 +18659,7 @@
             if(event.button!==undefined&&event.button!==0) return;
             pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
             if(pointers.size===1){
+              viewerStage.classList.add('is-gesturing');
               startX=event.clientX;
               startY=event.clientY;
               panLastX=event.clientX;
@@ -18573,7 +18680,7 @@
               if(pinchStartDistance>0){
                 photoViewerZoomScale=clampPhotoViewerZoom(pinchStartScale*(distance/pinchStartDistance),1,4);
                 if(photoViewerZoomScale<=1.001){photoViewerZoomX=0;photoViewerZoomY=0}
-                applyPhotoViewerZoom();
+                queuePhotoViewerZoom();
               }
               event.preventDefault();
               return;
@@ -18583,13 +18690,14 @@
               photoViewerZoomY+=event.clientY-panLastY;
               panLastX=event.clientX;
               panLastY=event.clientY;
-              applyPhotoViewerZoom();
+              queuePhotoViewerZoom();
               event.preventDefault();
             }
           });
 
           const finishPointer=event=>{
             if(!pointers.has(event.pointerId))return;
+            flushPhotoViewerZoom();
             const point=pointers.get(event.pointerId);
             pointers.delete(event.pointerId);
             if(pointers.size===1){
@@ -18601,6 +18709,7 @@
               return;
             }
             if(pointers.size>0)return;
+            viewerStage.classList.remove('is-gesturing');
             if(pinchActive){
               pinchActive=false;
               pinchStartDistance=0;
@@ -18623,8 +18732,9 @@
           };
           viewerStage.addEventListener('pointerup',finishPointer);
           viewerStage.addEventListener('pointercancel',event=>{
+            flushPhotoViewerZoom();
             pointers.delete(event.pointerId);
-            if(!pointers.size){pinchActive=false;pinchStartDistance=0}
+            if(!pointers.size){pinchActive=false;pinchStartDistance=0;viewerStage.classList.remove('is-gesturing')}
           });
         }
 
@@ -21774,16 +21884,16 @@
 
       function renderFastingTicker(){
         const active=fastingState?.active;
-        if(!active) return;
+        if(!active||document.hidden) return;
 
         const startMs=Date.parse(String(active.startedAt||''));
         if(!Number.isFinite(startMs)) return;
 
-        const elapsedMs=Math.max(0,Date.now()-startMs);
+        const now=Date.now();
+        const elapsedMs=Math.max(0,now-startMs);
         const elapsedSeconds=Math.floor(elapsedMs/1000);
-        const hours=Math.floor(elapsedSeconds/3600);
-        const minutes=Math.floor((elapsedSeconds%3600)/60);
-        const seconds=elapsedSeconds%60;
+        if(currentAppTab==='home'){renderFastingProfileOutline(active);return;}
+        if(currentAppTab!=='fasting')return;
         const elapsedHours=elapsedMs/3600000;
         const stage=fastingStage(elapsedHours);
         const goalHours=Math.max(1,Number(active.goalHours)||16);
@@ -21802,39 +21912,44 @@
         const nextRewardCountdown=document.getElementById('fastingNextRewardCountdown');
         const nextReward=fastingNextReward(elapsedHours);
 
+        const setText=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
+        const setAttribute=(node,name,value)=>{if(node.getAttribute(name)!==value)node.setAttribute(name,value);};
         if(elapsed){
-          const remainingSeconds=Math.max(0,Math.ceil((goalHours*3600000-(Date.now()-startMs))/1000));
+          const remainingSeconds=Math.max(0,Math.ceil((goalHours*3600000-(now-startMs))/1000));
           const timerSeconds=fastingCountdownMode?remainingSeconds:elapsedSeconds;
           const timerHours=Math.floor(timerSeconds/3600);
           const timerMinutes=Math.floor((timerSeconds%3600)/60);
           const timerRemainder=timerSeconds%60;
-          elapsed.textContent=fastingPad(timerHours)+':'+fastingPad(timerMinutes)+':'+fastingPad(timerRemainder);
-          elapsed.setAttribute('aria-pressed',String(fastingCountdownMode));
-          elapsed.setAttribute('aria-label',fastingCountdownMode?'Осталось до цели. Нажми, чтобы увидеть прошедшее время':'Прошедшее время голодания. Нажми для обратного отсчёта');
+          setText(elapsed,fastingPad(timerHours)+':'+fastingPad(timerMinutes)+':'+fastingPad(timerRemainder));
+          setAttribute(elapsed,'aria-pressed',String(fastingCountdownMode));
+          setAttribute(elapsed,'aria-label',fastingCountdownMode?'Осталось до цели. Нажми, чтобы увидеть прошедшее время':'Прошедшее время голодания. Нажми для обратного отсчёта');
           const hint=document.getElementById('fastingTimerHint');
-          if(hint)hint.textContent=fastingCountdownMode?(remainingSeconds>0?'Осталось до цели · нажми, чтобы показать прошедшее время':'Цель достигнута · нажми, чтобы показать прошедшее время'):'Прошло времени · нажми для обратного отсчёта';
+          setText(hint,fastingCountdownMode?(remainingSeconds>0?'Осталось до цели · нажми, чтобы показать прошедшее время':'Цель достигнута · нажми, чтобы показать прошедшее время'):'Прошло времени · нажми для обратного отсчёта');
         }
-        if(rewardValue) rewardValue.textContent=String(fastingRewardStarsForHours(elapsedHours)).replace('.',',');
-        if(nextRewardValue) nextRewardValue.textContent=nextReward?String(nextReward.stars).replace('.',','):'5';
-        if(nextRewardCountdown) nextRewardCountdown.textContent=nextReward
+        setText(rewardValue,String(fastingRewardStarsForHours(elapsedHours)).replace('.',','));
+        setText(nextRewardValue,nextReward?String(nextReward.stars).replace('.',','):'5');
+        setText(nextRewardCountdown,nextReward
           ?'через '+fastingDurationLabel(nextReward.remainingMinutes)
-          :'максимальная награда достигнута';
-        if(badge) badge.textContent=stage.label;
-        if(title) title.textContent=stage.title;
-        if(description) description.textContent=stage.description;
-        if(feeling) feeling.textContent=stage.feeling;
-        if(action) action.textContent=stage.action;
-        if(bar) bar.style.width=goalProgress+'%';
-        renderFastingProfileOutline(active);
+          :'максимальная награда достигнута');
+        setText(badge,stage.label);
+        setText(title,stage.title);
+        setText(description,stage.description);
+        setText(feeling,stage.feeling);
+        setText(action,stage.action);
+        const progress=goalProgress.toFixed(2)+'%';
+        if(bar&&bar.style.width!==progress)bar.style.width=progress;
 
         if(goalState){
           const goalReached=elapsedHours>=goalHours;
-          goalState.textContent=goalReached
+          setText(goalState,goalReached
             ? 'Цель достигнута'
-            : 'До цели '+fastingDurationLabel(Math.ceil(goalHours*60-elapsedMs/60000));
+            : 'До цели '+fastingDurationLabel(Math.ceil(goalHours*60-elapsedMs/60000)));
           goalState.classList.toggle('is-reached',goalReached);
         }
       }
+
+      window.addEventListener('rudi:app-tab-change',renderFastingTicker);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderFastingTicker()});
 
       function renderFasting(payload){
         fastingState=payload&&typeof payload==='object'
@@ -21845,7 +21960,13 @@
         const activeCard=document.getElementById('fastingActiveCard');
         const startCard=document.getElementById('fastingStartCard');
 
-        if(activeCard) activeCard.hidden=!active;
+        if(activeCard){
+          const newlyActive=activeCard.hidden&&Boolean(active);
+          activeCard.hidden=!active;
+          if(newlyActive&&currentAppTab==='fasting'&&!appViewTransitionActive&&window.RudiMotion?.recentIntent?.()){
+            restartRudiMotion(activeCard,'rudi-fasting-card-enter',430);
+          }
+        }
         if(startCard) startCard.hidden=Boolean(active);
 
         const actor=document.getElementById('fastingActorLabel');
@@ -23560,7 +23681,7 @@
   const motionOff=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;
   const visible=el=>Boolean(el?.isConnected&&!el.hidden&&el.getClientRects().length);
   const motions=new WeakMap();
-  let calendarIntent=0,financeIntent=0,rewardIntent=0;
+  let rewardIntent=0;
   const animate=(el,frames,duration=180)=>{
     if(motionOff()||!visible(el)||typeof el.animate!=='function')return;
     try{
@@ -23570,35 +23691,12 @@
       task.finished.catch(()=>{}).finally(()=>{if(motions.get(el)===task)motions.delete(el)});
     }catch(_){}
   };
-  const enter=el=>animate(el,[{opacity:.75,transform:'translate3d(0,5px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],190);
-  const watch=(selector,callback)=>{
-    const el=document.querySelector(selector);
-    if(!el||!window.MutationObserver)return;
-    let queued=false;
-    const observer=new MutationObserver(changes=>{
-      if(queued||!changes.some(x=>x.type==='childList'))return;
-      queued=true;
-      requestAnimationFrame(()=>{queued=false;callback(el)});
-    });
-    observer.observe(el,{childList:true});
-  };
   const setup=()=>{
     document.addEventListener('click',event=>{
       const el=event.target instanceof Element?event.target:null;
       const button=el?.closest('button');
-      if(button?.matches('#calendarPrev,#calendarNext,#calendarToday,#calendarModeSwitch')||
-          el?.closest('#workCalendarDays .calendar-day-cell'))calendarIntent=performance.now();
-      if(el?.closest('#financePage') && (button||el?.closest('.finance-coin')))financeIntent=performance.now();
       if(button?.closest('#scoreModal')&&button.matches('[data-score-tab],.score-reward-button,.score-active-button'))rewardIntent=performance.now();
     },true);
-    for(const id of ['#workCalendarDays','#workCalendarSelected']){
-      watch(id,el=>{if(performance.now()-calendarIntent<2300)enter(el)});
-    }
-    for(const id of ['#financeWalletList','#financeCategoryList','#financeCategoryHistoryList','#financeExpenseHistoryPage','#financeIncomeHistoryPage']){
-      watch(id,el=>{
-        if(performance.now()-financeIntent<2400&&!el.classList.contains('is-editing'))enter(el);
-      });
-    }
     const bindScore=()=>{
       const score=document.getElementById('scoreModal');
       if(!score||score.dataset.motion149==='1')return Boolean(score);

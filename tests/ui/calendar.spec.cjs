@@ -1,4 +1,7 @@
 const {test,expect}=require('@playwright/test');
+// The dedicated PIN suite exercises service-worker offline behavior. In this
+// mock API suite WebKit must not bypass route handlers on worker-controlled reloads.
+test.use({serviceWorkers:'block'});
 
 function monthDays(year,month){
   const count=new Date(Date.UTC(year,month,0)).getUTCDate();

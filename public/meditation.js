@@ -10,9 +10,11 @@ const initData=()=>String(window.Telegram?.WebApp?.initData||'');
 const actorFromPage=()=>String(document.body?.dataset?.rudiActor||'');
 const key=s=>'rudi:meditation:'+actor+':'+s;
 const pref=()=>{try{return localStorage.getItem(key('sound'))!=='off'}catch{return true}};
-const moscowDate=value=>new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(value));
-const minuteText=minutes=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(Number(minutes)||0)+' мин';
-const text=(id,v)=>{const e=$(id);if(e)e.textContent=v};
+const moscowDateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const moscowDate=value=>moscowDateFormat.format(new Date(value));
+const minuteFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const minuteText=minutes=>minuteFormat.format(Number(minutes)||0)+' мин';
+const text=(id,v)=>{const e=$(id),next=String(v??'');if(e&&e.textContent!==next)e.textContent=next};
 async function request(operation,payload={}){
  const res=await fetch(API,{method:'POST',cache:'no-store',credentials:'same-origin',
   headers:{'content-type':'application/json'},body:JSON.stringify({initData:initData(),operation,...payload})});
@@ -88,9 +90,9 @@ function ensurePage(){
  $('meditationStart').addEventListener('click',()=>void start());
  $('meditationStop').addEventListener('click',()=>void stop(false));
  $('meditationSound').addEventListener('change',event=>{try{localStorage.setItem(key('sound'),event.target.checked?'on':'off')}catch{}});
- document.addEventListener('visibilitychange',()=>{void syncWakeLock();if(!document.hidden&&page&&!page.hidden){render();void autoFinish()}});
+ document.addEventListener('visibilitychange',()=>{void syncWakeLock();syncClock();if(!document.hidden&&page&&!page.hidden){renderClock();void autoFinish()}});
  // Restore screen wake lock when returning to the meditation page on mobile.
- window.addEventListener('pageshow',()=>{if(page&&!page.hidden){void syncWakeLock();renderClock()}});
+ window.addEventListener('pageshow',()=>{if(page&&!page.hidden){void syncWakeLock();syncClock();renderClock();void autoFinish()}});
  window.addEventListener('online',()=>{if(!page?.hidden)void load()});
  window.addEventListener('rudi-content-network-recovered',()=>{if(!page?.hidden)void load()});
  window.addEventListener('rudi-content-operation-synced',e=>{
@@ -101,7 +103,6 @@ function ensurePage(){
   }
  });
  window.addEventListener('keydown',event=>{if(event.key==='Escape'&&!page.hidden)close()});
- clock=setInterval(()=>{if(page&&!page.hidden){renderClock();void autoFinish()}},300);
  return page;
 }
 async function syncWakeLock(){
@@ -113,6 +114,11 @@ async function syncWakeLock(){
   if(!state?.active||document.hidden){await lock.release();return;}
   wakeLock=lock;lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null});
  }catch{}finally{wakeLockPending=false}
+}
+function syncClock(){
+ const needed=Boolean(state?.active)&&Boolean(page&&!page.hidden)&&!document.hidden;
+ if(needed&&!clock)clock=setInterval(()=>{renderClock();void autoFinish()},300);
+ else if(!needed&&clock){clearInterval(clock);clock=0;}
 }
 function status(t){text('meditationStatus',t||'')}
 function renderClock(){
@@ -130,7 +136,7 @@ function renderClock(){
 }
 function render(){
  if(!page)return;
- renderClock();void syncWakeLock();
+ renderClock();syncClock();void syncWakeLock();
  for(const btn of page.querySelectorAll('[data-med-goal]')){
   btn.setAttribute('aria-pressed',Number(btn.dataset.medGoal)===(state?.active?.goalMinutes||goal)?'true':'false');
   btn.disabled=Boolean(state?.active)||busy;
@@ -291,7 +297,7 @@ async function quickStart(){
  }finally{quickStartBusy=false;}
 }
 function close(){
- if(!page)return;page.hidden=true;document.body.classList.remove('meditation-page-open');window.RudiMeditationAudio?.onClose();void syncWakeLock();updatePartner();
+ if(!page)return;page.hidden=true;syncClock();document.body.classList.remove('meditation-page-open');window.RudiMeditationAudio?.onClose();void syncWakeLock();updatePartner();
 }
 function updatePartner(){
  if(!actor||!partner)return;

@@ -1,15 +1,18 @@
 {
-  "current": "v5.60",
-  "versionBranch": "release/rudi-diana-morning-compliment-v5-60-20261212",
+  "current": "v5.61",
+  "versionBranch": "release/rudi-performance-v5-61-20261212",
   "releaseCommit": "",
-  "deploymentSourceCommit": "",
+  "deploymentSourceCommit": "534441596be6a1bc85de754030f00c152c891e3a",
   "createdAt": "2026-12-12",
-  "basedOnProduction": "v5.59",
+  "basedOnProduction": "v5.60",
   "notes": [
-    "В утренней сводке Дианы после даты звучит комплимент с главной карточки."
+    "Мгновенные основные вкладки, стабильный календарь и быстрый альбом.",
+    "Анимации Лулу, Деда Мороза и офлайн PIN сохранены."
   ],
   "changes": [
-    "Reuse the Moscow-date compliment calendar for Diana’s morning summary only."
+    "Remove repeated route entry and competing refresh motion.",
+    "Reuse date and numeric formatters; retain album and smart-home DOM when data is unchanged.",
+    "Coalesce scroll, drag, viewer and decorative updates into one frame; bound hidden work."
   ],
   "versionPolicy": "Один пакет изменений = один production deploy."
 }

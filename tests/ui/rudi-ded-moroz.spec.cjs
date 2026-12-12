@@ -7,9 +7,23 @@ async function openHome(page){
     body:'window.Telegram={WebApp:{initData:"test",initDataUnsafe:{user:{id:123,first_name:"Рустам"}},platform:"ios",ready(){},expand(){}}};'
   }));
   await page.route('**/api/**',route=>route.fulfill({json:{ok:true,actor:'Рустам'}}));
+  // The actual sunset policy requires forecast data. Return it on every async
+  // weather read so a startup refresh cannot race with a one-shot event.
+  const solar={
+    time:['2026-12-11','2026-12-12','2027-01-07','2027-01-08'],
+    sunrise:['2026-12-11T09:30','2026-12-12T09:31','2027-01-07T09:50','2027-01-08T09:49'],
+    sunset:['2026-12-11T15:52','2026-12-12T15:52','2027-01-07T16:13','2027-01-08T16:15']
+  };
+  await page.route(/\/weather\.js(?:\?|$)/,route=>route.fulfill({
+    contentType:'application/javascript',
+    body:'window.RUDI_WEATHER={locations:{},get:async()=>('+JSON.stringify({daily:solar,current:{temperature_2m:-5,weather_code:3},location:{city:'fixture'}})+')};'
+  }));
   await page.clock.setFixedTime(new Date('2026-12-11T18:00:00+03:00'));
   await page.goto('/');
   await expect(page.locator('body')).toHaveClass(/auth-ok/);
+  await page.evaluate(daily=>window.dispatchEvent(new CustomEvent('rudi:home-solar-times',{
+    detail:{dates:daily.time,sunrise:daily.sunrise,sunset:daily.sunset}
+  })),solar);
   return page.locator('body > #rudiDedMoroz');
 }
 test('Ded Moroz immediately has a fixed visible lane on Home, through Jan 7 only',async({page})=>{
@@ -92,4 +106,16 @@ test('each completed run moves Santa to another visible card',async({page})=>{
   await page.locator('#homeDianaTile').scrollIntoViewIfNeeded();
   await runner.evaluate(node=>node.dispatchEvent(new AnimationEvent('animationiteration',{bubbles:true,animationName:'rudiSantaRun'})));
   await expect(lane).not.toHaveAttribute('data-santa-route','homeRustamTile');
+});
+
+test('sunset activates the same lane; daylight and other tabs never show it',async({page})=>{
+  const lane=await openHome(page);
+  await page.clock.setFixedTime(new Date('2026-12-11T12:00:00+03:00'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  await expect(lane).toBeHidden();
+  await page.clock.setFixedTime(new Date('2026-12-11T15:52:01+03:00'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  await expect(lane).toBeVisible();
+  await page.evaluate(()=>window.RUDI_NAVIGATE_TO_TAB('schedule'));
+  await expect(lane).toBeHidden();
 });
